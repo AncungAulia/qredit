@@ -32,3 +32,8 @@ The Qredit backend (api.qredit.fun): mailbox API, relayer, vault watcher, operat
 - `src/lib/`: generic helpers (hash, ratelimit, ttl-cache, expiring).
 - `test/` mirrors `src/`; `test/helpers/db.ts` gives one migrated PGlite per test file, truncated between tests.
 - Vault v2 (migration 003): businesses are keyed by vault and carry `version` (1 or 2) and `ended`; a slug has at most one vault per version, and `GET /v1/businesses/:slug` returns the newest. Orders add `in_review`, `settled` and `rejected` (`delivered` stays the final status of v1 orders), with `review_ends` and `refund`. The watcher decodes each vault with the events of its version (`VAULT_EVENTS_V1` or `VAULT_EVENTS`); `LoanEnded` sets `ended` once and `AgentRotated` moves the business's spender and operator, which the relayer and the window keeper read. `GET /v1/businesses` adds `stats` (delivered, rejected, unique buyers) per vault.
+
+## Retired vaults
+
+- `businesses.retired` marks a vault replaced by a fresh one of the same version (migration 004). Registering a different vault for a slug and version retires the old row in the same transaction; registering the same vault again changes nothing.
+- The watcher still syncs retired vaults. The relayer allow-list and the operator windows (`services/live-vaults.ts`) skip them. `getBusiness` returns the newest live row; the list returns every row and the web app filters.

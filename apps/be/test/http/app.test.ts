@@ -235,6 +235,15 @@ describe("engine routes", () => {
     expect(((await (await app.request(`/v1/decisions?vault=${V}`)).json()) as unknown[]).length).toBe(1);
   });
 
+  test("registering a new v2 vault retires the old one and the json says so", async () => {
+    const [a, b] = [`0x${"5".repeat(40)}`, `0x${"6".repeat(40)}`];
+    expect((await post("/v1/businesses", { ...biz, vault: a, version: 2 }, engine)).status).toBe(204);
+    expect((await post("/v1/businesses", { ...biz, vault: b, version: 2 }, engine)).status).toBe(204);
+    const listed = (await (await app.request("/v1/businesses")).json()) as { vault: string; retired: boolean }[];
+    expect(listed.map((x) => [x.vault, x.retired])).toEqual([[a, true], [b, false]]);
+    expect(((await (await app.request("/v1/businesses/counterparty")).json()) as { vault: string; retired: boolean })).toMatchObject({ vault: b, retired: false });
+  });
+
   test("relay maps a rejection to 422", async () => {
     const r = (value: string) => ({ typeUrl: "x", value: { relayer: "qor1relayer", account: "a", scheme: "ed25519", pubkey: "", signature: "", to: V, value, data: "", gasLimit: "1", nonce: "0" } });
     expect(await (await post("/v1/relay", r("0"), engine)).json()).toEqual({ txHash: "H", success: true });

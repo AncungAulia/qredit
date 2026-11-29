@@ -163,7 +163,37 @@ describe("vault v2 businesses", () => {
     const all = await store.listBusinesses(db);
     expect(all.map((b) => [b.vault, b.version])).toEqual([[V, 1], [V2, 2]]);
     expect((await store.getBusiness(db, "counterparty"))?.vault).toBe(V2);
-    await expect(store.upsertBusiness(db, biz("0x00000000000000000000000000000000000000a3", 2))).rejects.toThrow();
+  });
+
+  test("a new vault for the same slug and version retires the old one; the same vault again does not", async () => {
+    const V3 = "0x00000000000000000000000000000000000000a3";
+    await store.upsertBusiness(db, biz(V2, 2));
+    await store.upsertBusiness(db, biz(V2, 2));
+    expect((await store.listBusinesses(db)).map((b) => b.retired)).toEqual([false]);
+    await store.upsertBusiness(db, biz(V3, 2));
+    const all = await store.listBusinesses(db);
+    expect(all.map((b) => [b.vault, b.retired])).toEqual([[V2, true], [V3, false]]);
+    expect((await store.getBusiness(db, "counterparty"))?.vault).toBe(V3);
+    await store.upsertBusiness(db, biz(V3, 2)); // idempotent: the live vault stays live
+    expect((await store.listBusinesses(db)).filter((b) => b.retired).length).toBe(1);
+  });
+
+  test("a retired v2 vault keeps its row, a v1 vault is untouched, and an all-retired slug falls back to the newest row", async () => {
+    const V3 = "0x00000000000000000000000000000000000000a3";
+    await store.upsertBusiness(db, biz(V));
+    await store.upsertBusiness(db, biz(V2, 2));
+    await store.upsertBusiness(db, biz(V3, 2));
+    expect((await store.listBusinesses(db)).map((b) => [b.vault, b.retired])).toEqual([[V, false], [V2, true], [V3, false]]);
+    await db.query("update qredit.businesses set retired = true where vault = $1", [V3]);
+    await db.query("update qredit.businesses set retired = true where vault = $1", [V]);
+    expect((await store.getBusiness(db, "counterparty"))?.vault).toBe(V3);
+  });
+
+  test("a failed insert rolls the retire back", async () => {
+    await store.upsertBusiness(db, biz(V2, 2));
+    const bad = { ...biz("0x00000000000000000000000000000000000000a3", 2), startBlock: Number.NaN };
+    await expect(store.upsertBusiness(db, bad)).rejects.toThrow();
+    expect((await store.listBusinesses(db)).map((b) => b.retired)).toEqual([false]);
   });
 
   test("a re-register keeps the rotated spender and operator", async () => {

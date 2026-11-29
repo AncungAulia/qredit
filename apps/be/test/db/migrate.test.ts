@@ -75,7 +75,9 @@ describe("runMigrations", () => {
     await business(`0x${"1".repeat(40)}`, 1);
     await business(`0x${"2".repeat(40)}`, 2);
     await expect(business(`0x${"3".repeat(40)}`, 3)).rejects.toThrow();
-    await expect(business(`0x${"4".repeat(40)}`, 2)).rejects.toThrow(); // one v2 vault per slug
+    await expect(business(`0x${"4".repeat(40)}`, 2)).rejects.toThrow(); // one live v2 vault per slug
+    await db.query("update qredit.businesses set retired = true where vault = $1", [`0x${"2".repeat(40)}`]);
+    await business(`0x${"4".repeat(40)}`, 2); // a retired vault frees its slot
     await db.close();
   });
 
@@ -93,7 +95,7 @@ describe("runMigrations", () => {
       "insert into qredit.orders (vault, order_id, buyer, service_id, price, request_ref, deadline, status, placed_tx, placed_block) values ($1, '1', $2, 0, '5', $3, 1, 'delivered', '0x', 1)",
       [vault, `0x${"b".repeat(40)}`, `0x${"1".repeat(64)}`],
     );
-    expect(await runMigrations(db, MIGRATIONS_DIR)).toEqual(["003_vault_v2.sql"]);
+    expect(await runMigrations(db, MIGRATIONS_DIR)).toEqual(["003_vault_v2.sql", "004_retired_vaults.sql"]);
     const [b] = await db.query<{ version: number; ended: string | null }>("select version, ended from qredit.businesses where vault = $1", [vault]);
     expect([Number(b!.version), b!.ended]).toEqual([1, null]);
     const [o] = await db.query<{ status: string; review_ends: string | null; refund: string | null }>(
@@ -103,6 +105,28 @@ describe("runMigrations", () => {
     expect([o!.status, o!.review_ends, o!.refund]).toEqual(["delivered", null, null]);
     await db.query("update qredit.orders set status = 'in_review', review_ends = 2, refund = '7' where vault = $1", [vault]);
     await db.query("update qredit.businesses set version = 2, ended = 'closed' where vault = $1", [vault]);
+    await db.close();
+  });
+
+  test("004 keeps rows written under 003 as live and lets a retired vault share a slug and version", async () => {
+    const db = await memoryDb();
+    const early = mkdtempSync(join(tmpdir(), "qredit-mig-"));
+    for (const f of ["001_init.sql", "002_indexes_and_checks.sql", "003_vault_v2.sql"]) copyFileSync(join(MIGRATIONS_DIR, f), join(early, f));
+    await runMigrations(db, early);
+    const v = (c: string) => `0x${c.repeat(40)}`;
+    const add = (vault: string, version: number) =>
+      db.query(
+        "insert into qredit.businesses (slug, vault, name, tagline, services, operator, spender, start_block, version) values ('sl', $1, 'n', 't', '[]', $1, $1, 1, $2)",
+        [vault, version],
+      );
+    await add(v("a"), 1);
+    await add(v("b"), 2);
+    expect(await runMigrations(db, MIGRATIONS_DIR)).toEqual(["004_retired_vaults.sql"]);
+    const rows = await db.query<{ vault: string; retired: boolean }>("select vault, retired from qredit.businesses order by vault");
+    expect(rows.map((r) => r.retired)).toEqual([false, false]);
+    await expect(add(v("c"), 2)).rejects.toThrow();
+    await db.query("update qredit.businesses set retired = true where vault = $1", [v("b")]);
+    await add(v("c"), 2);
     await db.close();
   });
 });

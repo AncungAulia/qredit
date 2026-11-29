@@ -1,7 +1,7 @@
 import type { Business } from "../db/store/businesses.ts";
 
-/** v1 vaults are listed for old orders only; the relayer and the window keeper act on v2 vaults. */
-const live = (businesses: Business[]) => businesses.filter((b) => b.version === 2);
+/** v1 and retired vaults are kept for old orders only; the relayer and the window keeper act on live v2 vaults. */
+const live = (businesses: Business[]) => businesses.filter((b) => b.version === 2 && !b.retired);
 
 /** Vault address (lowercase) to the spender key the relayer may sign for. */
 export const v2Spenders = (businesses: Business[]): Map<string, string> =>
