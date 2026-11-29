@@ -32,3 +32,24 @@ Every business moved to a v2 vault (v2 factory `0xa960E225a56D787F72346d740d39F3
 | sanctions-screen | `0xc7bfc686cd61ab27ff27ac5370b36fcf434117d5` | `0x41a40ed390f060da07c14c397df75c00fc4bb2ddb75bb13fcb789b273dd2cbd4` | `0x7213dc68088e08cf9bd284624b85f2de778b6277bbdff446601847e761962a47` | `88623CDA6309683B5FA4D00C81F418B0D99D243E6D95ADACB1D334A02B8D83D8` | `366385EAE8E1A0ACCF02BFB68D7D0F98A5B4F8ED3506D1B81E57C559F466B5C2` | 2 fUSD, deposit `0xd54a3640c706e54c758423b848b1b1675f0f826f63a7487a4d2997639245f674` |
 | due-diligence | `0x82fe93f9c16df308fa29c465ba5c0336268df5ab` | `0xb4fefb9ee67e8bc0f07c1a402665d1b019879642c00cf1e83977f137d49a0810` | `0xf764618867b3336376b84193055faa2f855c36953c74acb52499237e7a435437` | `2BC8B9DA0BA7949869A35DED69FFA768E19958DAF80D8441D125E4E7C9E6A4C9` | `FCDC1296C2405F3CDBDE71E803DB76524C50C66F401009C7B91624AAA993C5EC` | 20 fUSD, deposit `0xbd4208f2d6f9f67e0c6653033b930cf722431876b7845f445d0760b4d14372e6` |
 | contract-auditor | `0x96d94acba425abf644849065d4cbe0afb1f8b29d` | `0x49b1aca19a62d4dc564a0df31f91202993917c4e417950395404a1bf8c79b8f9` | `0x990aaaf8debf12946ec89ba77eba2a49889dd8117eadddeb02a9f76d80cee552` | `742989686038207BCD705CEEC42AC31527DEBC51639901893B9D7601BEE1C900` | `3A6ABE25BD625BAA9F74806C926EB53497D243A01C7640B93AA2587874997989` | none (stays raising) |
+
+## Vault v2 smoke run (qorechain-diana)
+
+Factory `0xa960E225a56D787F72346d740d39F35ab43814D0`; smoke vault `0x275c96bd8d99c52cbab324f6cec9506b04df5427` (block 10774016). Script: `engine/scripts/smoke-v2.ts`; raw record: `engine/smoke-v2.json`. Read back after the run: state Defaulted, `swept` 1.34 fUSD, all books zero and the vault's fUSD balance 0 (the sweep was claimed).
+
+| Step | Result | Tx |
+|---|---|---|
+| Create (bond 0.1 fUSD pulled by the factory) | PASS | `0x64f19b889434e0cdaf66515d8c8b77ff9504bc07d62cd29860fc76c3b5f446f4`, `0xfe32605549f766e9059c4a48afbfb75ec9ef0fb3db5f4b81ce5b84347415a922` |
+| Raise 1 fUSD (activates) | PASS | `0x41c293cb435774155ccdf09b742e868f34a3750ebe6d1f664ce29403f14405b2` |
+| Buy orders 1 to 3 | PASS | `0x4fef4c61615107f734b38cb9226607c8760f7a16eb4a5e086bfe912d41da97e7`, `0xf6919da1252eaf21944599ba7aa06c62a3fedcfd72eebaac45e981e737a8ba3a`, `0x94866c75944b6cf95129df7bd6981d78d0e7c3aed8712840a153e2f49ab29c9a` |
+| Deliver orders 1 to 3 (review opens, escrow kept) | PASS | `0x64efd5df91d9e25887197042288c3777685242f3c5ba67bef09f450cd9a5d75f`, `0x589195709e14e44c2025da7bf9b91f5e8838c2c9a588239125824b6676a42b54`, `0x1acda12ee9b0cf76a95d3ab871e5bc209cb138c992299196c29acbcff2f17e8d` |
+| Buyer accepts order 1 (split) | PASS | `0xd42fc5c57159f50a58c6a062649e85e3883e949f97a4610a68d07224e04e7e71` |
+| Buyer rejects order 2 (refund, no supplier cost) | PASS | `0x479e840157b7fcce1b8e7fa5a780abac7df4900b6f80a7fafe1cff81f82aa49b` |
+| Anyone settles order 3 after its review | PASS | `0x4d5a04e17bc2611e9ab14e43652bf6f400f5378be87a48bbb9cd30de1e2114ae` |
+| Anyone triggers the default (three installments behind) | PASS | `0xde9a2d4c98e56e72b71bf1fde9c2e337728ba4b1ce264bd6431254ab4c2b1936` |
+| Lender claims the sweep (1.34 fUSD swept) | PASS | `0x100dd24bf0041dc3f882b1e1f6c954ad534fbf7357622010c5d6b39bc8a9a5c2` |
+| Buy from the owner's address | Refused in a dry run: `BuyerNotAllowed` | none (eth_call) |
+| Settle before the review ends | Refused in a dry run: `ReviewOpen` | none (eth_call) |
+| Owner claim while not ahead | Refused in a dry run: `OwnerClaimNotAhead` | none (eth_call) |
+| Close signed by a non-owner | Refused in a dry run: `BadPqcSignature` | none (eth_call) |
+| Buy after the default | Refused in a dry run: `Ended` | none (eth_call) |
