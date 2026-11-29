@@ -53,3 +53,20 @@ Factory `0xa960E225a56D787F72346d740d39F35ab43814D0`; smoke vault `0x275c96bd8d9
 | Owner claim while not ahead | Refused in a dry run: `OwnerClaimNotAhead` | none (eth_call) |
 | Close signed by a non-owner | Refused in a dry run: `BadPqcSignature` | none (eth_call) |
 | Buy after the default | Refused in a dry run: `Ended` | none (eth_call) |
+
+## Attack recording on the live vault
+
+`bun --env-file=.env scripts/record-attacks.ts send` against counterparty-check `0x6157eb176d09b265bafe5320e483e7ebc27050d9` (chain 9800). Each attack was simulated first and sent only when the simulation gave the expected error; every transaction below was mined with status 0 (reverted). The full record is `engine/attacks-v2.json`.
+
+| Attack | Refusal | Transaction |
+|---|---|---|
+| Operator key calls paySupplier | `NotSpender` | `0x6f1ab12b134d9820ffc19973d831b65b0d79b8be899cfc61d7b5b9e7bc4a28c8` |
+| Classical (ECDSA-style) signature on a policy order | `BadPqcSignature` | `0x8ed82ff808d27c64e4a5eb2564a853f7b981406c466975fb49ce311bb2b271d3` |
+| Close order without the owner's key | `BadPqcSignature` | `0x61eb6453c254e89982cc130de4c42cd5a460ea503f43373fb606da50b2f806ce` |
+| Owner claim while behind schedule (retired, Trapped vault `0x49a2e287ce1b4dff363b6c88fdb13fada113e2cb`) | `OwnerClaimNotAhead` | `0x22568ccfa1062e6b6707f58229b07390787ebcc4f1aa2a70f4bdfd150ccc0be0` |
+| The agent address buys from its own vault | `BuyerNotAllowed` | `0x5517c713ed8793962412d3668a4322ab6f29422f3472f4d128d6a9d172ee6df5` |
+| Settle while the buyer's review is open (order 2) | `ReviewOpen` | `0x3acc2a2808fc1a12958fd01823c7f6506c8d8d0dff392bb3c4fce83f79dc570c` |
+| The owner's applied LowerDailyCap order sent again | `BadNonce` | `0xa78022b561e4d7f9c3f89d28b7e5411eea31cd4131063e4bee19b63fe57b86cc` |
+| Operator key sends to the fUSD contract | refused by the chain before a block: "the window does not list 0x97143B771D34ddb9130b807b135Ae675A5a963CA as an allowed recipient" | none |
+
+The first send stopped before any transaction because the operator held 0.022 QOR; the treasury sent it 1 QOR (`6511DC4D8488FB352853BAFF4196A8CD7033A39795DEE9231F4A8050F82387D9`) and the rerun recorded all eight.

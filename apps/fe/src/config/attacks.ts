@@ -37,9 +37,8 @@ export type Attack = {
 };
 
 // The eleven attacks of section 9 of the design spec, then the four that vault v2 adds (vault v2 spec, section 11).
-// A hash is set only where engine/RESULTS.md or engine/spikes/RESULTS.md records a transaction that shows that attack
-// stopped; a refusal recorded as a dry run (eth_call) has no transaction, so it stays null. The smoke run's vault is not
-// a listed business, so its dry runs carry no slug.
+// A hash is set only where engine/RESULTS.md, engine/spikes/RESULTS.md or engine/attacks-v2.json records a transaction
+// that shows that attack stopped (a reverted transaction, status 0). An attack with no such transaction stays null.
 export const ATTACKS: Attack[] = [
   {
     id: "prompt-injection",
@@ -84,7 +83,10 @@ export const ATTACKS: Attack[] = [
     title: "A stolen operator key pays a supplier or calls another contract",
     tried: "The operator key tried to call paySupplier or a contract that is not the vault.",
     stoppedBy: "The vault accepts paySupplier only from the spender, and the operator window lists the vault as its only target.",
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): paySupplier from the operator key reverted with NotSpender. A call to the fUSD contract was
+    // refused by the chain before it reached a block ("the window does not list ... as an allowed recipient"), so it has no hash.
+    txHash: { kind: "evm", hash: "0x6f1ab12b134d9820ffc19973d831b65b0d79b8be899cfc61d7b5b9e7bc4a28c8" },
+    slug: "counterparty-check",
   },
   {
     id: "operator-key-expired",
@@ -98,9 +100,11 @@ export const ATTACKS: Attack[] = [
     id: "owner-ecdsa-leak",
     icon: PenLine,
     title: "A leaked owner ECDSA key submits a policy order",
-    tried: "A policy order was signed with the classical owner key alone.",
+    tried: "A policy order was sent with a classical 65-byte (ECDSA-style) signature instead of the owner's ML-DSA-87 one.",
     stoppedBy: "The vault checks an ML-DSA-87 signature, so the order is refused with BadPqcSignature.",
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): reverted with BadPqcSignature.
+    txHash: { kind: "evm", hash: "0x8ed82ff808d27c64e4a5eb2564a853f7b981406c466975fb49ce311bb2b271d3" },
+    slug: "counterparty-check",
   },
   {
     id: "widening",
@@ -116,7 +120,9 @@ export const ATTACKS: Attack[] = [
     title: "Replay of a valid policy order",
     tried: "A policy order that was already applied was sent again.",
     stoppedBy: "Every order carries a nonce, and a used nonce is refused with BadNonce.",
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): the owner's applied LowerDailyCap order and signature, sent again, reverted with BadNonce.
+    txHash: { kind: "evm", hash: "0xa78022b561e4d7f9c3f89d28b7e5411eea31cd4131063e4bee19b63fe57b86cc" },
+    slug: "counterparty-check",
   },
   {
     id: "outsider-reads-report",
@@ -138,10 +144,12 @@ export const ATTACKS: Attack[] = [
     id: "trapped-owner-claim",
     icon: Landmark,
     title: "The owner claims revenue while behind schedule",
-    tried: "The owner asked for revenue while the loan was behind its repayment schedule.",
+    tried: "The owner asked for revenue while the loan was behind its repayment schedule (on Counterparty Check's earlier vault, which is Trapped).",
     stoppedBy:
       "The vault pays the owner only while the loan is one installment ahead of its schedule, and refuses the claim with OwnerClaimNotAhead.",
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): claimOwner on the retired, Trapped vault 0x49a2e287… reverted with OwnerClaimNotAhead.
+    txHash: { kind: "evm", hash: "0x22568ccfa1062e6b6707f58229b07390787ebcc4f1aa2a70f4bdfd150ccc0be0" },
+    slug: "counterparty-check",
   },
   {
     id: "supplier-over-price",
@@ -157,21 +165,23 @@ export const ATTACKS: Attack[] = [
     id: "buy-from-owner",
     icon: UserX,
     title: "The owner buys from its own business",
-    tried: "The owner's address placed an order to inflate the order count.",
+    tried: "The agent's own address placed an order to inflate the order count.",
     stoppedBy:
       "The vault refuses orders from the owner, payout, agent and supplier addresses with BuyerNotAllowed. An owner with other addresses can still buy from itself, which the threat model states.",
-    // engine/RESULTS.md, "Vault v2 smoke run": refused in a dry run (eth_call), so there is no transaction.
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): buy from the operator address reverted with BuyerNotAllowed.
+    txHash: { kind: "evm", hash: "0x5517c713ed8793962412d3668a4322ab6f29422f3472f4d128d6a9d172ee6df5" },
+    slug: "counterparty-check",
   },
   {
     id: "non-owner-close-rotate",
     icon: PenLine,
     title: "A Close or key rotation without the owner's key",
     tried:
-      "A Close order signed by someone other than the owner, dry-run on the smoke vault on testnet. A RotateAgent order by a non-owner is covered by the contract unit tests, not run on testnet.",
+      "A Close order signed by someone other than the owner was sent to the live vault. A RotateAgent order by a non-owner is covered by the contract unit tests, not run on testnet.",
     stoppedBy: "The vault checks the owner's ML-DSA-87 signature with the pqcVerify precompile and refuses with BadPqcSignature.",
-    // engine/RESULTS.md, "Vault v2 smoke run": the Close dry run (eth_call) has no transaction; RotateAgent is unit-tested only.
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): the Close order reverted with BadPqcSignature; RotateAgent is unit-tested only.
+    txHash: { kind: "evm", hash: "0x61eb6453c254e89982cc130de4c42cd5a460ea503f43373fb606da50b2f806ce" },
+    slug: "counterparty-check",
   },
   {
     id: "settle-before-review",
@@ -179,7 +189,8 @@ export const ATTACKS: Attack[] = [
     title: "Settling before the buyer's review ends",
     tried: "A sale was settled while the buyer could still reject the report.",
     stoppedBy: "The vault refuses a settlement until the review window has passed, with ReviewOpen.",
-    // engine/RESULTS.md, "Vault v2 smoke run": refused in a dry run (eth_call), so there is no transaction.
-    txHash: null,
+    // engine/attacks-v2.json (scripts/record-attacks.ts): settle of order 2 while its review was open reverted with ReviewOpen.
+    txHash: { kind: "evm", hash: "0x3acc2a2808fc1a12958fd01823c7f6506c8d8d0dff392bb3c4fce83f79dc570c" },
+    slug: "counterparty-check",
   },
 ];

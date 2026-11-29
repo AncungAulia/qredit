@@ -1,0 +1,23 @@
+{
+  "vault": "0x6157eb176d09b265bafe5320e483e7ebc27050d9",
+  "startBlock": 10964333,
+  "txs": {
+    "operator-key-calls": "0x6f1ab12b134d9820ffc19973d831b65b0d79b8be899cfc61d7b5b9e7bc4a28c8",
+    "owner-ecdsa-leak": "0x8ed82ff808d27c64e4a5eb2564a853f7b981406c466975fb49ce311bb2b271d3",
+    "non-owner-close-rotate": "0x61eb6453c254e89982cc130de4c42cd5a460ea503f43373fb606da50b2f806ce",
+    "trapped-owner-claim": "0x22568ccfa1062e6b6707f58229b07390787ebcc4f1aa2a70f4bdfd150ccc0be0",
+    "buy-from-owner": "0x5517c713ed8793962412d3668a4322ab6f29422f3472f4d128d6a9d172ee6df5",
+    "settle-before-review": "0x3acc2a2808fc1a12958fd01823c7f6506c8d8d0dff392bb3c4fce83f79dc570c",
+    "replay": "0xa78022b561e4d7f9c3f89d28b7e5411eea31cd4131063e4bee19b63fe57b86cc"
+  },
+  "refusals": {
+    "operator-key-calls": "REFUSED NotSpender; tx mined with status 0 (reverted) in block 10980310",
+    "owner-ecdsa-leak": "REFUSED BadPqcSignature; tx mined with status 0 (reverted) in block 10980312",
+    "non-owner-close-rotate": "REFUSED BadPqcSignature; tx mined with status 0 (reverted) in block 10980314",
+    "trapped-owner-claim": "REFUSED OwnerClaimNotAhead; tx mined with status 0 (reverted) in block 10980315",
+    "buy-from-owner": "REFUSED BuyerNotAllowed; tx mined with status 0 (reverted) in block 10980316",
+    "settle-before-review": "REFUSED ReviewOpen; tx mined with status 0 (reverted) in block 10980318",
+    "replay": "REFUSED BadNonce; tx mined with status 0 (reverted) in block 10980321",
+    "operator-outside-window": "REFUSED chain refusal text: Missing or invalid parameters.\nDouble check you have provided the correct parameters. | failed to broadcast transaction: the EVM authorisation window for qor14x2m3pydpqeqze5p0gk7z43t9aa7p4av0phccq does not admit this transaction: the window does not list 0x97143B771D34ddb9130b807b135Ae675A5a963CA as an allowed recipient: EVM authorisation window exhausted: EVM authorisation window exhausted [cosmossdk.io/errors@v1.0.2/errors.go:77]"
+  }
+}
