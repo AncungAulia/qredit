@@ -29,8 +29,8 @@ test("each agent shows its rules, its refused attempts and one link to its own p
   expect(first.getByText("Due Diligence")).toBeInTheDocument();
   expect(first.getByText("Repaying")).toBeInTheDocument();
   expect(first.getByText("2 of 2")).toBeInTheDocument();
-  expect(first.getByText("2")).toBeInTheDocument();
-  expect(within(cards[1]).getByText("0")).toBeInTheDocument();
+  expect(within(first.getByText("Refused attempts").parentElement!).getByText("2")).toBeInTheDocument();
+  expect(within(within(cards[1]).getByText("Refused attempts").parentElement!).getByText("0")).toBeInTheDocument();
   const link = first.getByRole("link", { name: "View proof" });
   expect(link).toHaveAttribute("href", "/proof/due-diligence");
   expect(first.getAllByRole("link")).toHaveLength(1);

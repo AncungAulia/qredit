@@ -1,9 +1,8 @@
 import { BusinessMark } from "@/components/shared/BusinessMark";
-import { ListSkeleton } from "@/components/shared/PageStates";
 import { StaleNotice } from "@/components/shared/StaleNotice";
 import type { Business } from "@/lib/schemas";
-import { CHECK_IDS, type CheckResult } from "@/modules/proof/checks";
-import { CheckRow } from "@/modules/proof/components/CheckRow";
+import type { CheckResult } from "@/modules/proof/checks";
+import { CheckList } from "@/modules/proof/components/CheckList";
 import { ProvenCount } from "@/modules/proof/components/ProvenCount";
 
 /** One business's claim group: its six live checks, each with what the chain showed. */
@@ -33,15 +32,7 @@ export function BusinessClaims({
         {results && <ProvenCount results={results} />}
       </div>
       {results && onRetry && <StaleNotice onRetry={onRetry} />}
-      {results ? (
-        <ul className="animate-in duration-200 fade-in">
-          {results.map((r) => (
-            <CheckRow key={r.id} result={r} />
-          ))}
-        </ul>
-      ) : (
-        <ListSkeleton rows={CHECK_IDS.length} rowClassName="h-14 rounded-2xl" />
-      )}
+      <CheckList results={results} />
     </section>
   );
 }

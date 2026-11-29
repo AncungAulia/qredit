@@ -15,7 +15,7 @@ function Proof({ tx }: { tx: Attack["txHash"] }) {
 }
 
 /** Card/Attack in the design: what was tried, what refused it and the transaction that shows it. */
-export function AttackCard({ attack }: { attack: Attack }) {
+export function AttackCard({ attack, as: Title = "h2" }: { attack: Attack; as?: "h2" | "h3" }) {
   const Icon = attack.icon;
   return (
     <li className="flex h-full flex-col gap-3.5 rounded-3xl bg-surface p-5 md:p-[22px]">
@@ -23,9 +23,9 @@ export function AttackCard({ attack }: { attack: Attack }) {
         <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-danger-soft text-danger">
           <Icon className="size-[17px]" aria-hidden />
         </span>
-        <h2 className="min-w-0 flex-1 text-base leading-snug font-medium text-text-primary">
+        <Title className="min-w-0 flex-1 text-base leading-snug font-medium text-text-primary">
           {attack.title}
-        </h2>
+        </Title>
       </div>
       <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-text-tertiary">What was tried</span>

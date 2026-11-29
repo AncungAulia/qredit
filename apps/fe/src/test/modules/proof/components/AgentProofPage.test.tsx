@@ -27,6 +27,8 @@ test("shows the agent's rules, bond, block and an empty refused list", () => {
   expect(screen.getByText("1.50")).toBeInTheDocument();
   expect(screen.getByText("Block 10,774,016")).toBeInTheDocument();
   expect(screen.getByText("The books add up.")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 2, name: "Due Diligence" })).not.toBeInTheDocument();
+  expect(screen.getByText("Chain at")).toBeInTheDocument();
   expect(screen.getByText(/No refused attempt is recorded/)).toBeInTheDocument();
 });
 
@@ -34,4 +36,11 @@ test("an unknown slug shows the not-found state", () => {
   state = { isError: true, error: new ApiError("notFound", 404) };
   render(<AgentProofPage slug="nope" />);
   expect(screen.getByText("This agent does not exist.")).toBeInTheDocument();
+});
+
+test("a v1 business has no v2 proof and shows the not-found state", () => {
+  state = { data: { ...business, version: 1 }, isError: false };
+  render(<AgentProofPage slug="due-diligence" />);
+  expect(screen.getByText("This agent does not exist.")).toBeInTheDocument();
+  expect(screen.queryByText("Rules proven")).not.toBeInTheDocument();
 });

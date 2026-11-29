@@ -8,10 +8,11 @@ import { AgentProofPage } from "@/modules/proof";
 
 type Props = { params: Promise<{ slug: string }> };
 
-/** The business name, null when the slug matches none, undefined when the service could not be asked. */
+/** The business name, null when the slug matches no v2 business (a v1 vault has no v2 proof), undefined when the service could not be asked. */
 const nameOf = cache(async (slug: string): Promise<string | null | undefined> => {
   try {
-    return (await getBusiness(slug)).name;
+    const business = await getBusiness(slug);
+    return business.version === 2 ? business.name : null;
   } catch (e) {
     return e instanceof ApiError && e.kind === "notFound" ? null : undefined;
   }

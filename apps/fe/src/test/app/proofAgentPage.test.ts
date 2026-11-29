@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/apiClient";
 import Page, { generateMetadata } from "../../../app/proof/[slug]/page";
 
 test("the title is the business name and proof", async () => {
-  getBusiness.mockResolvedValueOnce({ name: "Due Diligence" });
+  getBusiness.mockResolvedValueOnce({ name: "Due Diligence", version: 2 });
   expect(await generateMetadata({ params: Promise.resolve({ slug: "due-diligence" }) })).toEqual({ title: "Due Diligence proof" });
 });
 
@@ -18,4 +18,9 @@ test("an unknown slug is the not-found page; an unreachable service still render
   await expect(Page({ params: Promise.resolve({ slug: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   getBusiness.mockRejectedValueOnce(new ApiError("network"));
   await expect(Page({ params: Promise.resolve({ slug: "down" }) })).resolves.toBeTruthy();
+});
+
+test("a business with only a v1 vault is not found", async () => {
+  getBusiness.mockResolvedValueOnce({ name: "Old", version: 1 });
+  await expect(Page({ params: Promise.resolve({ slug: "old" }) })).rejects.toThrow("NEXT_NOT_FOUND");
 });

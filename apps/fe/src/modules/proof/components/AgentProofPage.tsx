@@ -5,6 +5,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { KpiTile } from "@/components/shared/KpiTile";
 import { EmptyState, ErrorState } from "@/components/shared/PageStates";
 import { Section } from "@/components/shared/Section";
+import { StaleNotice } from "@/components/shared/StaleNotice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/apiClient";
 import { formatCount, formatFusd, shortAddress } from "@/lib/format";
@@ -14,7 +15,7 @@ import { useBusinessQuery, useVaultQuery } from "@/modules/market";
 import { useBlockNumberQuery, useProofQuery } from "@/modules/proof/api/useProofQuery";
 import { resultsOf } from "@/modules/proof/checks";
 import { AttackCard } from "@/modules/proof/components/AttackList";
-import { BusinessClaims } from "@/modules/proof/components/BusinessClaims";
+import { CheckList } from "@/modules/proof/components/CheckList";
 import { attacksFor, rulesProvenText } from "@/modules/proof/lib/agentProof";
 
 function Breadcrumb() {
@@ -65,7 +66,7 @@ function AgentProof({ business }: { business: Business }) {
           unit={vault.data ? "fUSD" : undefined}
         />
         <KpiTile
-          label="Last checked"
+          label="Chain at"
           value={block.data ? `Block ${formatCount(block.data)}` : block.isError ? "Unavailable" : undefined}
         />
       </div>
@@ -74,11 +75,10 @@ function AgentProof({ business }: { business: Business }) {
         title="Rules of this vault"
         description="Read from the vault and the chain, not from Qredit's servers."
       >
-        <BusinessClaims
-          business={business}
-          results={results}
-          onRetry={query.isRefetchError ? () => query.refetch() : undefined}
-        />
+        <div className="flex flex-col gap-1 rounded-3xl bg-surface px-5 py-3 md:px-6">
+          {query.isRefetchError && results && <StaleNotice onRetry={() => query.refetch()} />}
+          <CheckList results={results} />
+        </div>
       </Section>
       <Section
         id="refused"
@@ -93,7 +93,7 @@ function AgentProof({ business }: { business: Business }) {
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
             {refused.map((a) => (
-              <AttackCard key={a.id} attack={a} />
+              <AttackCard key={a.id} attack={a} as="h3" />
             ))}
           </ul>
         )}
@@ -107,7 +107,10 @@ export function AgentProofPage({ slug }: { slug: string }) {
   const query = useBusinessQuery(slug);
   const business = query.data;
   let body;
-  if (business) {
+  // The page shows vault v2 proof; a business that has only a v1 vault has none, so it is not found.
+  if (business && business.version !== 2) {
+    body = <EmptyState art="notfound" title="This agent does not exist." />;
+  } else if (business) {
     body = <AgentProof business={business} />;
   } else if (query.isError) {
     body =
