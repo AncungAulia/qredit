@@ -7,6 +7,7 @@ import {
   openDelivery,
   readDelivery,
   readMyOrders,
+  OrderNotListedYet,
   readReportContext,
   reclaim,
   accept,
@@ -22,6 +23,7 @@ import { useWallet } from "@/modules/wallet/WalletProvider";
 
 type Hex = `0x${string}`;
 const REFRESH_MS = 15_000;
+const PENDING_REFRESH_MS = 3_000;
 
 /** The orders of one buyer in every listed business; waits for the address and the business list. */
 export const useMyOrdersQuery = (evm: Hex | null, businesses: Business[] | undefined) =>
@@ -46,7 +48,8 @@ export const useReportContextQuery = (vault: Hex, orderId: string) =>
   useQuery({
     queryKey: inboxKeys.context(vault, orderId),
     queryFn: () => readReportContext(vault, orderId),
-    refetchInterval: REFRESH_MS,
+    // A just-placed order shows up in the backend within seconds, so it is asked for again sooner.
+    refetchInterval: (q) => (q.state.error instanceof OrderNotListedYet ? PENDING_REFRESH_MS : REFRESH_MS),
   });
 
 /**

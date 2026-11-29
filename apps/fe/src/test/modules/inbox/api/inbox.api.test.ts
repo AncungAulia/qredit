@@ -40,6 +40,7 @@ import {
   openMyReport,
   readDelivery,
   readMyOrders,
+  OrderNotListedYet,
   readReportContext,
   readRejectRefund,
   reclaim,
@@ -289,6 +290,17 @@ test("readReportContext is not found for a vault or an order the backend does no
   }));
   await expect(readReportContext(OTHER_VAULT, "5")).rejects.toMatchObject({ kind: "notFound" });
   await expect(readReportContext(VAULT, "99")).rejects.toMatchObject({ kind: "notFound" });
+});
+
+test("readReportContext waits for an order the vault already counts but the backend does not list yet", async () => {
+  get.mockImplementation(async (url: string) => ({
+    data: url === "/v1/businesses" ? [{ ...businessRow(VAULT), version: 2 }] : [orderRow(VAULT, "5", ME, 100)],
+  }));
+  readContract.mockResolvedValueOnce(6n);
+  await expect(readReportContext(VAULT, "6")).rejects.toBeInstanceOf(OrderNotListedYet);
+  expect(readContract).toHaveBeenLastCalledWith(expect.objectContaining({ functionName: "orderCount" }));
+  readContract.mockResolvedValueOnce(6n);
+  await expect(readReportContext(VAULT, "7")).rejects.toMatchObject({ kind: "notFound" });
 });
 
 test("the sealed fixture is a real envelope", () => {

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Box, Check, Hash, KeyRound, Lock, LoaderCircle, Mail, MailCheck, MailOpen, MailX, ShieldAlert, X, type LucideIcon } from "lucide-react";
 import { ReportUnreadable } from "@qredit/qore/seal-shared";
@@ -15,7 +15,7 @@ import { hasReport } from "@/lib/orderStatus";
 import type { Business, Order } from "@/lib/schemas";
 import { serviceName } from "@/lib/serviceName";
 import { cn, focusRing } from "@/lib/utils";
-import { DeliveryNotFound, ReportDoesNotMatch, type Delivery, type OpenedReport } from "@/modules/inbox/api/inbox.api";
+import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch, type Delivery, type OpenedReport } from "@/modules/inbox/api/inbox.api";
 import { useDeliveryQuery, useOpenReport, useReportContextQuery } from "@/modules/inbox/api/useInbox";
 import { ReclaimButton } from "@/modules/inbox/components/ReclaimButton";
 import { ReviewActions } from "@/modules/inbox/components/ReviewActions";
@@ -119,10 +119,10 @@ function BackToInbox() {
   );
 }
 
-function ReportSkeleton() {
+function ReportSkeleton({ label }: { label?: string }) {
   return (
     <div role="status" aria-busy="true" className={FRAME}>
-      <span className="sr-only">Loading</span>
+      {label ? <p className="text-sm text-text-secondary">{label}</p> : <span className="sr-only">Loading</span>}
       <Skeleton className="h-5 w-20 rounded-lg" />
       <Skeleton className="h-14 w-full max-w-md rounded-2xl" />
       <div className="flex flex-col gap-3 md:flex-row">
@@ -230,8 +230,35 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const [held, setHeld] = useState<{ phase: Phase; owner: typeof wallet }>({ phase: { kind: "sealed" }, owner: null });
   const phase: Phase = held.owner === wallet ? held.phase : { kind: "sealed" };
   const setPhase = (next: Phase) => setHeld({ phase: next, owner: wallet });
+  // Unlocking the wallet from this page is a request to open the report, so it opens without a second press.
+  const [lastKind, setLastKind] = useState(kind);
+  const [openAfterUnlock, setOpenAfterUnlock] = useState(false);
+  if (kind !== lastKind) {
+    setLastKind(kind);
+    if (lastKind === "locked" && kind !== "locked" && kind !== "none") setOpenAfterUnlock(true);
+  }
+  const openWith = async (d: Delivery) => {
+    setPhase({ kind: "opening" });
+    // Let the opening state paint before the keys do their work.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    try {
+      setPhase({ kind: "opened", opened: await open(vault, orderId, d) });
+    } catch (e) {
+      setPhase(e instanceof ReportUnreadable ? { kind: "unreadable" } : { kind: "failed" });
+    }
+  };
+  const ready = delivery.data as Delivery | undefined;
+  useEffect(() => {
+    if (!openAfterUnlock || !wallet || !ready || phase.kind !== "sealed") return;
+    void Promise.resolve().then(() => {
+      setOpenAfterUnlock(false);
+      return openWith(ready);
+    });
+  });
 
   if (!loaded || !order) {
+    // A just-placed order: it is on chain and reaches the backend within seconds, so the page waits for it.
+    if (ctx.isError && ctx.error instanceof OrderNotListedYet) return <ReportSkeleton label="Recording your order. This takes a few seconds." />;
     if (ctx.isError) {
       return ctx.error instanceof ApiError && ctx.error.kind === "notFound" ? (
         <EmptyState art="notfound" title="This order does not exist." titleAs="h1" />
@@ -331,16 +358,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
     <CheckCard icon={KeyRound} tone="idle" title="Not opened yet" detail="Opens in this browser only" />
   );
 
-  const onOpen = async () => {
-    setPhase({ kind: "opening" });
-    // Let the opening state paint before the keys do their work.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    try {
-      setPhase({ kind: "opened", opened: await open(vault, orderId, d) });
-    } catch (e) {
-      setPhase(e instanceof ReportUnreadable ? { kind: "unreadable" } : { kind: "failed" });
-    }
-  };
+  const onOpen = () => openWith(d);
 
   let card: ReactNode;
   if (opened) {

@@ -187,13 +187,27 @@ export async function openMyReport(session: WalletSession, vault: Hex, orderId: 
   return openDelivery(session, vault, orderId, delivery);
 }
 
-/** The order and its business for the report page; an order that is not in the latest list is not found. */
+/** The order is on chain but the backend has not listed it yet (it indexes new blocks a few seconds behind). */
+export class OrderNotListedYet extends Error {
+  constructor() {
+    super("This order is on chain and not listed yet.");
+    this.name = "OrderNotListedYet";
+  }
+}
+
+/**
+ * The order and its business for the report page. An order the backend does not list is checked on chain: one the
+ * vault already counts is waiting to be listed (OrderNotListedYet), anything else is not found.
+ */
 export async function readReportContext(vault: Hex, orderId: string): Promise<{ business: Business; order: Order }> {
   const business = (await getBusinesses()).find((b) => b.vault.toLowerCase() === vault.toLowerCase());
   if (!business) throw new ApiError("notFound", 404);
   const orders = await getOrders(business.vault);
   const order = orders.find((o) => o.orderId === orderId);
-  if (!order) throw new ApiError("notFound", 404);
+  if (!order) {
+    if (business.version === 2 && /^[1-9][0-9]*$/.test(orderId) && BigInt(orderId) <= (await readVault(business.vault, "orderCount"))) throw new OrderNotListedYet();
+    throw new ApiError("notFound", 404);
+  }
   const withRefunded = await withRefund(business, order);
   return { business, order: { ...order, refund: withRefunded.refund } };
 }

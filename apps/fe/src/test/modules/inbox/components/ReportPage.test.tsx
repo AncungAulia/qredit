@@ -39,7 +39,7 @@ vi.mock("@/modules/inbox/components/ReviewActions", () => ({
 }));
 
 import { ReportUnreadable } from "@qredit/qore";
-import { DeliveryNotFound, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
+import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { ReportPage } from "@/modules/inbox/components/ReportPage";
 
 const ME = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -285,10 +285,43 @@ test("an opened report is dropped when the test wallet locks, and not shown to t
   expect(screen.getByText("Your report is sealed")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Download report" })).toBeDisabled();
 
+  // Unlocking on this page opens the report again, with the keys of the wallet that is now unlocked.
   wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
   rerender(<ReportPage vault={VAULT} orderId="5" />);
-  expect(screen.queryByText("A short summary of the account.")).not.toBeInTheDocument();
+  await vi.waitFor(() => expect(openFn).toHaveBeenCalledTimes(2));
+  await screen.findByText("A short summary of the account.");
+});
+
+test("unlocking the wallet on a sealed report opens it without a second press", async () => {
+  stateOf("delivered");
+  delivery.data = DELIVERY;
+  openFn.mockReturnValue({ report: REPORT, envelopeHash: HASH, deliveredTx: TX });
+  wallet.session = { kind: "locked", address: "qor1x" };
+  const { rerender } = render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(openFn).not.toHaveBeenCalled();
+  wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
+  rerender(<ReportPage vault={VAULT} orderId="5" />);
+  await screen.findByText("A short summary of the account.");
+  expect(openFn).toHaveBeenCalledTimes(1);
+});
+
+test("a wallet connected for the first time does not open the report on its own", () => {
+  stateOf("delivered");
+  delivery.data = DELIVERY;
+  wallet.session = { kind: "none" };
+  const { rerender } = render(<ReportPage vault={VAULT} orderId="5" />);
+  wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
+  rerender(<ReportPage vault={VAULT} orderId="5" />);
+  expect(openFn).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Open report" })).toBeInTheDocument();
+});
+
+test("a just-placed order the backend has not listed yet waits instead of saying it does not exist", () => {
+  ctx.isError = true;
+  ctx.error = new OrderNotListedYet();
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.getByRole("status")).toHaveTextContent("Recording your order");
+  expect(screen.queryByText("This order does not exist.")).not.toBeInTheDocument();
 });
 
 test("the checks stay inside the page and never show a key", async () => {
