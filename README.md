@@ -25,6 +25,7 @@ Vault v2 adds an owner's bond (10 % of the target), a buyer review before a sale
 
 - The counterparty flag list is synthetic demo data (`qredit-synthetic-flags-v1`, in `engine/fixtures/flagged-synthetic.json`). The sanctions screen uses synthetic demo data too (`qredit-synthetic-sanctions-v1`, in `engine/fixtures/sanctions-synthetic.json`). Both files label their data as synthetic.
 - The suppliers the agents pay are Qredit's own simulated services. The payments themselves are real testnet transactions.
+- Loan schedules are short on purpose so every state can be seen on testnet: installments are due every hour or every day, and maturity comes after a day to a few weeks. A real business would use weekly or monthly installments with a longer grace. Because of this, a demo business that sells nothing for a day can already be past maturity, and anyone can then default it.
 
 ## Roadmap
 

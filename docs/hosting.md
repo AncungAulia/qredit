@@ -30,6 +30,8 @@ Services reach each other over Railway's private IPv6 network: `http://api.railw
 
 - Code change: `up <service>`. Variable change: `vars`, then `up <service>` (variables are applied at the next deploy).
 - Rotate a key: change it locally (`apps/be/.env`, `engine/.env` or the keystore), run `vars`, redeploy the affected service.
+- New or replaced vaults (`engine/deployments.json` changed): redeploy **all three** services. `suppliers` reads the vault list once at start and answers "unknown vault" (404) for a vault it does not know, which the agent treats as a definitive refusal and declines the order; `agent` and `api` also load the vaults at start.
+- The owner CLI registers businesses with `API_URL`; set `API_URL=https://api.qredit.fun` when running it against the hosted API (the `.env` default is the local server).
 
 ## Cut-over rule
 
