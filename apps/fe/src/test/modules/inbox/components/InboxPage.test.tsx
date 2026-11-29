@@ -128,7 +128,7 @@ test("each order shows its status, price and the action it allows, and the figur
 
   expect(r21.getByText("Delivered")).toBeInTheDocument();
   expect(r21.getByRole("link", { name: "Open report" })).toHaveAttribute("href", `/inbox/${business.vault}/21`);
-  expect(r21.getByText(/Order 21, 2 minutes ago/)).toBeInTheDocument();
+  expect(r21.getByText(/Order 21 | 2 minutes ago/)).toBeInTheDocument();
   expect(r21.getByText("0.25 fUSD")).toBeInTheDocument();
 
   expect(r19.getByText("Pending")).toBeInTheDocument();

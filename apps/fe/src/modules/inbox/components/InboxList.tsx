@@ -95,7 +95,7 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
                   </Link>
                   <span className="truncate text-[13px] text-text-tertiary">
                     Order {o.orderId}
-                    {placed ? `, ${formatRelative(placed, now)}` : ""}
+                    {placed ? ` | ${formatRelative(placed, now)}` : ""}
                   </span>
                 </div>
               </div>
