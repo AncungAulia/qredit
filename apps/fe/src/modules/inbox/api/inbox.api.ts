@@ -70,15 +70,19 @@ export async function readMyOrders(evm: Hex, businesses: Business[]): Promise<In
       const mine = (await getOrders(business.vault)).filter((o) => o.buyer.toLowerCase() === me);
       return Promise.all(
         mine.map(
-          async (o): Promise<InboxOrder> =>
-            business.version === 2 && o.status === "declined" && o.refund === null
-              ? { ...o, business, refund: await readRejectRefund(business.vault, o.orderId, o.price) }
-              : { ...o, business },
+          (o): Promise<InboxOrder> => withRefund(business, o),
         ),
       );
     }),
   );
   return perBusiness.flat().sort((a, b) => b.placedBlock - a.placedBlock);
+}
+
+/** The order with its business; a v2 decline also gets the refund read from the vault (one place for the list and the report). */
+async function withRefund(business: Business, o: Order): Promise<InboxOrder> {
+  return business.version === 2 && o.status === "declined" && o.refund === null
+    ? { ...o, business, refund: await readRejectRefund(business.vault, o.orderId, o.price) }
+    : { ...o, business };
 }
 
 /** What the buyer gets back from a rejection now: the price less what the agent already paid suppliers for the order. */
@@ -190,7 +194,8 @@ export async function readReportContext(vault: Hex, orderId: string): Promise<{ 
   const orders = await getOrders(business.vault);
   const order = orders.find((o) => o.orderId === orderId);
   if (!order) throw new ApiError("notFound", 404);
-  return { business, order };
+  const { business: _b, ...withRefunded } = await withRefund(business, order);
+  return { business, order: withRefunded };
 }
 
 /** Takes the price of a late open order back. Opens the scoped window for the vault first. */

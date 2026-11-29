@@ -129,6 +129,12 @@ test("a declined order says the payment came back", () => {
   expect(screen.getByRole("heading", { name: "The agent declined this order" })).toBeInTheDocument();
 });
 
+test("a v2 decline after a supplier payment shows the refund, not the full price", () => {
+  ctx.data = { business, order: { ...orderOf("declined"), refund: 200_000n } };
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.getByText(/0\.20 fUSD was returned/)).toBeInTheDocument();
+});
+
 test("a delivered order is checked against the chain first", () => {
   stateOf("delivered");
   render(<ReportPage vault={VAULT} orderId="5" />);

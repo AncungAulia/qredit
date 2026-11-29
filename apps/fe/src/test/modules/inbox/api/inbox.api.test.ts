@@ -351,6 +351,15 @@ describe("buyer review", () => {
     expect(o!.refund).toBe(200_000n);
   });
 
+  test("the report context of a declined v2 order carries the refund read from the vault", async () => {
+    get.mockImplementation(async (url: string) => ({
+      data: url === "/v1/businesses" ? [{ ...businessRow(VAULT), version: 2 }] : [{ ...orderRow(VAULT, "5", ME, 100), status: "declined" }],
+    }));
+    readContract.mockResolvedValueOnce(50_000n);
+    const { order } = await readReportContext(VAULT, "5");
+    expect(order.refund).toBe(200_000n);
+  });
+
   test("readDelivery of a v1 vault searches the v1 Delivered event", async () => {
     await readDelivery(VAULT, "5", 10_000_000, undefined, 1);
     const v1 = (getLogs.mock.calls[0]![0] as { event: { inputs: { name: string }[] } }).event.inputs.map((i) => i.name);

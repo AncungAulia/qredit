@@ -180,7 +180,7 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
       />
     );
   } else if (order.status === "declined") {
-    card = <EmptyState art="search" layout="section" title="The agent declined this order" message={`The business did not take order ${order.orderId}, and ${formatFusd(order.price)} was returned to your wallet.`} />;
+    card = <EmptyState art="search" layout="section" title="The agent declined this order" message={`The business did not take order ${order.orderId}, and ${formatFusd(order.refund ?? order.price)} was returned to your wallet.`} />;
   } else {
     card = <EmptyState art="lending" layout="section" title="You reclaimed this order" message={`${formatFusd(order.price)} was returned to your wallet.`} />;
   }
