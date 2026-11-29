@@ -25,7 +25,7 @@ Vault v2 adds an owner's bond (10 % of the target), a buyer review before a sale
 
 - The counterparty flag list is synthetic demo data (`qredit-synthetic-flags-v1`, in `engine/fixtures/flagged-synthetic.json`). The sanctions screen uses synthetic demo data too (`qredit-synthetic-sanctions-v1`, in `engine/fixtures/sanctions-synthetic.json`). Both files label their data as synthetic.
 - The suppliers the agents pay are Qredit's own simulated services. The payments themselves are real testnet transactions.
-- The live loans use weekly installments over eleven weeks, a one-week grace, and default after three missed installments. The earlier v2 vaults ran hourly or daily schedules so every state could be seen quickly; they are retired (hidden from the market, still readable), and one of them shows a real default on chain.
+- The live loans use weekly installments over eleven weeks, a one-week grace, and default after three missed installments. The earlier v2 vaults ran hourly or daily schedules so every state could be seen quickly; they are retired (hidden from the market, still readable). The v2 smoke run shows a real default on chain ([engine/RESULTS.md](engine/RESULTS.md)).
 
 ## Roadmap
 
