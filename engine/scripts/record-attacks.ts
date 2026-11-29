@@ -18,6 +18,7 @@ import {
 } from "../src/setup/attacks.ts";
 import { ensureWindow, TREASURY_WINDOW } from "../src/setup/chain.ts";
 import deployments from "../deployments.json";
+import retired from "../deployments.v2-retired.json";
 import { EVM_CHAIN_ID, type Run } from "../src/setup/smoke-run.ts";
 
 const OUT = join(import.meta.dir, "..", "attacks-v2.json");
@@ -27,6 +28,9 @@ const mode = process.argv[2] ?? "dry";
 const pub = publicClientFor(TESTNET.evm);
 const ks = keystore(keysDir());
 const vault = (deployments as Record<string, { vault: string; startBlock: number }>)[SLUG]!.vault as Hex;
+// The owner-claim refusal needs a loan that is behind schedule. The live vault is ahead (nothing is due yet), so
+// that step runs against the newest retired vault of the same business, which is Trapped.
+const trappedVault = ((retired as Record<string, { vault: string }[]>)[SLUG]?.at(-1)?.vault ?? vault) as Hex;
 const startBlock = (deployments as Record<string, { vault: string; startBlock: number }>)[SLUG]!.startBlock;
 
 const load = (): Run => (mode === "send" && existsSync(OUT) ? (JSON.parse(readFileSync(OUT, "utf8")) as Run) : { vault, startBlock, txs: {}, refusals: {} });
@@ -63,7 +67,7 @@ const ATTACKS: Attack[] = [
     };
   } },
   { key: "trapped-owner-claim", title: "the owner claim while the loan is not ahead", plan: async () => ({
-    who: "treasury", to: vault, expected: "OwnerClaimNotAhead", what: "claimOwner()", data: VAULT_CALL("claimOwner", []),
+    who: "treasury", to: trappedVault, expected: "OwnerClaimNotAhead", what: `claimOwner() on the Trapped retired vault ${trappedVault}`, data: VAULT_CALL("claimOwner", []),
   }) },
   { key: "buy-from-owner", title: "the agent address buys from its own vault", plan: async () => ({
     who: "operator", to: vault, expected: "BuyerNotAllowed", what: "buy(0, ref) from the operator address",
@@ -167,7 +171,7 @@ async function main(): Promise<void> {
     }
     if (!windowsReady) {
       await ensureWindow(operator, [vault]);
-      await ensureWindow(treasury, [vault, FUSD_ADDRESS], TREASURY_WINDOW);
+      await ensureWindow(treasury, [vault, trappedVault, FUSD_ADDRESS], TREASURY_WINDOW);
       windowsReady = true;
     }
     const { hash, receipt } = await send(plan.who, plan.to, plan.data);
