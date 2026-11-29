@@ -1,0 +1,33 @@
+import { cache } from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { AppShell } from "@/components/layout/AppShell";
+import { ApiError } from "@/lib/apiClient";
+import { getBusiness } from "@/modules/market";
+import { AgentProofPage } from "@/modules/proof";
+
+type Props = { params: Promise<{ slug: string }> };
+
+/** The business name, null when the slug matches none, undefined when the service could not be asked. */
+const nameOf = cache(async (slug: string): Promise<string | null | undefined> => {
+  try {
+    return (await getBusiness(slug)).name;
+  } catch (e) {
+    return e instanceof ApiError && e.kind === "notFound" ? null : undefined;
+  }
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const name = await nameOf((await params).slug);
+  return { title: name ? `${name} proof` : "Proof" };
+}
+
+export default async function Page({ params }: Props) {
+  const { slug } = await params;
+  if ((await nameOf(slug)) === null) notFound();
+  return (
+    <AppShell>
+      <AgentProofPage slug={slug} />
+    </AppShell>
+  );
+}

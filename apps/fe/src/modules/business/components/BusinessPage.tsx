@@ -24,7 +24,7 @@ import { LoanEndedNotice } from "@/modules/business/components/LoanEndedNotice";
 import { isEnded } from "@/lib/vaultState";
 import { DecisionLog } from "@/modules/business/components/DecisionLog";
 import { LoanTerms } from "@/modules/business/components/LoanTerms";
-import { Section } from "@/modules/business/components/Section";
+import { Section } from "@/components/shared/Section";
 import { ServicesCard } from "@/modules/business/components/ServicesCard";
 import { VaultRules } from "@/modules/business/components/VaultRules";
 

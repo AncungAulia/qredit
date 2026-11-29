@@ -15,7 +15,7 @@ function Proof({ tx }: { tx: Attack["txHash"] }) {
 }
 
 /** Card/Attack in the design: what was tried, what refused it and the transaction that shows it. */
-function AttackCard({ attack }: { attack: Attack }) {
+export function AttackCard({ attack }: { attack: Attack }) {
   const Icon = attack.icon;
   return (
     <li className="flex h-full flex-col gap-3.5 rounded-3xl bg-surface p-5 md:p-[22px]">
