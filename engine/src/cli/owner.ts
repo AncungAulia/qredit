@@ -9,7 +9,7 @@ import { loadSealKeys } from "../agent/seal.ts";
 import { loadBusinesses, vaultInit } from "../setup/businesses.ts";
 import { agentLinkIsLive, convertFusd, createVault, ensureWindow, findExistingVault, lend, linkAgent, openWindow, registerBusiness, registerKey, sendQor, TREASURY_WINDOW } from "../setup/chain.ts";
 import { ensureSealSeed, publishCard, registerSealKey } from "../setup/seal.ts";
-import { archivedVaults, parseBusinessArgs, readDeployments, readDeploymentsV1, replaceDeployment, writeDeployment } from "../setup/deployments.ts";
+import { parseBusinessArgs, readDeployments, readDeploymentsV1, replaceDeployment, vaultsToSkip, writeDeployment } from "../setup/deployments.ts";
 import { RUNTIME_KEY_FIELDS, SUPPLIERS_PATH } from "../runtime-keys.ts";
 import { upsertEnv } from "../setup/env.ts";
 import { initDemoBuyer, placeDemoOrder, readDemoReport } from "../setup/demo-buyer.ts";
@@ -93,9 +93,8 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
         const spenderHex = spender.evm.toLowerCase();
         const ownerPq = cfg.OWNER_ADDRESS.toLowerCase();
         const base = { slug: b.slug, spender: spenderHex, operator: operator.evm.toLowerCase(), agentPubkey: Buffer.from(agent.publicKey).toString("hex"), linkTx: "", windowTx: "" };
-        // A replacement must not find the vault it retires: only a new vault left by an interrupted run counts.
-        const retiring = replace ? [...(d ? [d.vault] : []), ...archivedVaults()] : [];
-        const existing = await findExistingVault(ownerPq, spenderHex, undefined, retiring);
+        // Never adopt a retired vault; a replacement also skips the vault it retires, so only a new vault left by an interrupted run counts.
+        const existing = await findExistingVault(ownerPq, spenderHex, undefined, vaultsToSkip(replace, d?.vault));
         let v;
         if (existing) {
           v = existing;

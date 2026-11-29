@@ -50,6 +50,12 @@ export function replaceDeployment(next: Deployment, path = DEFAULT, archivePath 
 /** Every vault ever archived, for the vaults a replacement must not mistake for its own. */
 export const archivedVaults = (archivePath = ARCHIVE): string[] => Object.values(readArchive(archivePath)).flat().map((d) => d.vault);
 
+/** The vaults a lookup must not adopt: every archived one, and with --replace the current one as well. */
+export const vaultsToSkip = (replace: boolean, currentVault: string | undefined, archivePath = ARCHIVE): string[] => [
+  ...(replace && currentVault ? [currentVault] : []),
+  ...archivedVaults(archivePath),
+];
+
 /** `business create <slug>|all [--replace]`: the flag may stand anywhere after `create`. */
 export function parseBusinessArgs(args: string[]): { which: string; replace: boolean } {
   const [sub, ...rest] = args;
