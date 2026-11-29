@@ -28,7 +28,7 @@ test("nothing shows while the vault would refuse the default", () => {
 test("when the dry run passes, the button asks first with the books and says it cannot be undone", async () => {
   dryRun.mockReturnValue({ data: { ok: true } });
   render(<DefaultLoanCard business={business} vault={vault} />);
-  expect(screen.getByText("Repayments are 3 installments behind")).toBeInTheDocument();
+  expect(screen.getByText("Repayments are at least 3 installments behind")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Default this loan" }));
   expect(await screen.findByText("Default this loan?")).toBeInTheDocument();
   expect(screen.getByText("Owner bond")).toBeInTheDocument();

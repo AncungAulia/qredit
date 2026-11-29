@@ -12,7 +12,7 @@ import { useInboxActions, useRejectRefundQuery } from "@/modules/inbox/api/useIn
 
 type Props = {
   order: Pick<Order, "vault" | "orderId" | "price"> & { reviewEnds: Date };
-  business: Pick<Business, "name">;
+  business: Pick<Business, "name"> & Partial<Pick<Business, "ended">>;
   /** The current time in milliseconds, from the page's ticking clock. */
   now: number;
 };
@@ -43,6 +43,8 @@ export function ReviewActions({ order, business, now }: Props) {
   const price = formatFusd(order.price);
   const kept = back === undefined ? null : formatFusd(order.price - back);
   const ended = now > +order.reviewEnds;
+  // After the loan ended the kept supplier cost goes to lenders, not back to the business.
+  const keeper = business.ended ? "goes to lenders" : "stays with the business";
   const toggle = (which: "accept" | "reject") => (next: boolean) => setOpen(next ? which : null);
   return (
     <>
@@ -61,8 +63,8 @@ export function ReviewActions({ order, business, now }: Props) {
                 "Rejecting refunds the price less what the business already paid its suppliers. Silence counts as accepted."
               ) : (
                 <>
-                  <span className="max-md:hidden">{`Rejecting refunds ${formatFusd(back)}. The ${kept} paid to suppliers stays with the business. Silence counts as accepted.`}</span>
-                  <span className="md:hidden">{`Rejecting refunds ${formatFusd(back)}; ${kept} paid to suppliers stays.`}</span>
+                  <span className="max-md:hidden">{`Rejecting refunds ${formatFusd(back)}. The ${kept} paid to suppliers ${keeper}. Silence counts as accepted.`}</span>
+                  <span className="md:hidden">{`Rejecting refunds ${formatFusd(back)}; ${kept} paid to suppliers ${keeper}.`}</span>
                 </>
               )}
             </p>
@@ -100,7 +102,7 @@ export function ReviewActions({ order, business, now }: Props) {
           open={open === "reject"}
           onOpenChange={toggle("reject")}
           title="Reject this report?"
-          body={`You get ${formatFusd(back)} back. The business keeps the ${kept} it already paid its suppliers for this order. This cannot be undone.`}
+          body={`You get ${formatFusd(back)} back. ${business.ended ? `The ${kept} it already paid its suppliers for this order goes to lenders, because the loan ended.` : `The business keeps the ${kept} it already paid its suppliers for this order.`} This cannot be undone.`}
           confirmLabel="Reject and refund"
           cancelLabel="Keep the report"
           destructive

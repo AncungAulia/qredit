@@ -31,6 +31,13 @@ test("the review bar names the time left and what a rejection returns", () => {
   expect(screen.getByText(/Rejecting refunds 0\.20 fUSD\. The 0\.05 fUSD paid to suppliers stays with the business\. Silence counts as accepted\./)).toBeInTheDocument();
 });
 
+test("after the loan ended the kept supplier cost goes to lenders", () => {
+  refund.mockReturnValue(200_000n);
+  render(<ReviewActions order={order} business={{ ...business, ended: "defaulted" }} now={NOW} />);
+  expect(screen.getAllByText(/paid to suppliers goes to lenders\./).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/stays with the business/)).not.toBeInTheDocument();
+});
+
 test("Reject asks first and lays out the three amounts", async () => {
   refund.mockReturnValue(200_000n);
   render(<ReviewActions order={order} business={business} now={NOW} />);

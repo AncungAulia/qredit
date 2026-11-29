@@ -7,7 +7,7 @@ export function LoanEndedNotice({ vault }: { vault: Pick<VaultSnapshot, "state" 
   const title = vault.state === "Closed" ? "The owner closed this business" : "This loan defaulted";
   return (
     <Notice tone="danger" title={title}>
-      {`The vault stopped selling and paying suppliers. ${formatFusd(vault.swept)} from its cash, the owner's unclaimed share and the bond went to lenders, who claim it in My lending.`}
+      {`The vault stopped selling and paying suppliers. Since the loan ended, ${formatFusd(vault.swept)} went to lenders, starting with the vault's cash, the owner's unclaimed share and the bond. Lenders claim it in My lending.`}
     </Notice>
   );
 }

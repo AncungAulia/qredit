@@ -16,7 +16,7 @@ import { useWallet } from "@/modules/wallet/WalletProvider";
 export function defaultTitle(vault: Pick<VaultSnapshot, "maturityAt" | "maturityGrace" | "defaultAfterMissed">, now = Date.now()): string {
   const pastMaturity = vault.maturityAt && now > +vault.maturityAt + (vault.maturityGrace ?? 0) * 1000;
   if (pastMaturity || vault.defaultAfterMissed === undefined) return "The loan is past its maturity and grace";
-  return `Repayments are ${vault.defaultAfterMissed} installments behind`;
+  return `Repayments are at least ${vault.defaultAfterMissed} installments behind`;
 }
 
 function Line({ label, value }: { label: string; value: string }) {
