@@ -9,6 +9,7 @@ import {
   readMyOrders,
   OrderNotListedYet,
   readReportContext,
+  readReviewEndTx,
   reclaim,
   accept,
   reject,
@@ -64,6 +65,15 @@ export const useDeliveryQuery = (vault: Hex, orderId: string, fromBlock: number,
     staleTime: Infinity,
     // A mismatch is final and a missing record is an answer, not a failure; only a failed read is tried again.
     retry: (count, error) => !(error instanceof ReportDoesNotMatch || error instanceof DeliveryNotFound) && count < 2,
+  });
+
+/** The transaction that settled or rejected a v2 order. It never changes once found. */
+export const useReviewEndTxQuery = (vault: Hex, orderId: string, status: "settled" | "rejected", fromBlock: number, enabled: boolean) =>
+  useQuery({
+    queryKey: inboxKeys.reviewEnd(vault, orderId),
+    queryFn: () => readReviewEndTx(vault, orderId, status, fromBlock),
+    enabled,
+    staleTime: Infinity,
   });
 
 /** The refund a rejection would give now (price less the supplier cost), read while the review is open. */

@@ -128,22 +128,38 @@ type DeliveredLog = { args: { envelopeHash: Hex }; blockNumber: bigint; transact
 /** The Delivered log of one order, searched from `fromBlock` (default: the newest window) to the deadline block or the newest block. */
 async function findDeliveredLog(vault: Hex, orderId: string, fromBlock?: number, deadline?: Date, version: VaultVersion = 2) {
   const head = await publicClient.getBlockNumber();
-  let from = fromBlock === undefined ? (head >= LOG_WINDOW ? head - LOG_WINDOW + 1n : 0n) : BigInt(fromBlock);
+  const from = fromBlock === undefined ? (head >= LOG_WINDOW ? head - LOG_WINDOW + 1n : 0n) : BigInt(fromBlock);
   const latest = fromBlock === undefined ? head : await searchEnd(head, from, deadline);
+  // The event differs per version, so viem cannot type the log; both carry orderId and envelopeHash.
+  return (await findOrderLog(vault, orderId, deliveredEvent(version), from, latest)) as DeliveredLog | null;
+}
+
+/** The first log of `event` for one order between two blocks, searched forward in windows the node accepts. */
+async function findOrderLog(vault: Hex, orderId: string, event: unknown, from: bigint, latest: bigint) {
   for (let i = 0; i < MAX_WINDOWS && from <= latest; i++) {
     const to = from + LOG_WINDOW - 1n < latest ? from + LOG_WINDOW - 1n : latest;
-    // The event differs per version, so viem cannot type the log; both carry orderId and envelopeHash.
     const logs = (await publicClient.getLogs({
       address: vault,
-      event: deliveredEvent(version) as never,
+      event: event as never,
       args: { orderId: BigInt(orderId) } as never,
       fromBlock: from,
       toBlock: to,
-    })) as unknown as DeliveredLog[];
+    })) as unknown as { blockNumber: bigint; transactionHash: Hex }[];
     if (logs[0]) return logs[0];
     from = to + 1n;
   }
   return null;
+}
+
+/**
+ * The transaction that ended the review of a v2 order: its Settled or Rejected log, searched from the block the
+ * order was placed in. Null when the chain shows no such log yet.
+ */
+export async function readReviewEndTx(vault: Hex, orderId: string, status: "settled" | "rejected", fromBlock: number): Promise<Hex | null> {
+  const event = getAbiItem({ abi: VAULT_EVENTS, name: status === "settled" ? "Settled" : "Rejected" });
+  const head = await publicClient.getBlockNumber();
+  const log = await findOrderLog(vault, orderId, event, BigInt(fromBlock), head);
+  return log?.transactionHash ?? null;
 }
 
 /**

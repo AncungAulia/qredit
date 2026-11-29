@@ -23,6 +23,8 @@ const ctx = vi.hoisted(() => ({ data: undefined as unknown, isError: false, erro
 const delivery = vi.hoisted(() => ({ data: undefined as unknown, isError: false, error: null as unknown, refetch: vi.fn() }));
 const deliveryArgs = vi.hoisted(() => vi.fn());
 const openFn = vi.hoisted(() => vi.fn());
+const reviewEnd = vi.hoisted(() => ({ data: undefined as unknown }));
+const reviewEndArgs = vi.hoisted(() => vi.fn());
 const reclaimFn = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/inbox/api/useInbox", () => ({
   useReportContextQuery: () => ctx,
@@ -31,6 +33,10 @@ vi.mock("@/modules/inbox/api/useInbox", () => ({
     return delivery;
   },
   useOpenReport: () => openFn,
+  useReviewEndTxQuery: (...args: unknown[]) => {
+    reviewEndArgs(...args);
+    return reviewEnd;
+  },
   useInboxActions: () => ({ reclaim: reclaimFn }),
 }));
 
@@ -357,10 +363,15 @@ test("a rejected report says what was returned and shows no bar", () => {
   expect(screen.getByText(/You rejected this report, and 0\.20 fUSD was returned to your wallet/)).toBeInTheDocument();
 });
 
-test("a settled report shows no bar", () => {
+test("a settled report shows no bar, says it was accepted and links the settling transaction", () => {
   reviewState("settled", new Date(Date.now() + 3_600_000));
+  reviewEnd.data = TX;
   render(<ReportPage vault={VAULT} orderId="5" />);
   expect(screen.queryByText(/review bar/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Accepted\. The sale settled and Counterparty Check was paid, lenders first\./)).toBeInTheDocument();
+  expect(screen.getByTitle(TX)).toBeInTheDocument();
+  expect(reviewEndArgs).toHaveBeenCalledWith(VAULT, "5", "settled", expect.any(Number), true);
+  reviewEnd.data = undefined;
 });
 
 test("a wallet that did not place the order sees no review bar", () => {

@@ -6,6 +6,7 @@ import { ArrowLeft, Box, Check, Hash, KeyRound, Lock, LoaderCircle, Mail, MailCh
 import { ReportUnreadable } from "@qredit/qore/seal-shared";
 import { EmptyState, ErrorState } from "@/components/shared/PageStates";
 import { Notice } from "@/components/shared/Notice";
+import { TxLink } from "@/components/shared/TxLink";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/useNow";
@@ -16,7 +17,7 @@ import type { Business, Order } from "@/lib/schemas";
 import { serviceName } from "@/lib/serviceName";
 import { cn, focusRing } from "@/lib/utils";
 import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch, type Delivery, type OpenedReport } from "@/modules/inbox/api/inbox.api";
-import { useDeliveryQuery, useOpenReport, useReportContextQuery } from "@/modules/inbox/api/useInbox";
+import { useDeliveryQuery, useOpenReport, useReportContextQuery, useReviewEndTxQuery } from "@/modules/inbox/api/useInbox";
 import { ReclaimButton } from "@/modules/inbox/components/ReclaimButton";
 import { ReviewActions } from "@/modules/inbox/components/ReviewActions";
 import { ReportView } from "@/modules/inbox/components/ReportView";
@@ -189,8 +190,28 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
 
 /** The review of a v2 delivery: the sticky bar until its end, then a note on how the sale ended. */
 function ReviewPanel({ order, business, now, canAct }: Loaded & { now: number; canAct: boolean }) {
+  const ended = order.status === "settled" || order.status === "rejected";
+  const endTx = useReviewEndTxQuery(order.vault, order.orderId, order.status === "rejected" ? "rejected" : "settled", order.placedBlock, ended);
+  const tx = endTx.data ? <TxLink hash={endTx.data} /> : null;
   if (order.status === "rejected") {
-    return <Notice tone="info">You rejected this report{order.refund !== null ? `, and ${formatFusd(order.refund)} was returned to your wallet` : ""}.</Notice>;
+    return (
+      <Notice tone="info">
+        <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <span>You rejected this report{order.refund !== null ? `, and ${formatFusd(order.refund)} was returned to your wallet` : ""}.</span>
+          {tx}
+        </span>
+      </Notice>
+    );
+  }
+  if (order.status === "settled") {
+    return (
+      <Notice tone="success">
+        <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <span>Accepted. The sale settled and {business.name} was paid, lenders first.</span>
+          {tx}
+        </span>
+      </Notice>
+    );
   }
   if (order.status !== "in_review" || order.reviewEnds === null) return null;
   if (!inReview(order, now)) {
@@ -204,8 +225,8 @@ function OpenedHeadAction({ opened, vault, orderId }: { opened: OpenedReport | n
   return (
     <Button
       variant="secondary"
-      size="sm"
-      className="max-md:h-11 max-md:w-full"
+      size="lg"
+      className="h-11 max-md:w-full"
       disabled={!opened}
       onClick={() => opened && downloadReport(opened.report, `qredit-report-${vault.slice(0, 8)}-${orderId}.json`)}
     >
