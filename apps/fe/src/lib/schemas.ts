@@ -31,10 +31,15 @@ export const businessSchema = z.object({
   /** v1 vaults stay readable for old orders and positions; Market, lending and buying use v2 only. */
   version: z.union([z.literal(1), z.literal(2)]).default(1),
   ended: z.enum(["defaulted", "closed"]).nullable().default(null),
+  /** Replaced by a fresh vault: kept for old orders, positions and reports, never listed or bought from. */
+  retired: z.boolean().default(false),
   /** Counted by the backend from vault events; absent from an older backend. */
   stats: statsSchema.optional(),
 });
 export type Business = z.infer<typeof businessSchema>;
+
+/** Only a live v2 vault is listed, lent to and bought from; v1 and retired vaults stay readable for old orders and positions. */
+export const isLiveVault = (b: Pick<Business, "version" | "retired">): boolean => b.version === 2 && !b.retired;
 
 export const orderStatus = z.enum(["open", "claimed", "delivered", "in_review", "settled", "rejected", "declined", "reclaimed"]);
 export const orderSchema = z.object({

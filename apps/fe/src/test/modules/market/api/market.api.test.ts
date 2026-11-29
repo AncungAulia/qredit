@@ -176,6 +176,12 @@ test("the market lists only v2 vaults", async () => {
   expect(rows.map((r) => r.business.slug)).toEqual(["new"]);
 });
 
+test("the market skips a retired v2 vault", async () => {
+  get.mockImplementation(async (path: string) => ({ data: path === "/v1/businesses" ? [{ ...wire("old", "0x1"), retired: true }, wire("new", "0x2")] : [] }));
+  readContract.mockImplementation(async ({ functionName }: { functionName: string }) => VAULT_VALUES[functionName]);
+  expect((await getMarket()).map((r) => r.business.slug)).toEqual(["new"]);
+});
+
 test("a v2 snapshot carries the bond, the maturity date and unique buyers", async () => {
   readContract.mockImplementation(async ({ functionName }: { functionName: string }) => VAULT_VALUES[functionName]);
   const v = await readVaultSnapshot("0x2", 2);

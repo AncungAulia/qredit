@@ -38,6 +38,12 @@ test("an unknown slug shows the not-found state", () => {
   expect(screen.getByText("This agent does not exist.")).toBeInTheDocument();
 });
 
+test("a retired vault has no proof page and shows the not-found state", () => {
+  state = { data: { ...business, retired: true }, isError: false };
+  render(<AgentProofPage slug="due-diligence" />);
+  expect(screen.getByText("This agent does not exist.")).toBeInTheDocument();
+});
+
 test("a v1 business has no v2 proof and shows the not-found state", () => {
   state = { data: { ...business, version: 1 }, isError: false };
   render(<AgentProofPage slug="due-diligence" />);

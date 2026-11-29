@@ -47,6 +47,8 @@ test("a business without a version is a v1 vault; v2 carries ended and stats", (
   expect(businessSchema.parse({ ...base, version: 2, ended: "defaulted", stats: { delivered: 4, rejected: 1, uniqueBuyers: 3 } }))
     .toMatchObject({ version: 2, ended: "defaulted", stats: { delivered: 4, rejected: 1, uniqueBuyers: 3 } });
   expect(() => businessSchema.parse({ ...base, version: 3 })).toThrow();
+  expect(businessSchema.parse(base).retired).toBe(false);
+  expect(businessSchema.parse({ ...base, version: 2, retired: true }).retired).toBe(true);
 });
 
 test("an order in review carries its review end; a rejection its refund", () => {

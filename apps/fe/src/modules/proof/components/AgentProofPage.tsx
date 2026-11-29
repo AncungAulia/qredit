@@ -9,7 +9,7 @@ import { StaleNotice } from "@/components/shared/StaleNotice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/apiClient";
 import { formatCount, formatFusd, shortAddress } from "@/lib/format";
-import type { Business } from "@/lib/schemas";
+import { isLiveVault, type Business } from "@/lib/schemas";
 import { cn, focusRing } from "@/lib/utils";
 import { useBusinessQuery, useVaultQuery } from "@/modules/market";
 import { useBlockNumberQuery, useProofQuery } from "@/modules/proof/api/useProofQuery";
@@ -107,8 +107,8 @@ export function AgentProofPage({ slug }: { slug: string }) {
   const query = useBusinessQuery(slug);
   const business = query.data;
   let body;
-  // The page shows vault v2 proof; a business that has only a v1 vault has none, so it is not found.
-  if (business && business.version !== 2) {
+  // The page shows live v2 proof; a business with only a v1 or retired vault has none, so it is not found.
+  if (business && !isLiveVault(business)) {
     body = <EmptyState art="notfound" title="This agent does not exist." />;
   } else if (business) {
     body = <AgentProof business={business} />;

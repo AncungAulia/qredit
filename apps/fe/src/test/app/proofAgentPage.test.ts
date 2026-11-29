@@ -20,6 +20,11 @@ test("an unknown slug is the not-found page; an unreachable service still render
   await expect(Page({ params: Promise.resolve({ slug: "down" }) })).resolves.toBeTruthy();
 });
 
+test("a business with only a retired vault is not found", async () => {
+  getBusiness.mockResolvedValueOnce({ name: "Old", version: 2, retired: true });
+  await expect(Page({ params: Promise.resolve({ slug: "old" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+});
+
 test("a business with only a v1 vault is not found", async () => {
   getBusiness.mockResolvedValueOnce({ name: "Old", version: 1 });
   await expect(Page({ params: Promise.resolve({ slug: "old" }) })).rejects.toThrow("NEXT_NOT_FOUND");

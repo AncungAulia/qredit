@@ -1,6 +1,7 @@
 import { BusinessMark } from "@/components/shared/BusinessMark";
 import { StateBadge } from "@/components/shared/StateBadge";
 import { formatFusd } from "@/lib/format";
+import { isLiveVault } from "@/lib/schemas";
 import { isEnded } from "@/lib/vaultState";
 import type { Position } from "@/modules/lend/api/lend.api";
 import { ClaimButton } from "@/modules/lend/components/ClaimButton";
@@ -53,7 +54,7 @@ export function PositionList({ positions, canSend }: { positions: Position[]; ca
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[15px] font-medium text-text-primary">{p.business.name}</span>
                 <span className="truncate text-[13px] text-text-secondary">
-                  {p.business.version === 1 ? (
+                  {!isLiveVault(p.business) ? (
                     "Earlier vault"
                   ) : isEnded(p.vault.state) ? (
                     // The note is hidden when nothing was swept or the lender has already claimed it.

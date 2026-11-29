@@ -7,7 +7,7 @@ import { hasReport } from "@/lib/orderStatus";
 import type { VaultVersion } from "@qredit/qore/abi";
 import { serviceName } from "@/lib/serviceName";
 import { vaultStateName } from "@/lib/vaultState";
-import { businessSchema, orderSchema, type Business, type Order } from "@/lib/schemas";
+import { businessSchema, isLiveVault, orderSchema, type Business, type Order } from "@/lib/schemas";
 import type { VaultSnapshot } from "@/modules/market/schemas/vault.schema";
 
 type Hex = `0x${string}`;
@@ -113,8 +113,8 @@ export function toMarketEntry(
  * becomes a failed row; when none can be read, the load itself fails.
  */
 export async function getMarket(): Promise<MarketRow[]> {
-  // v1 vaults stay on chain for old orders and positions; the Market lists only v2.
-  const businesses = (await getBusinesses()).filter((b) => b.version === 2);
+  // v1 and retired vaults stay on chain for old orders and positions; the Market lists only live v2 vaults.
+  const businesses = (await getBusinesses()).filter(isLiveVault);
   let firstError: unknown;
   const rows = await Promise.all(
     businesses.map(async (b): Promise<MarketRow> => {

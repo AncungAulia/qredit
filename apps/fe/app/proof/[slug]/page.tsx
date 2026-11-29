@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { ApiError } from "@/lib/apiClient";
+import { isLiveVault } from "@/lib/schemas";
 import { getBusiness } from "@/modules/market";
 import { AgentProofPage } from "@/modules/proof";
 
@@ -12,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> };
 const nameOf = cache(async (slug: string): Promise<string | null | undefined> => {
   try {
     const business = await getBusiness(slug);
-    return business.version === 2 ? business.name : null;
+    return isLiveVault(business) ? business.name : null;
   } catch (e) {
     return e instanceof ApiError && e.kind === "notFound" ? null : undefined;
   }

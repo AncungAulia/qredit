@@ -230,6 +230,13 @@ test("a v1 position is labelled as an earlier vault", () => {
   expect(screen.getByText("Earlier vault")).toBeInTheDocument();
 });
 
+test("a retired v2 position is labelled as an earlier vault too", () => {
+  const p = position("a", "Counterparty Check", "Active", 500, 0, 1);
+  positions.data = [{ ...p, business: { ...p.business, version: 2, retired: true } as Business }];
+  render(<PositionsPage />);
+  expect(screen.getByText("Earlier vault")).toBeInTheDocument();
+});
+
 test("the claim dialog of an ended loan says what it pays", async () => {
   const p = position("a", "Counterparty Check", "Defaulted", 500, 0, 7);
   positions.data = [{ ...p, fromSweep: fusd(6) }];

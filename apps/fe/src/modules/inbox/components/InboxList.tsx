@@ -76,7 +76,7 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
             <li
               key={`${o.vault}-${o.orderId}`}
               className={cn(
-                "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 rounded-3xl bg-surface p-5 transition-colors duration-[120ms] md:rounded-xl md:bg-transparent md:px-4 md:py-3.5 md:hover:bg-surface-hover",
+                "relative grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 rounded-3xl bg-surface p-5 transition-colors duration-[120ms] md:rounded-xl md:bg-transparent md:px-4 md:py-3.5 md:hover:bg-surface-hover",
                 COLUMNS,
               )}
             >
@@ -90,7 +90,14 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
                   <Icon className="size-4" aria-hidden />
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <Link href={reportHref(o)} className={cn("w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-primary hover:underline", focusRing)}>
+                  {/* The whole row opens the order: the link's ::after covers the row; the action buttons sit above it. */}
+                  <Link
+                    href={reportHref(o)}
+                    className={cn(
+                      "w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-primary after:absolute after:inset-0 after:rounded-[inherit] after:content-['']",
+                      focusRing,
+                    )}
+                  >
                     {serviceName(o.business, o.serviceId)}
                   </Link>
                   <span className="truncate text-[13px] text-text-tertiary">
@@ -106,7 +113,7 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
               <span className="justify-self-end max-md:order-3 md:col-start-3 md:row-start-1 md:justify-self-start">
                 <Status order={o} late={late} now={now} />
               </span>
-              <div className="col-span-2 max-md:order-4 empty:hidden md:col-span-1 md:col-start-5 md:row-start-1 md:justify-self-end">
+              <div className="relative z-10 col-span-2 max-md:order-4 empty:hidden md:col-span-1 md:col-start-5 md:row-start-1 md:justify-self-end">
                 <Action order={o} late={late} canSend={canSend} />
               </div>
             </li>
