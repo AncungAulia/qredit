@@ -23,6 +23,8 @@ What Qredit trusts, what the contracts enforce, and what they only bound. The co
 
 - **An owner-controlled supplier (K1).** The vault cannot tell a real supplier from an address the owner controls. Spend per order stops at its price, so moving principal to such an address needs real buyer money, of which lenders receive their share, and the bond (10 % of the target) is lost on a default. The Market labels a business whose suppliers are not all in Qredit's supplier list as Unverified suppliers.
 - **Buying from oneself (K7).** The vault refuses orders from the owner's, the payout, the agent's and the suppliers' addresses, but an owner with other addresses can still buy from itself. The Market shows unique buyers and the rejection rate next to the order count.
+- **K1 and K7 combined.** An owner who controls a supplier and buys from itself with other addresses can turn principal into its own share while the inflated repayments keep the loan "ahead" of its schedule. This is bounded by the spend caps, each order's price and the bond.
+- **One v2 vault per slug.** A replacement v2 vault for the same slug is refused by the backend's unique (slug, version) index. This is an operational limit, not a chain rule.
 - **Unfair rejections.** A buyer can reject a good report; there is no arbitration. The business keeps only what it already paid suppliers for that order.
 
 ## Out of scope
