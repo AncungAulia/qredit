@@ -147,10 +147,10 @@ export const ATTACKS: Attack[] = [
     id: "supplier-over-price",
     icon: Gauge,
     title: "A supplier payment above the order price",
-    tried: "The spender tried to pay a listed supplier more for one order than the buyer paid for it.",
+    tried: "A payment to a listed supplier above the price of the order it serves. Covered by the contract unit tests (sc/test/LoanVault.Suppliers.t.sol); not run on testnet.",
     stoppedBy:
       "The vault counts what each order has cost and refuses a payment that would pass the order's price with OverOrderPrice, so principal leaves only against real sales.",
-    // engine/RESULTS.md, "Vault v2 smoke run": unit-tested refusal; no testnet transaction is recorded.
+    // The unit tests in sc/test/LoanVault.Suppliers.t.sol cover it; engine/RESULTS.md has no run of it, so no transaction.
     txHash: null,
   },
   {
@@ -167,9 +167,10 @@ export const ATTACKS: Attack[] = [
     id: "non-owner-close-rotate",
     icon: PenLine,
     title: "A Close or key rotation without the owner's key",
-    tried: "Someone without the owner's post-quantum key submitted a Close order and a RotateAgent order.",
+    tried:
+      "A Close order signed by someone other than the owner, dry-run on the smoke vault on testnet. A RotateAgent order by a non-owner is covered by the contract unit tests, not run on testnet.",
     stoppedBy: "The vault checks the owner's ML-DSA-87 signature with the pqcVerify precompile and refuses with BadPqcSignature.",
-    // engine/RESULTS.md, "Vault v2 smoke run": refused in a dry run (eth_call), so there is no transaction.
+    // engine/RESULTS.md, "Vault v2 smoke run": the Close dry run (eth_call) has no transaction; RotateAgent is unit-tested only.
     txHash: null,
   },
   {
