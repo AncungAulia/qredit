@@ -166,6 +166,15 @@ describe("vault v2 businesses", () => {
     await expect(store.upsertBusiness(db, biz("0x00000000000000000000000000000000000000a3", 2))).rejects.toThrow();
   });
 
+  test("a re-register keeps the rotated spender and operator", async () => {
+    await store.upsertBusiness(db, biz(V2, 2));
+    const rotated = "0x00000000000000000000000000000000000000b1";
+    await store.setBusinessAgents(db, V2, rotated, rotated);
+    await store.upsertBusiness(db, biz(V2, 2));
+    const b = await store.getBusiness(db, "counterparty");
+    expect([b?.spender, b?.operator]).toEqual([rotated, rotated]);
+  });
+
   test("a re-upsert without a version keeps the vault's version", async () => {
     await store.upsertBusiness(db, biz(V2, 2));
     await store.upsertBusiness(db, { ...biz(V2), name: "Renamed" });

@@ -21,13 +21,13 @@ export interface Business {
 
 export type BusinessInput = Omit<Business, "version" | "ended"> & { version?: VaultVersion };
 
+/** Spender and operator are set on first insert only: a re-register must not undo a watcher AgentRotated update. */
 export async function upsertBusiness(db: Queryable, b: BusinessInput): Promise<void> {
   await db.query(
     `insert into qredit.businesses (slug, vault, name, tagline, services, operator, spender, start_block, version)
      values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)
      on conflict (vault) do update set slug = excluded.slug, name = excluded.name, tagline = excluded.tagline,
-       services = excluded.services, operator = excluded.operator, spender = excluded.spender,
-       start_block = excluded.start_block`,
+       services = excluded.services, start_block = excluded.start_block`,
     [b.slug, lc(b.vault), b.name, b.tagline, JSON.stringify(b.services), lc(b.operator), lc(b.spender), b.startBlock, b.version ?? 1],
   );
 }
