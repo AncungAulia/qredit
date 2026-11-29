@@ -4,9 +4,11 @@
 - `src/VaultFactory.sol`: deploys and lists vaults in fUSD and pulls the bond from the creator.
 - `src/spike/SenderProbe.sol`: used only by the spikes.
 
-## Test
+## Tests
 
     forge test
+
+One file per area: `LoanVault.Raising`, `.Orders`, `.Review`, `.Suppliers`, `.Policy`, `.Claims`, `.Default`, `.Fuzz`, `.Invariant` and `VaultFactory`. The invariant handler buys, delivers, accepts, settles, rejects, declines, reclaims, pays suppliers, claims, defaults and closes; it checks that the books (with the bond) equal the balance, `repaid <= totalOwed`, lender claims stay within the pool, the owner never gets more than its share, supplier spend per order stays within the price, and an ended vault holds no owner money.
 
 Local tests replace the QoreChain PQC precompiles with stand-ins (`test/mocks/MockPqc.sol`); the real ones are exercised on testnet by `engine/spikes/src/s3-apply-order.ts`.
 

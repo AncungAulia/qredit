@@ -138,6 +138,8 @@ A stolen operator key cannot move money. A stolen agent key can only pay listed 
 
 ## 6. `LoanVault` contract
 
+> **Vault v2** ([2026-11-26-qredit-vault-v2-design.md](2026-11-26-qredit-vault-v2-design.md)) changes this section: the owner's bond, supplier spend bounded by each order's price, a buyer review before a sale is split, the owner claim only one installment ahead, default and Close, agent key rotation, a fixed token and buyer restrictions. v1 vaults stay on chain as described here.
+
 Token: fUSD (`0x97143B771D34ddb9130b807b135Ae675A5a963CA`); decimals confirmed in spike S5.
 
 ### State
