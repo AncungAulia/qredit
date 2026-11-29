@@ -127,7 +127,9 @@ test("each order shows its status, price and the action it allows, and the figur
   const [r21, r19, r17, r15, r14] = rows.map((r) => within(r));
 
   expect(r21.getByText("Delivered")).toBeInTheDocument();
-  expect(r21.getByRole("link", { name: "Open report" })).toHaveAttribute("href", `/inbox/${business.vault}/21`);
+  // The whole row opens the order through its one link; a delivered row has no separate button.
+  expect(r21.getByRole("link", { name: "Counterparty risk grade" })).toHaveAttribute("href", `/inbox/${business.vault}/21`);
+  expect(r21.queryByRole("button")).not.toBeInTheDocument();
   expect(r21.getByText(/Order 21 \| 2 minutes ago/)).toBeInTheDocument();
   expect(r21.getByText("0.25 fUSD")).toBeInTheDocument();
 

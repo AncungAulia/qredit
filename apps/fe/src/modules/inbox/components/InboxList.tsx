@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, Hourglass, Mail, MailX, Undo2, type LucideIcon } from "lucide-react";
+import { ChevronRight, Clock, Hourglass, Mail, MailX, Undo2, type LucideIcon } from "lucide-react";
 import { OrderStatusBadge } from "@/components/shared/OrderStatusBadge";
-import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import { formatFusd, formatRelative } from "@/lib/format";
 import { hasReport } from "@/lib/orderStatus";
@@ -39,17 +38,11 @@ function Status({ order, late, now }: { order: InboxOrder; late: boolean; now: n
 }
 
 function Action({ order, late, canSend }: { order: InboxOrder; late: boolean; canSend: boolean }) {
-  if (hasReport(order.status)) {
-    return (
-      <Button size="sm" variant="secondary" className="relative z-10 max-md:h-11 max-md:w-full" render={<Link href={reportHref(order)} />} nativeButton={false} role="link">
-        {order.status === "rejected" ? "View report" : "Open report"}
-      </Button>
-    );
-  }
+  // The whole row already opens the order, so a row gets a button only for an action that does something else.
   if (late && canSend) {
     return <ReclaimButton order={order} business={order.business} className="relative z-10 max-md:h-11 max-md:w-full" />;
   }
-  return null;
+  return <ChevronRight className="size-4 text-text-tertiary max-md:hidden" aria-hidden />;
 }
 
 /**
@@ -113,7 +106,7 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
               <span className="justify-self-end max-md:order-3 md:col-start-3 md:row-start-1 md:justify-self-start">
                 <Status order={o} late={late} now={now} />
               </span>
-              <div className="col-span-2 max-md:order-4 empty:hidden md:col-span-1 md:col-start-5 md:row-start-1 md:justify-self-end">
+              <div className="col-span-2 max-md:order-4 empty:hidden max-md:has-[>svg]:hidden md:col-span-1 md:col-start-5 md:row-start-1 md:justify-self-end">
                 <Action order={o} late={late} canSend={canSend} />
               </div>
             </li>
