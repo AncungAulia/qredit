@@ -108,6 +108,8 @@ async function buy(r: Run, role: SupplierRole): Promise<void> {
     const req = await deps.signer.payRequest(order.vault, biz.supplierAddress[role], priceOf(r, role), BigInt(order.orderId));
     const res = await deps.api.relay(req);
     if (!res.success) {
+      // The chain's own text stays in the agent log (never in the public decision log) so a refusal can be traced.
+      deps.log(`order ${order.orderId}: relay ${role} ${res.code}${res.txHash ? ` tx ${res.txHash}` : ""}: ${res.reason ?? ""}`);
       if (res.code === "refused" || res.code === "execution_failed") throw new Decline(DECLINE.supplierFailed, REASON.supplierRefused);
       throw new Retry(`relay ${res.code}: ${res.reason}`);
     }
