@@ -14,6 +14,14 @@ describe("existing vault lookup", () => {
     expect(matchVaultLog([log({ address: "0x00000000000000000000000000000000000000ff" })], "0xab")).toBeNull();
     expect(matchVaultLog([log({ spender: "0xcd" }), log({ block: 77n })], "0xab")).toEqual({ vault: V, startBlock: 77, tx: "0xh" });
   });
+  test("skips the vaults it is told to exclude, so a replacement finds the new vault and never the old one", () => {
+    const old = "0x00000000000000000000000000000000000000a1";
+    const fresh = "0x00000000000000000000000000000000000000a2";
+    const logs = [log({ vault: old, block: 5n }), log({ vault: fresh, block: 9n })];
+    expect(matchVaultLog(logs, "0xab")?.vault).toBe(old);
+    expect(matchVaultLog(logs, "0xab", [old.toUpperCase().replace("0X", "0x")])?.vault).toBe(fresh);
+    expect(matchVaultLog(logs, "0xab", [old, fresh])).toBeNull();
+  });
   test("scans from the factory start block in chunks, filtered by ownerPq", async () => {
     const calls: { fromBlock: bigint; toBlock: bigint; args: unknown }[] = [];
     const c = {

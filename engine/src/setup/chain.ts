@@ -42,10 +42,13 @@ export const TREASURY_WINDOW: WindowOptions = { blocks: 3600, maxTxs: 40, maxVal
 export type FoundVault = { vault: string; startBlock: number; tx: string };
 type FactoryLog = { address: string; args: { vault?: string; spender?: string }; blockNumber: bigint; transactionHash: string };
 
-/** The first VaultCreated log emitted by the factory whose spender is this business's spender. */
-export function matchVaultLog(logs: FactoryLog[], spender: string): FoundVault | null {
+/** The first VaultCreated log emitted by the factory whose spender is this business's spender, leaving out `exclude` (retired vaults). */
+export function matchVaultLog(logs: FactoryLog[], spender: string, exclude: string[] = []): FoundVault | null {
+  const skip = new Set(exclude.map((v) => v.toLowerCase()));
   const hit = logs.find(
-    (l) => l.address.toLowerCase() === FACTORY_ADDRESS.toLowerCase() && !!l.args.vault && l.args.spender?.toLowerCase() === spender.toLowerCase(),
+    (l) =>
+      l.address.toLowerCase() === FACTORY_ADDRESS.toLowerCase() && !!l.args.vault && !skip.has(l.args.vault.toLowerCase()) &&
+      l.args.spender?.toLowerCase() === spender.toLowerCase(),
   );
   return hit ? { vault: hit.args.vault!.toLowerCase(), startBlock: Number(hit.blockNumber), tx: hit.transactionHash } : null;
 }
@@ -53,12 +56,12 @@ export function matchVaultLog(logs: FactoryLog[], spender: string): FoundVault |
 const VAULT_CREATED = parseAbiItem("event VaultCreated(address indexed vault, address indexed ownerPq, address spender, address operator, uint256 index)");
 
 /** A vault this factory already created for this owner and spender (scans VaultCreated from the factory's deploy block). */
-export async function findExistingVault(ownerPq: string, spender: string, c: PublicClient = client): Promise<FoundVault | null> {
+export async function findExistingVault(ownerPq: string, spender: string, c: PublicClient = client, exclude: string[] = []): Promise<FoundVault | null> {
   const head = Number(await c.getBlockNumber());
   const logs = await scanChunked(FACTORY_START_BLOCK, head, (fromBlock, toBlock) =>
     c.getLogs({ address: FACTORY_ADDRESS, event: VAULT_CREATED, args: { ownerPq: ownerPq as `0x${string}` }, fromBlock, toBlock }),
   );
-  return matchVaultLog(logs as unknown as FactoryLog[], spender);
+  return matchVaultLog(logs as unknown as FactoryLog[], spender, exclude);
 }
 
 /** Sends EVM transactions from `acc` and waits for each receipt; a reverted receipt throws with the hash. */
