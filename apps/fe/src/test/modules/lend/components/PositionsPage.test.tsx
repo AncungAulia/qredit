@@ -214,6 +214,15 @@ test("a closed position shows its badge", () => {
   expect(within(row).getByText("Closed, 2.00 fUSD recovered")).toBeInTheDocument();
 });
 
+test("an ended position with nothing swept or nothing left to claim shows no recovered note", () => {
+  const swept = position("a", "Counterparty Check", "Defaulted", 500, 0, 5);
+  const claimed = position("b", "Due Diligence", "Closed", 500, 80, 0);
+  market.data = [business("a", "Counterparty Check"), business("b", "Due Diligence")];
+  positions.data = [swept, { ...claimed, fromSweep: fusd(2) }];
+  render(<PositionsPage />);
+  expect(screen.queryByText(/recovered/)).not.toBeInTheDocument();
+});
+
 test("a v1 position is labelled as an earlier vault", () => {
   const p = position("a", "Counterparty Check", "Active", 500, 0, 1);
   positions.data = [{ ...p, business: { ...p.business, version: 1 } as Business }];

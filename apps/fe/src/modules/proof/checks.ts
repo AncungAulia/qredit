@@ -123,8 +123,11 @@ export function judgeOperatorWindow(
 
 export function judgeBooks(books: readonly bigint[], balance: bigint): CheckResult {
   const sum = books.reduce((a, b) => a + b, 0n);
-  return sum === balance
-    ? r("books", "proven", "Escrow, lender pool, owner share, operating funds, held funds and the owner's bond add up to the balance.")
+  if (sum === balance)
+    return r("books", "proven", "Escrow, lender pool, owner share, operating funds, held funds and the owner's bond add up to the balance.");
+  // A plain donation raises the balance above the books; only a balance below them means missing funds.
+  return balance > sum
+    ? r("books", "proven", "The balance covers every book. The surplus is fUSD sent to the vault outside the books.")
     : r("books", "failed", "The books do not add up to the vault's balance.");
 }
 

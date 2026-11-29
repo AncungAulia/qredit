@@ -56,10 +56,15 @@ export function PositionList({ positions, canSend }: { positions: Position[]; ca
                   {p.business.version === 1 ? (
                     "Earlier vault"
                   ) : isEnded(p.vault.state) ? (
-                    <>
-                      <span className="max-md:hidden">{`${p.vault.state}, ${formatFusd(p.fromSweep)} recovered`}</span>
-                      <span className="md:hidden">{`${formatFusd(p.fromSweep)} recovered`}</span>
-                    </>
+                    // The note is hidden when nothing was swept or the lender has already claimed it.
+                    p.fromSweep > 0n && p.claimable > 0n ? (
+                      <>
+                        <span className="max-md:hidden">{`${p.vault.state}, ${formatFusd(p.fromSweep)} recovered`}</span>
+                        <span className="md:hidden">{`${formatFusd(p.fromSweep)} recovered`}</span>
+                      </>
+                    ) : (
+                      p.vault.state
+                    )
                   ) : (
                     p.business.tagline
                   )}
