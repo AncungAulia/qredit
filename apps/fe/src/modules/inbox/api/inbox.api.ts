@@ -194,8 +194,8 @@ export async function readReportContext(vault: Hex, orderId: string): Promise<{ 
   const orders = await getOrders(business.vault);
   const order = orders.find((o) => o.orderId === orderId);
   if (!order) throw new ApiError("notFound", 404);
-  const { business: _b, ...withRefunded } = await withRefund(business, order);
-  return { business, order: withRefunded };
+  const withRefunded = await withRefund(business, order);
+  return { business, order: { ...order, refund: withRefunded.refund } };
 }
 
 /** Takes the price of a late open order back. Opens the scoped window for the vault first. */
