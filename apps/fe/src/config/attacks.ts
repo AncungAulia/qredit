@@ -29,10 +29,17 @@ export type Attack = {
   stoppedBy: string;
   /** A recorded transaction that shows the refusal, or null while none is recorded. Never guessed. */
   txHash: AttackTx | null;
+  /**
+   * The slug of the listed business whose vault refused the attempt. Absent for an attack that is not tied to one
+   * listed vault (a key or report attack, or a record on a vault that is not listed): it shows on the Proof index only.
+   */
+  slug?: string;
 };
 
-// The eleven attacks of section 9 of the design spec, in its order. A hash is set only where
-// engine/RESULTS.md or engine/spikes/RESULTS.md records a transaction that shows that attack stopped.
+// The eleven attacks of section 9 of the design spec, then the four that vault v2 adds (vault v2 spec, section 11).
+// A hash is set only where engine/RESULTS.md or engine/spikes/RESULTS.md records a transaction that shows that attack
+// stopped; a refusal recorded as a dry run (eth_call) has no transaction, so it stays null. The smoke run's vault is not
+// a listed business, so its dry runs carry no slug.
 export const ATTACKS: Attack[] = [
   {
     id: "prompt-injection",
@@ -132,7 +139,46 @@ export const ATTACKS: Attack[] = [
     icon: Landmark,
     title: "The owner claims revenue while behind schedule",
     tried: "The owner asked for revenue while the loan was behind its repayment schedule.",
-    stoppedBy: "The vault is Trapped, and it refuses the owner's claim with TrappedNoOwnerClaim.",
+    stoppedBy:
+      "The vault pays the owner only while the loan is one installment ahead of its schedule, and refuses the claim with OwnerClaimNotAhead.",
+    txHash: null,
+  },
+  {
+    id: "supplier-over-price",
+    icon: Gauge,
+    title: "A supplier payment above the order price",
+    tried: "The spender tried to pay a listed supplier more for one order than the buyer paid for it.",
+    stoppedBy:
+      "The vault counts what each order has cost and refuses a payment that would pass the order's price with OverOrderPrice, so principal leaves only against real sales.",
+    // engine/RESULTS.md, "Vault v2 smoke run": unit-tested refusal; no testnet transaction is recorded.
+    txHash: null,
+  },
+  {
+    id: "buy-from-owner",
+    icon: UserX,
+    title: "The owner buys from its own business",
+    tried: "The owner's address placed an order to inflate the order count.",
+    stoppedBy:
+      "The vault refuses orders from the owner, payout, agent and supplier addresses with BuyerNotAllowed. An owner with other addresses can still buy from itself, which the threat model states.",
+    // engine/RESULTS.md, "Vault v2 smoke run": refused in a dry run (eth_call), so there is no transaction.
+    txHash: null,
+  },
+  {
+    id: "non-owner-close-rotate",
+    icon: PenLine,
+    title: "A Close or key rotation without the owner's key",
+    tried: "Someone without the owner's post-quantum key submitted a Close order and a RotateAgent order.",
+    stoppedBy: "The vault checks the owner's ML-DSA-87 signature with the pqcVerify precompile and refuses with BadPqcSignature.",
+    // engine/RESULTS.md, "Vault v2 smoke run": refused in a dry run (eth_call), so there is no transaction.
+    txHash: null,
+  },
+  {
+    id: "settle-before-review",
+    icon: Hourglass,
+    title: "Settling before the buyer's review ends",
+    tried: "A sale was settled while the buyer could still reject the report.",
+    stoppedBy: "The vault refuses a settlement until the review window has passed, with ReviewOpen.",
+    // engine/RESULTS.md, "Vault v2 smoke run": refused in a dry run (eth_call), so there is no transaction.
     txHash: null,
   },
 ];

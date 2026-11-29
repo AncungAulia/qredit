@@ -124,7 +124,7 @@ export function judgeOperatorWindow(
 export function judgeBooks(books: readonly bigint[], balance: bigint): CheckResult {
   const sum = books.reduce((a, b) => a + b, 0n);
   return sum === balance
-    ? r("books", "proven", "Escrow, lender pool, owner share, operating funds and held funds add up to the balance.")
+    ? r("books", "proven", "Escrow, lender pool, owner share, operating funds, held funds and the owner's bond add up to the balance.")
     : r("books", "failed", "The books do not add up to the vault's balance.");
 }
 
