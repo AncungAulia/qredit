@@ -189,6 +189,17 @@ describe("vault v2 businesses", () => {
     expect((await store.getBusiness(db, "counterparty"))?.vault).toBe(V3);
   });
 
+  test("registering a vault that is already retired does not retire the live one", async () => {
+    const V3 = "0x00000000000000000000000000000000000000a3";
+    await store.upsertBusiness(db, biz(V2, 2));
+    await store.upsertBusiness(db, biz(V3, 2));
+    await store.upsertBusiness(db, biz(V2, 2)); // the old vault again: it stays retired, V3 stays live
+    expect((await store.listBusinesses(db)).map((b) => [b.vault, b.retired])).toEqual([[V2, true], [V3, false]]);
+    expect(await store.isRetiredVault(db, V2)).toBe(true);
+    expect(await store.isRetiredVault(db, V3)).toBe(false);
+    expect(await store.isRetiredVault(db, "0x00000000000000000000000000000000000000ff")).toBe(false);
+  });
+
   test("a failed insert rolls the retire back", async () => {
     await store.upsertBusiness(db, biz(V2, 2));
     const bad = { ...biz("0x00000000000000000000000000000000000000a3", 2), startBlock: Number.NaN };

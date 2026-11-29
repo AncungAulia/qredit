@@ -32,9 +32,12 @@ export async function upsertBusiness(db: Db, b: BusinessInput): Promise<void> {
   const version = b.version ?? 1;
   await db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`business:${b.slug}:${version}`]);
-    await tx.query("update qredit.businesses set retired = true where slug = $1 and version = $2 and not retired and vault <> $3", [
-      b.slug, version, lc(b.vault),
-    ]);
+    await tx.query(
+      `update qredit.businesses set retired = true
+       where slug = $1 and version = $2 and not retired and vault <> $3
+         and not exists (select 1 from qredit.businesses where vault = $3 and retired)`,
+      [b.slug, version, lc(b.vault)],
+    );
     await tx.query(
       `insert into qredit.businesses (slug, vault, name, tagline, services, operator, spender, start_block, version)
        values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)
@@ -43,6 +46,11 @@ export async function upsertBusiness(db: Db, b: BusinessInput): Promise<void> {
       [b.slug, lc(b.vault), b.name, b.tagline, JSON.stringify(b.services), lc(b.operator), lc(b.spender), b.startBlock, version],
     );
   });
+}
+
+/** True when this vault was replaced; a retired vault is never registered as live again. */
+export async function isRetiredVault(db: Queryable, vault: string): Promise<boolean> {
+  return (await db.query("select 1 from qredit.businesses where vault = $1 and retired", [lc(vault)])).length > 0;
 }
 
 type BusinessRow = {

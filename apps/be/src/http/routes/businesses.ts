@@ -28,6 +28,7 @@ export function businessRoutes(app: Hono, deps: { db: Db; auth: EngineAuth }): v
   app.post("/v1/businesses", deps.auth.requireEngine, async (c) => {
     const b = await parseBody(c, businessSchema);
     if (!b) return bad(c, "invalid business");
+    if (await store.isRetiredVault(deps.db, b.vault)) return bad(c, "this vault was retired", 409);
     await store.upsertBusiness(deps.db, { ...b, services: b.services });
     return c.body(null, 204);
   });
