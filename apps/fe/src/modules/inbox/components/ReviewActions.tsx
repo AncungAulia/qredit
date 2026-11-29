@@ -34,6 +34,9 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
  */
 export function ReviewActions({ order, business, now }: Props) {
   const [open, setOpen] = useState<"accept" | "reject" | null>(null);
+  // The backend lists the Settled or Rejected event a few seconds after the transaction, so the order still reads
+  // as in review for a moment; once the buyer has decided, the bar goes away at once.
+  const [decided, setDecided] = useState(false);
   // The refund shown in the Reject dialog is the one read when it opened, so a refetch cannot change it under the buyer.
   const [frozen, setFrozen] = useState<bigint | null>(null);
   const actions = useInboxActions();
@@ -48,6 +51,7 @@ export function ReviewActions({ order, business, now }: Props) {
   const toggle = (which: "accept" | "reject") => (next: boolean) => setOpen(next ? which : null);
   return (
     <>
+      {!decided && (
       <section
         aria-label="Review this report"
         className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-[960px] flex-col gap-3 rounded-3xl bg-glass-strong p-4 shadow-[0_12px_40px_var(--shadow)] ring-1 ring-glass-edge backdrop-blur-xl md:flex-row md:items-center md:gap-4 md:rounded-full md:py-3 md:pr-3 md:pl-4"
@@ -83,7 +87,8 @@ export function ReviewActions({ order, business, now }: Props) {
           </Button>
         </div>
       </section>
-      {refund.isError && <Notice tone="danger">The refund could not be read, so rejecting is not offered right now. Nothing was sent. Please try again shortly.</Notice>}
+      )}
+      {!decided && refund.isError && <Notice tone="danger">The refund could not be read, so rejecting is not offered right now. Nothing was sent. Please try again shortly.</Notice>}
       <ChainAction
         open={open === "accept"}
         onOpenChange={toggle("accept")}
@@ -95,6 +100,7 @@ export function ReviewActions({ order, business, now }: Props) {
         successTitle="Report accepted"
         successText={`${business.name} has been paid for this report.`}
         nextStep={NEXT}
+        onDone={() => setDecided(true)}
         run={() => actions.accept(order.vault, order.orderId)}
       />
       {back !== undefined && kept !== null && (
@@ -117,6 +123,7 @@ export function ReviewActions({ order, business, now }: Props) {
               <Line label="Refund to you" value={formatFusd(back)} strong />
             </dl>
           }
+          onDone={() => setDecided(true)}
           run={() => actions.reject(order.vault, order.orderId)}
         />
       )}

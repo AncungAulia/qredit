@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -91,4 +91,15 @@ test("Accept and Reject are disabled once the review has ended", () => {
   render(<ReviewActions order={order} business={business} now={+order.reviewEnds + 1} />);
   expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Accept report" })).toBeDisabled();
+});
+
+test("the bar goes away as soon as the report is accepted, before the backend lists the settlement", async () => {
+  refund.mockReturnValue(200_000n);
+  accept.mockResolvedValue(`0x${"ab".repeat(32)}`);
+  render(<ReviewActions order={order} business={business} now={NOW} />);
+  await userEvent.click(screen.getByRole("button", { name: "Accept report" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Accept report" }));
+  await vi.waitFor(() => expect(accept).toHaveBeenCalledWith("0x1", "7"));
+  await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Review this report" })).not.toBeInTheDocument());
 });
