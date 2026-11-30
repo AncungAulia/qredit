@@ -74,6 +74,8 @@ const reportOf = (mark: string, extra: object = {}) => ({
 });
 const MARKS = /(subject|fact|finding|summary|note|notice|model|later)-(five|six)|SIGNATURETEXT/;
 
+/** The clock of the page is read when it mounts and then every 30 s, so a slow test needs a time that was already past then. */
+const LONG_AGO = new Date(Date.now() - 3_600_000);
 const setOrder = (id: string, over: Partial<Order> = {}) => {
   data.orders[id] = {
     business,
@@ -248,7 +250,7 @@ describe("invalid", () => {
     ["settled", { status: "settled" }],
     ["rejected", { status: "rejected", refund: 200_000n }],
     ["delivered by a v1 vault", { status: "delivered", reviewEnds: null }],
-    ["past its review", { reviewEnds: new Date(Date.now() - 1000) }],
+    ["past its review", { reviewEnds: LONG_AGO }],
     ["placed by another account", { buyer: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc" }],
   ] as [string, Partial<Order>][])("an order that is %s gets no advice to reject", async (_name, over) => {
     setOrder("5", over);
@@ -452,7 +454,7 @@ describe("a transaction that is running when the review ends", () => {
     reject: { open: "Reject", confirm: "Reject and refund" },
   };
   const ends: [string, Partial<Order>, RegExp][] = [
-    ["its time passes", { reviewEnds: new Date(Date.now() - 1000) }, /The review ended without a rejection/],
+    ["its time passes", { reviewEnds: LONG_AGO }, /The review ended without a rejection/],
     ["the backend lists it as settled", { status: "settled" }, /Accepted\. The sale settled/],
     ["the backend lists it as rejected", { status: "rejected", refund: 200_000n }, /You rejected this report/],
   ];
@@ -592,7 +594,7 @@ describe("decisions on two orders in one page", () => {
     await userEvent.click(button("Close"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await five.end();
-    setOrder("6", { reviewEnds: new Date(Date.now() - 1000) });
+    setOrder("6", { reviewEnds: LONG_AGO });
     rerender(page("6"));
     expect(screen.getByText(/The review ended without a rejection/)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /this report/ })).not.toBeInTheDocument();
@@ -624,7 +626,7 @@ describe("decisions on two orders in one page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
     await screen.findByText(/Your decision is confirmed on chain/);
     await five.end();
-    setOrder("6", { reviewEnds: new Date(Date.now() - 1000) });
+    setOrder("6", { reviewEnds: LONG_AGO });
     rerender(page("6"));
     expect(screen.queryByText(/The review ended without a rejection/)).not.toBeInTheDocument();
   });
@@ -682,7 +684,7 @@ describe("what the page shows changes while a transaction runs", () => {
   const orders: [string, Partial<Order>][] = [
     ["stays in review", {}],
     ["is settled meanwhile", { status: "settled" }],
-    ["passes its review time meanwhile", { reviewEnds: new Date(Date.now() - 1000) }],
+    ["passes its review time meanwhile", { reviewEnds: LONG_AGO }],
   ];
 
   test.each(
@@ -731,7 +733,7 @@ describe("after a decision was confirmed here, until the backend lists it", () =
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: action === "accept" ? "Accept report" : "Reject and refund" }));
     await waitFor(() => expect(api[action]).toHaveBeenCalledTimes(1));
     const pass = () => {
-      setOrder("5", { reviewEnds: new Date(Date.now() - 1000) });
+      setOrder("5", { reviewEnds: LONG_AGO });
       rerender(page());
     };
     if (when === "during") pass();
@@ -747,7 +749,7 @@ describe("after a decision was confirmed here, until the backend lists it", () =
 
   test("without a decision the note still shows", async () => {
     const { rerender } = await openWith("valid");
-    setOrder("5", { reviewEnds: new Date(Date.now() - 1000) });
+    setOrder("5", { reviewEnds: LONG_AGO });
     rerender(page());
     expect(screen.getByText(/The review ended without a rejection/)).toBeInTheDocument();
   });
