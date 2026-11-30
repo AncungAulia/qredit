@@ -234,7 +234,7 @@ describe("loading the signing code", () => {
     expect(unhandled).not.toHaveBeenCalled();
   });
 
-  test("every call loads again, so a failed load can be tried again", async () => {
+  test("after a failed load, the next call calls the loader again", async () => {
     const load = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("code");
     await expect(loadWithLimit(load)).rejects.toThrow("offline");
     expect(await loadWithLimit(load)).toBe("code");

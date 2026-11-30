@@ -602,8 +602,10 @@ describe("sealing", () => {
   });
 });
 
-// The secret key must reach no console method, no network call (URL or body), no stored value, no progress value, no
-// posted text and no thrown error, on any path. Every value is checked by identity, then deeply and in every encoding.
+// The ML-DSA secret key of the wallet (not its seal keys or its recovery phrase) must reach no console method, no network
+// call (URL or body), no stored value, no progress value, no posted text, no recipient lookup and no thrown error, on any
+// path. Every value is checked by identity, then deeply and in the listed encodings: bytes, numbers, JSON object form,
+// base64, base64url, hex and binary strings. Another encoding is not covered.
 describe("nothing secret leaves the wallet", () => {
   const SECRET = buyerKey.secretKey;
   const b64 = Buffer.from(SECRET).toString("base64");
@@ -612,12 +614,21 @@ describe("nothing secret leaves the wallet", () => {
   const WINDOW = 24;
   // Windows all along the key: any run of at least 90 bytes (or 80 characters) of it contains one of them.
   const offsets = [...Array.from({ length: Math.ceil(SECRET.length / 64) }, (_, i) => i * 64), SECRET.length - WINDOW].filter((o) => o + WINDOW <= SECRET.length);
-  // Pieces of the key as bytes, as comma-separated numbers (the way a printed array looks) and as text.
+  // Pieces of the key as bytes, as numbers (the way a printed array looks), as the JSON object form that JSON.stringify gives
+  // a typed array ({"0":12,"1":34,...}) and as binary strings (one character per byte).
+  const noSpace = (t: string) => t.replace(/\s+/g, "");
   const bytePieces = offsets.map((o) => SECRET.slice(o, o + WINDOW));
   const numberPieces = offsets.flatMap((o) => {
     const nums = Array.from(SECRET.slice(o, o + WINDOW));
     return [nums.join(","), nums.join(", "), nums.join(" ")];
   });
+  // Compared with all white space removed, so compact and pretty-printed JSON are both found.
+  const objectPieces = offsets.map((o) =>
+    Array.from(SECRET.slice(o, o + WINDOW), (v, i) => `"${o + i}":${v}`).join(","),
+  );
+  const binaryPieces = offsets.map((o) => String.fromCharCode(...SECRET.slice(o, o + WINDOW)));
+  // A binary string inside JSON text has its control characters, quotes and backslashes escaped.
+  const escapedBinaryPieces = binaryPieces.map((b) => JSON.stringify(b).slice(1, -1));
   const textPieces = [b64, b64url, hex, hex.toUpperCase()].flatMap((t) => {
     const at = [...Array.from({ length: Math.ceil(t.length / 48) }, (_, i) => i * 48), t.length - 32].filter((o) => o + 32 <= t.length);
     return at.map((o) => t.slice(o, o + 32));
@@ -635,7 +646,17 @@ describe("nothing secret leaves the wallet", () => {
   /** Whether `value` holds the key, by identity, as bytes, as numbers or as text; cycle-safe and deep. */
   function leaks(value: unknown, seen = new WeakSet<object>()): boolean {
     if (value === SECRET) return true;
-    if (typeof value === "string") return textPieces.some((p) => value.includes(p)) || numberPieces.some((p) => value.includes(p));
+    if (typeof value === "string") {
+      const compact = noSpace(value);
+      return (
+        textPieces.some((p) => value.includes(p)) ||
+        numberPieces.some((p) => value.includes(p)) ||
+        numberPieces.some((p) => compact.includes(noSpace(p))) ||
+        objectPieces.some((p) => compact.includes(p)) ||
+        binaryPieces.some((p) => value.includes(p)) ||
+        escapedBinaryPieces.some((p) => value.includes(p))
+      );
+    }
     if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
     const o = value as object;
     if (seen.has(o)) return false;
@@ -648,9 +669,16 @@ describe("nothing secret leaves the wallet", () => {
     if (Array.isArray(o) && o.length >= WINDOW && o.every((n) => typeof n === "number") && leaks(o.join(","), seen)) return true;
     if (o instanceof Map) return [...o].some(([k, v]) => leaks(k, seen) || leaks(v, seen));
     if (o instanceof Set) return [...o].some((v) => leaks(v, seen));
+    // Every own property, also non-enumerable and symbol ones, and the value a getter gives.
     return Reflect.ownKeys(o).some((k) => {
       const d = Object.getOwnPropertyDescriptor(o, k);
-      return d !== undefined && "value" in d && leaks(d.value, seen);
+      if (d === undefined) return false;
+      if ("value" in d) return leaks(d.value, seen);
+      try {
+        return d.get ? leaks(d.get.call(o), seen) : false;
+      } catch {
+        return false;
+      }
     });
   }
 
@@ -663,6 +691,7 @@ describe("nothing secret leaves the wallet", () => {
     fetchFake.mock.calls,
     post.mock.calls,
     get.mock.calls,
+    resolve.mock.calls,
     readVault.mock.calls,
     readBalance.mock.calls,
     readAllowance.mock.calls,
@@ -760,7 +789,7 @@ describe("nothing secret leaves the wallet", () => {
     expect(progressSeen).toContain("placed");
   });
 
-  // The check must be able to fail: each way of showing the key is caught, on every console method and in every encoding.
+  // The check must be able to fail: each way of showing the key is caught, on every console method and in the listed encodings.
   describe("the check finds the key", () => {
     const cyclic: Record<string, unknown> = { name: "outer" };
     cyclic.self = cyclic;
@@ -788,6 +817,19 @@ describe("nothing secret leaves the wallet", () => {
       ["a Set that holds the key", () => new Set([hex])],
       ["an error with the key in its cause", () => new Error("x", { cause: new Error("y", { cause: b64 }) })],
       ["an error with the key in an own property", () => Object.assign(new Error("x"), { reason: hex })],
+      ["an error with the key in a non-enumerable property", () => Object.defineProperty(new Error("x"), "hidden", { value: SECRET, enumerable: false })],
+      ["an error with the key under a symbol", () => Object.assign(new Error("x"), { [Symbol("k")]: SECRET })],
+      ["an error with the key behind a getter", () => Object.defineProperty(new Error("x"), "g", { get: () => hex })],
+      ["an error with JSON.stringify of the key in an extra property", () => Object.assign(new Error("x"), { extra: JSON.stringify(SECRET) })],
+      ["the JSON object form of the key", () => JSON.stringify(SECRET)],
+      ["the JSON object form, pretty-printed", () => JSON.stringify(SECRET, null, 2)],
+      ["the JSON object form, pretty-printed with tabs", () => JSON.stringify({ k: SECRET }, null, "\t")],
+      ["the whole key pair as JSON", () => JSON.stringify(buyerKey)],
+      ["a binary string (one character per byte)", () => String.fromCharCode(...SECRET)],
+      ["a binary string with the key in latin1", () => Buffer.from(SECRET).toString("latin1")],
+      ["a JSON-escaped binary string", () => JSON.stringify(String.fromCharCode(...SECRET))],
+      ["a binary string inside a larger text", () => `value=${String.fromCharCode(...SECRET)}; done`],
+      ["part of a binary string", () => `x${String.fromCharCode(...SECRET.slice(500, 700))}y`],
     ];
     test.each(shapes)("%s", (_name, make) => {
       expect(leaks(make())).toBe(true);
@@ -807,6 +849,21 @@ describe("nothing secret leaves the wallet", () => {
     });
     test("the key in the URL, the body or the options of a network call", async () => {
       await fetchFake(`http://x/${hex}`).catch(() => undefined);
+      expect(() => assertClean()).toThrow();
+    });
+    test("the key in the arguments of the recipient lookup", () => {
+      resolve(SPENDER + hex);
+      expect(() => assertClean()).toThrow();
+      resolve.mockClear();
+      resolve(SECRET);
+      expect(() => assertClean()).toThrow();
+    });
+    test("the key in storage as a binary string, as JSON and as hex", () => {
+      storage.local.set("b", String.fromCharCode(...SECRET));
+      expect(() => assertClean()).toThrow();
+      storage.local.set("b", JSON.stringify(buyerKey));
+      expect(() => assertClean()).toThrow();
+      storage.local.set("b", hex);
       expect(() => assertClean()).toThrow();
     });
     test("the key in a posted text, in storage and in a progress value", () => {
