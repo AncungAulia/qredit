@@ -14,6 +14,14 @@ const CY = 7.97;
 const HALF = 8.3;
 const VIEW_BOX = `${CX - HALF} ${CY - HALF} ${HALF * 2} ${HALF * 2}`;
 
+/**
+ * Where the sweep starts: the Q's slit, which runs from the counter to the hard corner at 45 degrees (about half past
+ * 4 on a clock face). The sweep frame is turned back by this much, and the Q inside it forward again, so the sweep
+ * starts at the lower side of the slit, goes round, and ends at its upper side; the seam between the halves then lies
+ * inside the slit.
+ */
+const START = 45;
+
 /** Evensix's loader curve: a slow start and a soft landing (the exit plays the entrance backward). */
 const TURN_IN = "cubic-bezier(0.56, 0, 0.46, 1)";
 
@@ -63,8 +71,8 @@ function SweepHalf({ side }: { side: "left" | "right" }) {
 
 /**
  * The intro, after the Evensix loader: only the Corner Q, centred on the page white.
- * - In: the Q is revealed by a clock wipe that starts at 6 o'clock and sweeps round clockwise (left half, then right
- *   half, so the hard corner comes last), while the whole mark turns from 60 degrees to rest and grows a little.
+ * - In: the Q is revealed by a clock wipe that starts at the lower side of its slit and sweeps round clockwise to the
+ *   upper side, while the whole mark turns from 60 degrees to rest and grows a little.
  * - A short hold on the plain logo shape.
  * - Out: the entrance played backward, a little quicker: the sweep winds back to 6 o'clock as the Q turns back.
  * - Then the cover lifts with a curved lower edge while the hero builds underneath (Hero listens for INTRO_LIFT).
@@ -119,9 +127,9 @@ export function Intro() {
       const first = Math.min(angle.a, 180);
       const second = Math.max(angle.a - 180, 0);
       setLeft(first);
-      setLeftQ(-first);
+      setLeftQ(START - first);
       setRight(second);
-      setRightQ(-second);
+      setRightQ(START - second);
       const swept = angle.a >= 180;
       leftWindow.style.visibility = swept ? "hidden" : "visible";
       leftDone.style.visibility = swept ? "visible" : "hidden";
@@ -195,7 +203,7 @@ export function Intro() {
     >
       <div className="relative size-[clamp(84px,9vw,120px)]">
         <div data-q className="absolute inset-0 will-change-transform" style={{ transformOrigin: "50% 50%" }}>
-          <div data-sweep className="absolute inset-0 opacity-0">
+          <div data-sweep className="absolute inset-0 opacity-0" style={{ transform: `rotate(${-START}deg)` }}>
             <SweepHalf side="left" />
             {/* Once the left half is swept, a still left half of the Q takes its place: the turning window's edge
                 would otherwise leave a hairline on the centre line while the right half is swept. */}
@@ -204,7 +212,7 @@ export function Intro() {
               className="absolute inset-0 invisible"
               style={{ clipPath: "inset(0 calc(50% - 0.5px) 0 0)" }}
             >
-              <Q className="h-full w-full" />
+              <Q className="h-full w-full" style={{ transform: `rotate(${START}deg)` }} />
             </div>
             <SweepHalf side="right" />
           </div>
