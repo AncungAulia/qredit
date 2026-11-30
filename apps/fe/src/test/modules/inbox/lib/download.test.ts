@@ -5,7 +5,7 @@ vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 import { downloadReport } from "@/modules/inbox/lib/download";
 
-const createObjectURL = vi.fn((_blob: Blob) => "blob:x");
+const createObjectURL = vi.fn<(blob: Blob) => string>(() => "blob:x");
 const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
 beforeEach(() => {

@@ -1,0 +1,474 @@
+// The Report page with its real review bar. The queries, the unsealing and the signature check are fakes, so each
+// test decides when a check ends and with which result.
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Business, Order } from "@/lib/schemas";
+import { useDesktopViewport } from "@/test/helpers/wallet";
+
+const wallet = vi.hoisted(() => ({ session: { kind: "none" } as Record<string, unknown> }));
+vi.mock("@/modules/wallet/WalletProvider", () => ({
+  useWallet: (select: (s: unknown) => unknown) => select({ session: wallet.session, hydrated: true }),
+  useWalletApi: () => ({}),
+}));
+vi.mock("@/modules/wallet/components/ConnectPrompt", () => ({ ConnectPrompt: () => <button type="button">Connect prompt</button> }));
+vi.mock("@/modules/wallet/components/RequireReadyWallet", () => ({ useWalletReadiness: () => ({ state: "ready" }), SetupGate: () => null }));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
+
+type Result = "valid" | "missing" | "invalid" | "unchecked";
+const api = vi.hoisted(() => ({ open: vi.fn(), check: vi.fn(), accept: vi.fn(), reject: vi.fn(), refetchRefund: vi.fn() }));
+const data = vi.hoisted(() => ({
+  orders: {} as Record<string, unknown>,
+  deliveries: {} as Record<string, unknown>,
+  deliveryError: null as unknown,
+  refund: { data: 200_000n as bigint | undefined, isError: false },
+}));
+vi.mock("@/modules/inbox/api/useInbox", () => ({
+  useReportContextQuery: (_v: string, id: string) => ({ data: data.orders[id], isError: false }),
+  useDeliveryQuery: (_v: string, id: string) => ({ data: data.deliveries[id], isError: data.deliveryError !== null, error: data.deliveryError }),
+  useOpenReport: () => api.open,
+  useReportSignature: () => api.check,
+  useReviewEndTxQuery: () => ({ data: undefined }),
+  useInboxActions: () => ({ accept: api.accept, reject: api.reject }),
+  useRejectRefundQuery: () => ({ ...data.refund, isFetching: false, refetch: api.refetchRefund }),
+}));
+
+import { ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
+import { ReportPage } from "@/modules/inbox/components/ReportPage";
+
+const ME = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
+const VAULT = "0x37bbb37dd96a973a22ca64bc809a8bc4d54b03d4";
+const VAULT_B = "0x1111111111111111111111111111111111111111";
+const TX = `0x${"ab".repeat(32)}`;
+const hashOf = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as `0x${string}`;
+const business = { slug: "counterparty-check", name: "Counterparty Check", vault: VAULT, version: 2, services: [{ id: 1, name: "Counterparty risk grade", priceUnits: 250_000n }] } as unknown as Business;
+const SIGNATURE = "SIGNATURETEXT";
+const reportOf = (mark: string, extra: object = {}) => ({
+  v: 1,
+  business: "counterparty-check",
+  subject: `subject-${mark}`,
+  verdict: { label: "A", rule: "otherwise" },
+  facts: { someFact: `fact-${mark}` },
+  findings: [`finding-${mark}`],
+  summary: `summary-${mark}`,
+  notes: [`note-${mark}`],
+  notice: `notice-${mark}`,
+  generatedBy: `model-${mark}`,
+  createdAt: "2026-11-25T14:30:00.000Z",
+  laterField: `later-${mark}`,
+  auth: { scheme: "ml-dsa-87", signer: ME, signature: SIGNATURE },
+  ...extra,
+});
+const MARKS = /(subject|fact|finding|summary|note|notice|model|later)-(five|six)|SIGNATURETEXT/;
+
+const setOrder = (id: string, over: Partial<Order> = {}) => {
+  data.orders[id] = {
+    business,
+    order: {
+      vault: VAULT, orderId: id, buyer: ME, serviceId: 1, price: 250_000n, status: "in_review", placedBlock: 100, refund: null,
+      deadline: new Date(Date.now() + 3_600_000), reviewEnds: new Date(Date.now() + 23 * 3_600_000 + 14.5 * 60_000), ...over,
+    },
+  };
+};
+const deliver = (id: string, hash = hashOf(Number(id))) => {
+  data.deliveries[id] = { envelopeHash: hash, deliveredTx: TX, blockNumber: 10_671_204, deliveredAt: null, text: "sealed" };
+};
+
+/** A check that ends when the test says so. */
+function nextCheck() {
+  let end!: (r: Result) => void;
+  let fail!: (e: Error) => void;
+  api.check.mockImplementationOnce(() => new Promise<Result>((ok, no) => ((end = ok), (fail = no))));
+  return { end: (r: Result) => act(async () => end(r)), fail: () => act(async () => fail(new Error("chunk"))) };
+}
+
+const page = (id = "5", vault = VAULT) => <ReportPage vault={vault as `0x${string}`} orderId={id} />;
+const button = (name: string) => screen.getByRole("button", { name });
+const openReport = () => userEvent.click(button("Open report"));
+const acceptButton = () => button("Accept report");
+const rejectButton = () => button("Reject");
+const retry = () => button("Try again to check the signature");
+/** The whole document, so a dialog, the title or an attribute cannot hold the report either. */
+const everything = () => document.documentElement.outerHTML;
+const expectNoContent = () => expect(everything()).not.toMatch(MARKS);
+const card = (title: string) => screen.getByText(title).closest("li")!;
+const dotOf = (title: string) => card(title).querySelector("[data-tone]")!.getAttribute("data-tone");
+
+async function openWith(result: Result) {
+  api.check.mockResolvedValueOnce(result);
+  const view = render(page());
+  await openReport();
+  await screen.findByText("Opened with your key");
+  return view;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.check.mockReset();
+  api.open.mockReset().mockImplementation(async (_v: string, id: string) => ({ report: reportOf(id === "5" ? "five" : "six"), envelopeHash: hashOf(Number(id)), deliveredTx: TX }));
+  useDesktopViewport();
+  document.title = "";
+  wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
+  data.orders = {};
+  data.deliveries = {};
+  data.deliveryError = null;
+  data.refund = { data: 200_000n, isError: false };
+  setOrder("5");
+  deliver("5");
+});
+
+describe("the fourth card", () => {
+  test("valid: signed by the business, the report is shown and both decisions are open", async () => {
+    await openWith("valid");
+    expect(card("Signed by the business")).toHaveTextContent("ML-DSA-87, checked with its on-chain key");
+    expect(dotOf("Signed by the business")).toBe("ok");
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(acceptButton()).toBeEnabled();
+    expect(rejectButton()).toBeEnabled();
+    expect(button("Download report")).toBeEnabled();
+    expect(screen.getByText(/^Review this report · /)).toBeInTheDocument();
+    expect(everything()).not.toContain(SIGNATURE);
+    expect(screen.queryByText("Auth")).not.toBeInTheDocument();
+  });
+
+  test("missing: not signed, and everything else works as before", async () => {
+    await openWith("missing");
+    expect(card("Not signed")).toHaveTextContent("This report has no signature");
+    expect(dotOf("Not signed")).toBe("none");
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(acceptButton()).toBeEnabled();
+    expect(rejectButton()).toBeEnabled();
+    expect(button("Download report")).toBeEnabled();
+  });
+
+  test("an older delivery of a v1 vault opens as not signed, without a review bar", async () => {
+    setOrder("5", { status: "delivered", reviewEnds: null });
+    data.orders["5"] = { ...(data.orders["5"] as object), business: { ...business, version: 1 } };
+    api.open.mockResolvedValueOnce({ report: reportOf("five", { auth: undefined }), envelopeHash: hashOf(5), deliveredTx: TX });
+    await openWith("missing");
+    expect(screen.getByText("Not signed")).toBeInTheDocument();
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Accept|Reject/ })).not.toBeInTheDocument();
+  });
+
+  test("unchecked: the report is shown with the warning and both decisions stay open", async () => {
+    await openWith("unchecked");
+    expect(card("Signature not checked")).toHaveTextContent("The chain did not respond");
+    expect(dotOf("Signature not checked")).toBe("warning");
+    expect(within(card("Signature not checked")).getByRole("button", { name: "Try again to check the signature" })).toHaveTextContent("Try again");
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(acceptButton()).toBeEnabled();
+    expect(rejectButton()).toBeEnabled();
+  });
+
+  test("sealed, and while the chain is still read: not checked yet", () => {
+    const { rerender } = render(page());
+    expect(card("Signature not checked yet")).toHaveTextContent("Checked after the report is opened");
+    expect(dotOf("Signature not checked yet")).toBe("idle");
+    data.deliveries = {};
+    rerender(page());
+    expect(screen.getByText("Checking the delivery")).toBeInTheDocument();
+    expect(card("Signature not checked yet")).toBeInTheDocument();
+  });
+
+  test("a mismatched envelope: not checked, because the report was not opened", () => {
+    data.deliveryError = new ReportDoesNotMatch(hashOf(1), hashOf(2));
+    render(page());
+    expect(card("Signature not checked")).toHaveTextContent("The report was not opened");
+    expect(dotOf("Signature not checked")).toBe("idle");
+    expect(screen.queryByRole("button", { name: /Try again/ })).not.toBeInTheDocument();
+  });
+
+  test("the result is in a status region, so it is announced", async () => {
+    await openWith("valid");
+    expect(screen.getByText("Signed by the business").closest('[role="status"]')).not.toBeNull();
+  });
+});
+
+describe("invalid", () => {
+  test("no part of the report is rendered, and Download is gone", async () => {
+    await openWith("invalid");
+    expect(card("The signature does not match")).toHaveTextContent("The report cannot be trusted");
+    expect(dotOf("The signature does not match")).toBe("failed");
+    expect(screen.getByRole("alert")).toHaveTextContent("This report is hidden");
+    expectNoContent();
+    expect(document.title).toBe("");
+    expect(screen.queryByText("Risk grade")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download report" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the inbox" })).toHaveAttribute("href", "/inbox");
+  });
+
+  test("while it can be rejected, the panel names the refund, Accept is blocked and Reject works", async () => {
+    data.refund.data = 123_400n;
+    api.reject.mockResolvedValue(TX);
+    await openWith("invalid");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The signature does not match the business's on-chain key, so the report cannot be trusted. Reject it before the review ends to receive your 0.1234 fUSD refund.",
+    );
+    expect(screen.getByText("Reject this report · 23 h 14 min left")).toBeInTheDocument();
+    expect(acceptButton()).toBeDisabled();
+    acceptButton().focus();
+    await userEvent.keyboard("{Enter} ");
+    await userEvent.click(acceptButton());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await userEvent.click(rejectButton());
+    await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
+    await waitFor(() => expect(api.reject).toHaveBeenCalledWith(VAULT, "5"));
+    expect(api.accept).not.toHaveBeenCalled();
+    // The decision is confirmed on chain while the backend still lists the order as in review.
+    await waitFor(() => expect(screen.queryByText(/Reject it before/)).not.toBeInTheDocument());
+    expect(screen.getByText("This report is hidden")).toBeInTheDocument();
+  });
+
+  test("a refund that is not known gives no amount, and its read can be repeated", async () => {
+    data.refund = { data: undefined, isError: true };
+    await openWith("invalid");
+    expect(screen.getByText(/Reject it before the review ends to receive your refund\./)).toBeInTheDocument();
+    expect(everything()).not.toMatch(/\d fUSD/);
+    expect(rejectButton()).toBeDisabled();
+    await userEvent.click(button("Try again to read the refund"));
+    expect(api.refetchRefund).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["settled", { status: "settled" }],
+    ["rejected", { status: "rejected", refund: 200_000n }],
+    ["delivered by a v1 vault", { status: "delivered", reviewEnds: null }],
+    ["past its review", { reviewEnds: new Date(Date.now() - 1000) }],
+    ["placed by another account", { buyer: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc" }],
+  ] as [string, Partial<Order>][])("an order that is %s gets no advice to reject", async (_name, over) => {
+    setOrder("5", over);
+    await openWith("invalid");
+    expect(screen.getByText("The signature does not match the business's on-chain key, so the report cannot be trusted.")).toBeInTheDocument();
+    expect(everything()).not.toMatch(/Reject it|Reject this report/);
+    expect(screen.queryByRole("button", { name: /^(Accept|Reject)/ })).not.toBeInTheDocument();
+    expectNoContent();
+  });
+});
+
+describe("while the first check runs", () => {
+  test("the page keeps its opening state, shows nothing of the report, blocks Accept and offers Reject", async () => {
+    const check = nextCheck();
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => seen.push(everything()));
+    observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+    render(page());
+    expect(acceptButton()).toBeDisabled();
+    expect(rejectButton()).toBeDisabled();
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalledWith({ vault: VAULT, orderId: "5", report: reportOf("five"), deliveredTx: TX }));
+    expect(screen.getByText("Opening your report")).toBeInTheDocument();
+    expect(screen.getByText("Opening with your key")).toBeInTheDocument();
+    expect(screen.getByText("Signature not checked yet")).toBeInTheDocument();
+    expect(acceptButton()).toBeDisabled();
+    expect(rejectButton()).toBeEnabled();
+    expect(button("Download report")).toBeDisabled();
+    expectNoContent();
+    await check.end("invalid");
+    expect(screen.getByText("This report is hidden")).toBeInTheDocument();
+    await act(async () => {});
+    observer.disconnect();
+    expect(seen.length).toBeGreaterThan(0);
+    for (const html of seen) expect(html).not.toMatch(MARKS);
+  });
+
+  test("a check that cannot run at all shows no report, and the report can be opened again", async () => {
+    const check = nextCheck();
+    render(page());
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalled());
+    await check.fail();
+    expect(screen.getByText("The report could not be opened. Please try again.")).toBeInTheDocument();
+    expectNoContent();
+    expect(acceptButton()).toBeDisabled();
+    expect(button("Open report")).toBeEnabled();
+  });
+});
+
+describe("Try again", () => {
+  test.each([
+    ["valid", "Signed by the business"],
+    ["missing", "Not signed"],
+    ["invalid", "The signature does not match"],
+    ["unchecked", "Signature not checked"],
+  ] as [Result, string][])("repeats only the check and ends as %s", async (result, title) => {
+    await openWith("unchecked");
+    const check = nextCheck();
+    await userEvent.click(retry());
+    const busy = button("Checking the signature");
+    expect(busy).toHaveTextContent("Checking");
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveFocus();
+    expect(dotOf("Signature not checked")).toBe("working");
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(acceptButton()).toBeDisabled();
+    expect(rejectButton()).toBeEnabled();
+    await userEvent.click(busy);
+    await userEvent.keyboard("{Enter}");
+    expect(api.check).toHaveBeenCalledTimes(2);
+
+    await check.end(result);
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(api.open).toHaveBeenCalledTimes(1);
+    if (result === "invalid") {
+      expectNoContent();
+      expect(acceptButton()).toBeDisabled();
+    } else {
+      expect(screen.getByText("summary-five")).toBeInTheDocument();
+      expect(acceptButton()).toBeEnabled();
+    }
+    if (result === "unchecked") {
+      expect(retry()).toBeEnabled();
+      const again = nextCheck();
+      await userEvent.click(retry());
+      await again.end("valid");
+      expect(screen.getByText("Signed by the business")).toBeInTheDocument();
+    }
+  });
+
+  test("two presses in the same moment run one check", async () => {
+    await openWith("unchecked");
+    nextCheck();
+    const target = retry();
+    act(() => {
+      target.click();
+      target.click();
+    });
+    expect(api.check).toHaveBeenCalledTimes(2);
+  });
+
+  test("an error leaves the report unchecked and the button usable again", async () => {
+    await openWith("unchecked");
+    const check = nextCheck();
+    await userEvent.click(retry());
+    await check.fail();
+    expect(retry()).not.toHaveAttribute("aria-disabled", "true");
+    expect(dotOf("Signature not checked")).toBe("warning");
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    const again = nextCheck();
+    await userEvent.click(retry());
+    await again.end("valid");
+    expect(screen.getByText("Signed by the business")).toBeInTheDocument();
+  });
+
+  test("nothing is checked again on its own", async () => {
+    const { rerender } = await openWith("unchecked");
+    for (let i = 0; i < 5; i++) rerender(page());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.check).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a result belongs to one vault, order, envelope and wallet", () => {
+  beforeEach(() => {
+    setOrder("6");
+    deliver("6");
+  });
+
+  const changes: [string, () => Parameters<typeof page>][] = [
+    ["order", () => ["6"]],
+    ["vault", () => ["5", VAULT_B]],
+    ["envelope", () => (deliver("5", hashOf(99)), ["5"])],
+    ["wallet", () => ((wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} }), ["5"])],
+  ];
+
+  test.each(changes)("another %s takes the report off the page in the same render", async (_name, change) => {
+    const { rerender } = await openWith("valid");
+    // rerender commits in one go; nothing is awaited before looking.
+    rerender(page(...change()));
+    expectNoContent();
+    expect(screen.queryByText("Signed by the business")).not.toBeInTheDocument();
+    expect(screen.getByText("Your report is sealed")).toBeInTheDocument();
+    expect(acceptButton()).toBeDisabled();
+  });
+
+  test.each(changes)("another %s during the check: the late answer is ignored", async (_name, change) => {
+    const first = nextCheck();
+    const { rerender } = render(page());
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalledTimes(1));
+    const next = change();
+    rerender(page(...next));
+    expect(screen.getByText("Your report is sealed")).toBeInTheDocument();
+    const second = nextCheck();
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalledTimes(2));
+    await first.end("valid");
+    expect(screen.getByText("Opening your report")).toBeInTheDocument();
+    expectNoContent();
+    expect(acceptButton()).toBeDisabled();
+    await second.end("invalid");
+    expect(screen.getByText("This report is hidden")).toBeInTheDocument();
+    expectNoContent();
+  });
+
+  test("a late answer of a repeated check is ignored once another order is open", async () => {
+    const { rerender } = await openWith("unchecked");
+    const late = nextCheck();
+    await userEvent.click(retry());
+    rerender(page("6"));
+    api.check.mockResolvedValueOnce("valid");
+    await openReport();
+    await screen.findByText("summary-six");
+    await late.end("invalid");
+    expect(screen.getByText("summary-six")).toBeInTheDocument();
+    expect(screen.getByText("Signed by the business")).toBeInTheDocument();
+    expect(everything()).not.toMatch(/-five/);
+  });
+
+  test("a decision on one order does not hide the review bar of another", async () => {
+    api.accept.mockResolvedValue(TX);
+    const { rerender } = await openWith("valid");
+    await userEvent.click(acceptButton());
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Review this report" })).not.toBeInTheDocument());
+    rerender(page("6"));
+    expect(screen.getByRole("region", { name: "Review this report" })).toBeInTheDocument();
+  });
+});
+
+describe("a report in a format this page cannot show", () => {
+  const odd = (report: unknown) => api.open.mockResolvedValueOnce({ report, envelopeHash: hashOf(5), deliveredTx: TX });
+  const CANNOT = "This report has a format this page cannot show.";
+
+  test.each(["valid", "missing", "unchecked"] as Result[])("its original value is checked, and %s keeps the current handling", async (result) => {
+    const value = { odd: "odd-text", auth: { signature: SIGNATURE } };
+    odd(value);
+    await openWith(result);
+    expect(api.check.mock.calls[0]![0].report).toBe(value);
+    expect(screen.getByText(CANNOT)).toBeInTheDocument();
+    expect(button("Download report")).toBeEnabled();
+    expect(acceptButton()).toBeEnabled();
+    expect(rejectButton()).toBeEnabled();
+    expect(everything()).not.toMatch(/odd-text|SIGNATURETEXT/);
+  });
+
+  test("invalid: it is hidden, and Accept is blocked", async () => {
+    odd({ odd: "odd-text", auth: {} });
+    await openWith("invalid");
+    expect(screen.queryByText(CANNOT)).not.toBeInTheDocument();
+    expect(screen.getByText("This report is hidden")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download report" })).not.toBeInTheDocument();
+    expect(acceptButton()).toBeDisabled();
+    expect(rejectButton()).toBeEnabled();
+  });
+
+  test("a value that is not an object is handled too", async () => {
+    odd(null);
+    await openWith("missing");
+    expect(screen.getByText(CANNOT)).toBeInTheDocument();
+  });
+});
+
+test("a report with a value of 20,000 levels is shown without an error, and a download that fails says so", async () => {
+  let value: unknown = 1;
+  for (let i = 0; i < 20_000; i++) value = { a: value };
+  api.open.mockResolvedValueOnce({ report: reportOf("five", { deepField: value, auth: undefined }), envelopeHash: hashOf(5), deliveredTx: TX });
+  await openWith("missing");
+  expect(screen.getByText("summary-five")).toBeInTheDocument();
+  expect(screen.getByText("This value has too many levels to show.")).toBeInTheDocument();
+  await userEvent.click(button("Download report"));
+  expect(toastError).toHaveBeenCalledWith("The report could not be downloaded.");
+  expect(screen.getByText("summary-five")).toBeInTheDocument();
+});

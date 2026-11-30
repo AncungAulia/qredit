@@ -10,13 +10,20 @@ import type { Business, Order } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { useInboxActions, useRejectRefundQuery } from "@/modules/inbox/api/useInbox";
 
+/**
+ * What the buyer may decide on: `sealed` (nothing yet), `checking` (opened, its signature is being checked), `readable`,
+ * or `hidden` (its signature does not match). Reject needs an opened report; Accept needs a readable one.
+ */
+export type ReviewedReport = "sealed" | "checking" | "readable" | "hidden";
+
 type Props = {
   order: Pick<Order, "vault" | "orderId" | "price"> & { reviewEnds: Date };
   business: Pick<Business, "name"> & Partial<Pick<Business, "ended">>;
   /** The current time in milliseconds, from the page's ticking clock. */
   now: number;
-  /** Whether the buyer has opened the report: Accept and Reject wait until it has been read. */
-  opened: boolean;
+  report: ReviewedReport;
+  /** Called once the decision is confirmed on chain, before the backend lists it. */
+  onDecided?: () => void;
 };
 
 const NEXT = { text: "Check your inbox before trying again.", label: "Open the inbox", href: "/inbox" };
@@ -30,11 +37,33 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
+/** The sentence of the bar. The amounts show only once the refund was read from the vault. */
+function BarText({ report, refund, kept, keeper }: { report: ReviewedReport; refund: string | null; kept: string | null; keeper: string }) {
+  if (report === "sealed") return "Open the report below to accept or reject it. Silence counts as accepted.";
+  const unknown = "Rejecting refunds the price less what the business already paid its suppliers.";
+  if (report === "hidden") {
+    const start = refund === null ? unknown : `Rejecting refunds ${refund}.`;
+    return (
+      <>
+        <span className="max-md:hidden">{`${start} If you do nothing before the review ends, the report counts as accepted.`}</span>
+        <span className="md:hidden">{`${start} Silence counts as accepted.`}</span>
+      </>
+    );
+  }
+  if (refund === null) return `${unknown} Silence counts as accepted.`;
+  return (
+    <>
+      <span className="max-md:hidden">{`Rejecting refunds ${refund}. The ${kept} paid to suppliers ${keeper}. Silence counts as accepted.`}</span>
+      <span className="md:hidden">{`Rejecting refunds ${refund}; ${kept} paid to suppliers ${keeper}.`}</span>
+    </>
+  );
+}
+
 /**
  * The sticky review bar of a delivered v2 report (glass pill from tablet up, glass card on a phone) with Accept and
  * Reject. Both ask first through ChainAction; Reject shows the refund read from the vault before anything is sent.
  */
-export function ReviewActions({ order, business, now, opened }: Props) {
+export function ReviewActions({ order, business, now, report, onDecided }: Props) {
   const [open, setOpen] = useState<"accept" | "reject" | null>(null);
   // The backend lists the Settled or Rejected event a few seconds after the transaction, so the order still reads
   // as in review for a moment; once the buyer has decided, the bar goes away at once.
@@ -50,12 +79,31 @@ export function ReviewActions({ order, business, now, opened }: Props) {
   const ended = now > +order.reviewEnds;
   // After the loan ended the kept supplier cost goes to lenders, not back to the business.
   const keeper = business.ended ? "goes to lenders" : "stays with the business";
+  const title = report === "hidden" ? "Reject this report" : "Review this report";
+  // The one rule for accepting: it guards the button, the open dialog and the action that sends the transaction.
+  const canAccept = report === "readable" && !ended;
+  const [accepting, setAccepting] = useState(false);
+  // An open dialog closes when accepting becomes blocked, unless its transaction has already started.
+  if (open === "accept" && !canAccept && !accepting) setOpen(null);
+  const runAccept = async () => {
+    if (!canAccept) throw new Error("This report cannot be accepted.");
+    setAccepting(true);
+    try {
+      return await actions.accept(order.vault, order.orderId);
+    } finally {
+      setAccepting(false);
+    }
+  };
+  const done = () => {
+    setDecided(true);
+    onDecided?.();
+  };
   const toggle = (which: "accept" | "reject") => (next: boolean) => setOpen(next ? which : null);
   return (
     <>
       {!decided && (
       <section
-        aria-label="Review this report"
+        aria-label={title}
         className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-[960px] flex-col gap-3 rounded-3xl bg-glass-strong p-4 shadow-[0_12px_40px_var(--shadow)] ring-1 ring-glass-edge backdrop-blur-xl md:flex-row md:items-center md:gap-4 md:rounded-full md:py-3 md:pr-3 md:pl-4"
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -63,18 +111,9 @@ export function ReviewActions({ order, business, now, opened }: Props) {
             <Hourglass className="size-[18px]" aria-hidden />
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="text-[15px] font-medium text-text-primary tabular-nums">{`Review this report · ${formatTimeLeft(order.reviewEnds, now)}`}</p>
+            <p className="text-[15px] font-medium text-text-primary tabular-nums">{`${title} · ${formatTimeLeft(order.reviewEnds, now)}`}</p>
             <p className="text-[13px] leading-snug text-text-secondary">
-              {!opened ? (
-                "Open the report below to accept or reject it. Silence counts as accepted."
-              ) : back === undefined || kept === null ? (
-                "Rejecting refunds the price less what the business already paid its suppliers. Silence counts as accepted."
-              ) : (
-                <>
-                  <span className="max-md:hidden">{`Rejecting refunds ${formatFusd(back)}. The ${kept} paid to suppliers ${keeper}. Silence counts as accepted.`}</span>
-                  <span className="md:hidden">{`Rejecting refunds ${formatFusd(back)}; ${kept} paid to suppliers ${keeper}.`}</span>
-                </>
-              )}
+              <BarText report={report} refund={back === undefined ? null : formatFusd(back)} kept={kept} keeper={keeper} />
             </p>
           </div>
         </div>
@@ -83,17 +122,26 @@ export function ReviewActions({ order, business, now, opened }: Props) {
               setFrozen(live ?? null);
               setOpen("reject");
             }}
-            disabled={!opened || live === undefined || ended}>
+            disabled={report === "sealed" || live === undefined || ended}>
             Reject
           </Button>
-          <Button type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!opened || ended}>
+          <Button type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!canAccept}>
             Accept report
           </Button>
         </div>
       </section>
       )}
       {decided && <Notice tone="info">Your decision is confirmed on chain. This page updates in a few seconds.</Notice>}
-      {!decided && refund.isError && <Notice tone="danger">The refund could not be read, so rejecting is not offered right now. Nothing was sent. Please try again shortly.</Notice>}
+      {!decided && refund.isError && (
+        <Notice tone="danger">
+          <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <span>The refund could not be read, so rejecting is not offered right now. Nothing was sent. Please try again shortly.</span>
+            <Button type="button" size="lg" variant="secondary" className="h-11" aria-label="Try again to read the refund" disabled={refund.isFetching} onClick={() => void refund.refetch()}>
+              Try again
+            </Button>
+          </span>
+        </Notice>
+      )}
       <ChainAction
         open={open === "accept"}
         onOpenChange={toggle("accept")}
@@ -105,8 +153,8 @@ export function ReviewActions({ order, business, now, opened }: Props) {
         successTitle="Report accepted"
         successText={`${business.name} has been paid for this report.`}
         nextStep={NEXT}
-        onDone={() => setDecided(true)}
-        run={() => actions.accept(order.vault, order.orderId)}
+        onDone={done}
+        run={runAccept}
       />
       {back !== undefined && kept !== null && (
         <ChainAction
@@ -128,7 +176,7 @@ export function ReviewActions({ order, business, now, opened }: Props) {
               <Line label="Refund to you" value={formatFusd(back)} strong />
             </dl>
           }
-          onDone={() => setDecided(true)}
+          onDone={done}
           run={() => actions.reject(order.vault, order.orderId)}
         />
       )}

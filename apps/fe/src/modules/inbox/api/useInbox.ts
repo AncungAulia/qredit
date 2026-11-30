@@ -18,6 +18,7 @@ import {
   ReportDoesNotMatch,
   type Delivery,
 } from "@/modules/inbox/api/inbox.api";
+import { checkReportSignature } from "@/modules/inbox/api/reportSignature";
 import { marketKeys } from "@/modules/market";
 import { walletKeys } from "@/modules/wallet/api/useWalletStatus";
 import { useWallet } from "@/modules/wallet/WalletProvider";
@@ -98,6 +99,9 @@ export function useOpenReport() {
     [session],
   );
 }
+
+/** Checks the signature of an opened report. It is not a cached query: an unchecked result must never be kept as final. */
+export const useReportSignature = () => checkReportSignature;
 
 const refreshAll = (client: QueryClient) => {
   for (const queryKey of [inboxKeys.all, marketKeys.all, walletKeys.all]) void client.invalidateQueries({ queryKey });

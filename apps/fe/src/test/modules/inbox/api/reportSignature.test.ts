@@ -101,7 +101,8 @@ test("the check does not change the report", async () => {
 describe("a signature that does not belong to this report is invalid", () => {
   test("a changed value, a removed unknown field and an added field", async () => {
     const raw = signed(REPORT);
-    const { laterField: _gone, ...without } = raw;
+    const without = { ...raw };
+    delete without.laterField;
     expect(await check({ ...raw, summary: "Another summary." })).toBe("invalid");
     expect(await check(without)).toBe("invalid");
     expect(await check({ ...raw, extra: 1 })).toBe("invalid");
