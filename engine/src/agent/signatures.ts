@@ -16,9 +16,11 @@ export type SignatureTiming = {
   signMs: number;
   /** Limit of the whole report signing step: the calls, the waits and the key reads. */
   budgetMs: number;
+  /** Limit of the whole cost probe before a decline for the request's signature. */
+  costProbeMs: number;
 };
 /** A request check takes at most 3 x 4 s + 2 x 0.5 s = 13 s; report signing ends with its budget. */
-export const SIGNATURE_TIMING: SignatureTiming = { attempts: 3, waitMs: 500, keyReadMs: 4000, signMs: SIGN_TIMEOUT_MS, budgetMs: 15_000 };
+export const SIGNATURE_TIMING: SignatureTiming = { attempts: 3, waitMs: 500, keyReadMs: 4000, signMs: SIGN_TIMEOUT_MS, budgetMs: 15_000, costProbeMs: 10_000 };
 /**
  * Time that must be left for sealing, storing and delivering after a signing step that used its whole budget. It equals
  * the pipeline's expiry margin: storing can take 30 s (the API timeout), and the rest covers the delivery transaction,
@@ -107,8 +109,9 @@ async function signAndVerify(o: ReportToSign, t: SignatureTiming, signal: AbortS
 
 /**
  * Asks the API to sign a report and returns the signature only after checking it against the on-chain key of the account
- * that will deliver. It never throws, and it ends within `budgetMs` whatever the calls do; after that nothing new starts
- * and late results are ignored. It does not start when a full budget could leave less than `DELIVERY_MARGIN_S`.
+ * that will deliver. It never throws. It ends within `budgetMs` even if a call never settles, but a timer cannot interrupt
+ * synchronous work: hashing, or checking a signature, can run a little past the limit. After the
+ * limit nothing new starts and late results are ignored. It does not start when a full budget could leave less than `DELIVERY_MARGIN_S`.
  */
 export async function signReport(o: ReportToSign): Promise<SignedReport> {
   const t = { ...SIGNATURE_TIMING, ...o.timing };

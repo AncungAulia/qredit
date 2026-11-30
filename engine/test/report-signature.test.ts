@@ -166,7 +166,7 @@ describe("the total time budget", () => {
     }
   });
   test("is 15 s, and the API call has more time than the API's own 3 s chain read", () => {
-    expect(SIGNATURE_TIMING).toEqual({ attempts: 3, waitMs: 500, keyReadMs: 4000, signMs: 5000, budgetMs: 15_000 });
+    expect(SIGNATURE_TIMING).toEqual({ attempts: 3, waitMs: 500, keyReadMs: 4000, signMs: 5000, budgetMs: 15_000, costProbeMs: 10_000 });
   });
 });
 

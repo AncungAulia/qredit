@@ -97,6 +97,14 @@ describe("signature settings", () => {
   });
 });
 
+test("the key reader gets the 4 s fetch limit", () => {
+  const made: unknown[] = [];
+  const readKey = async () => null;
+  const deps = signatureDeps({ REQUIRE_SIGNED_REQUESTS: false }, () => {}, (o) => { made.push(o); return readKey; });
+  expect(made).toEqual([{ rest: "https://api-testnet.qore.host", timeoutMs: 4000 }]);
+  expect(deps.readKey).toBe(readKey);
+});
+
 describe("operator routing", () => {
   test("sender is the account that really sends deliver for that vault, with two operators and any letter case", async () => {
     const sent: { vault: string; simulatedAs: string; signedBy: string }[] = [];

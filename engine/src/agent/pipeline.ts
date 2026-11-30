@@ -8,7 +8,8 @@ import { factsOnlyProse, type Prose } from "./grounding.ts";
 import type { Llm } from "./llm.ts";
 import { planOrder, spendableToday } from "./policy.ts";
 import { openRequest, sealReport, type RequestBody } from "./seal.ts";
-import { checkRequestSignature, signReport, type KeyReader, type SignatureTiming } from "./signatures.ts";
+import { withTimeout } from "./bounded.ts";
+import { checkRequestSignature, SIGNATURE_TIMING, signReport, type KeyReader, type SignatureTiming } from "./signatures.ts";
 import { SupplierRefused, type SuppliersClient } from "./suppliers-client.ts";
 import { DECLINE, type DeclineCode, type Order, type Plan, type Prices } from "./types.ts";
 
@@ -144,7 +145,7 @@ async function requireSignature(r: Run, request: RequestBody): Promise<void> {
     checkRequestSignature({ chainId: deps.chainId, order, request, readKey: deps.readKey, timing: deps.signatureTiming }));
   deps.log(`order ${order.orderId}: request signature ${result}`);
   if (result === "valid" || (result === "missing" && !deps.requireSignedRequests)) return;
-  await probeChainCost(r);
+  await probeCostBriefly(r);
   throw new Decline(DECLINE.unreadable);
 }
 
@@ -175,15 +176,43 @@ async function probePaid(r: Run): Promise<void> {
   }
 }
 
-/** Cost already on chain, for decisions posted before `probePaid` has run. Best effort. */
-async function probeChainCost(r: Run): Promise<void> {
+/**
+ * Cost already on chain, for decisions posted before `probePaid` has run. Best effort. By default it goes straight into
+ * `r.paid` and errors are logged; once `signal` is aborted, no further read starts.
+ */
+async function probeChainCost(
+  r: Run, paid: Run["paid"] = r.paid, onError = (e: unknown) => r.deps.log(`chain probe failed: ${detail(e)}`), signal?: AbortSignal,
+): Promise<void> {
   for (const role of allRoles(r)) {
+    if (signal?.aborted) return;
     try {
-      if ((await onChain(r, role)) >= priceOf(r, role)) r.paid.set(role, priceOf(r, role));
+      if ((await onChain(r, role)) >= priceOf(r, role)) paid.set(role, priceOf(r, role));
     } catch (e) {
-      r.deps.log(`chain probe failed: ${detail(e)}`);
+      onError(e);
     }
   }
+}
+
+/**
+ * `probeChainCost` with a total time limit, so a slow chain cannot hold up a decline. What it finds is kept apart and
+ * copied to `r.paid` once, when the probe ends or the limit is reached; anything later is ignored. Error texts are
+ * fixed, because the cause can hold a URL.
+ */
+async function probeCostBriefly(r: Run): Promise<void> {
+  const { order, deps } = r;
+  const found: Run["paid"] = new Map();
+  const limit = new AbortController();
+  const onError = () => {
+    if (!limit.signal.aborted) deps.log(`order ${order.orderId}: cost probe failed`);
+  };
+  try {
+    await withTimeout(() => probeChainCost(r, found, onError, limit.signal), deps.signatureTiming?.costProbeMs ?? SIGNATURE_TIMING.costProbeMs);
+  } catch {
+    deps.log(`order ${order.orderId}: cost probe out of time`);
+  } finally {
+    limit.abort();
+  }
+  for (const [role, amount] of found) r.paid.set(role, amount);
 }
 
 async function supplierCaps(r: Run): Promise<Partial<Record<SupplierRole, bigint>>> {
@@ -335,6 +364,15 @@ async function failOrder(r: Run, e: unknown, reason: string = REASON.retry): Pro
   return { status: "failed", reason };
 }
 
+/** Too close to the deadline to pay suppliers and still deliver. */
+const isExpired = ({ order, deps }: Run): boolean => (deps.now ?? defaultNow)() >= order.deadline - EXPIRY_MARGIN_S;
+
+/** Ends an expired order without a decline or a payment; the decision shows what earlier runs paid. */
+async function expireOrder(r: Run): Promise<Outcome> {
+  await probeChainCost(r);
+  return failOrder(r, "order expired", REASON.expired);
+}
+
 async function deliverReport(r: Run, buyer: SealRecipient, subject: string): Promise<Outcome> {
   const { order, biz, deps } = r;
   requireData(r);
@@ -368,6 +406,8 @@ async function serve(r: Run): Promise<Outcome> {
   if (r.paid.size > 0) {
     await resume(r);
   } else {
+    // The steps above take time (the signature check up to 13 s), and nothing is paid yet, so the order can still expire for free.
+    if (isExpired(r)) return expireOrder(r);
     const plan = await planFor(r);
     for (const role of plan.required) await buy(r, role);
     if (biz.service.suppliers.choice.length > 0) await chooseCompute(r, plan, request.input);
@@ -407,10 +447,7 @@ export async function handleOrder(claimed: Order, biz: BusinessRuntime, deps: Pi
     return failOrder({ order: claimed, biz, deps, paid: new Map(), data: {}, query: {} }, new Retry(detail(e), "chain-order"));
   }
   const r: Run = { order, biz, deps, paid: new Map(), data: {}, query: {} };
-  if ((deps.now ?? defaultNow)() >= order.deadline - EXPIRY_MARGIN_S) {
-    await probeChainCost(r);
-    return failOrder(r, "order expired", REASON.expired);
-  }
+  if (isExpired(r)) return expireOrder(r);
   try {
     return await serve(r);
   } catch (e) {

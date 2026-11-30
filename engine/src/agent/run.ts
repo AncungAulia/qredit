@@ -92,10 +92,12 @@ export function routeOperators(operators: ReadonlyMap<string, PipelineDeps["oper
 }
 
 /** What the pipeline needs to check signatures; logs whether requests must be signed. */
-export function signatureDeps(cfg: Pick<AgentConfig, "REQUIRE_SIGNED_REQUESTS">, log: (line: string) => void): Pick<PipelineDeps, "readKey" | "requireSignedRequests"> {
+export function signatureDeps(
+  cfg: Pick<AgentConfig, "REQUIRE_SIGNED_REQUESTS">, log: (line: string) => void, keyReader: typeof createKeyReader = createKeyReader,
+): Pick<PipelineDeps, "readKey" | "requireSignedRequests"> {
   log(`signed requests: ${cfg.REQUIRE_SIGNED_REQUESTS ? "required" : "optional"}`);
   return {
-    readKey: createKeyReader({ rest: TESTNET.rest, timeoutMs: SIGNATURE_TIMING.keyReadMs }),
+    readKey: keyReader({ rest: TESTNET.rest, timeoutMs: SIGNATURE_TIMING.keyReadMs }),
     requireSignedRequests: cfg.REQUIRE_SIGNED_REQUESTS,
   };
 }
