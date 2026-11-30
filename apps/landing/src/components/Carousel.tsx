@@ -87,12 +87,13 @@ export function Carousel() {
     };
   }, []);
 
+  // The row keeps 64 px below the tiles so their shadows fade out inside the stage instead of ending in a hard line.
   return (
     <div ref={stage} className="relative w-full overflow-hidden [perspective:1100px]">
       <div
         ref={track}
         aria-hidden
-        className="flex w-max gap-4 py-10 will-change-transform [transform-style:preserve-3d] md:gap-5 md:py-[clamp(16px,4.4vh,40px)]"
+        className="flex w-max gap-4 pt-10 pb-16 will-change-transform [transform-style:preserve-3d] md:gap-5 md:pt-[clamp(12px,3vh,32px)] md:pb-16"
       >
         {[0, 1].map((copy) =>
           TILES.map(([file]) => (
@@ -104,7 +105,7 @@ export function Carousel() {
               width={260}
               height={320}
               draggable={false}
-              className="aspect-[200/246] h-[184px] w-auto shrink-0 rounded-[18px] shadow-[0_18px_40px_-12px_rgba(11,42,74,0.35)] select-none md:h-[clamp(150px,27vh,246px)] md:rounded-[24px]"
+              className="aspect-[200/246] h-[184px] w-auto shrink-0 rounded-[18px] shadow-[0_18px_40px_-12px_rgba(11,42,74,0.35)] select-none md:h-[clamp(200px,34vh,246px)] md:rounded-[24px]"
             />
           )),
         )}

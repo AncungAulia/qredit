@@ -101,7 +101,7 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="mt-auto pt-8 pb-6 md:pt-[clamp(8px,3vh,32px)] md:pb-[clamp(8px,3vh,40px)]">
+      <div className="mt-auto pt-8 md:pt-[clamp(4px,2vh,24px)]">
         <Carousel />
       </div>
     </section>
