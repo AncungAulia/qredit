@@ -64,3 +64,11 @@ test("links to the app and other sites open in a new tab; links within the page 
     }
   }
 });
+
+test("no text shadow is cut off by the box around each masked word", () => {
+  const { container } = render(<Home />);
+  const words = container.querySelectorAll("[data-rv-word]");
+  expect(words.length).toBeGreaterThan(0);
+  // A text shadow is drawn inside the clipped box of each word; a drop-shadow filter on the heading is not.
+  for (const word of words) expect(word.closest("[class*='text-shadow']")).toBeNull();
+});

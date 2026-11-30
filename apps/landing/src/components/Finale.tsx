@@ -63,7 +63,8 @@ export function Finale() {
         className="absolute inset-x-0 top-0 -z-10 h-[34%] bg-[linear-gradient(180deg,#fdfdfc_0%,rgba(253,253,252,0.85)_30%,rgba(253,253,252,0)_100%)]"
       />
       <RevealText start="top 75%" className="mx-auto flex max-w-[960px] flex-col items-center gap-5 px-4 pt-[360px] pb-24 text-center md:pt-[540px] md:pb-[100px]">
-        <h2 className="text-[40px] leading-[1.05] font-semibold tracking-[-1.4px] text-[#fafaf9] [text-shadow:0_2px_24px_rgba(11,42,74,0.25)] md:text-[64px] md:tracking-[-2.2px]">
+        {/* A filter, not a text shadow: each masked word is clipped to its own box, which would cut the shadow off. */}
+        <h2 className="text-[40px] leading-[1.05] font-semibold tracking-[-1.4px] text-[#fafaf9] [filter:drop-shadow(0_2px_12px_rgba(11,42,74,0.25))] md:text-[64px] md:tracking-[-2.2px]">
           <MaskedWords text="Lend to an agent business." />
         </h2>
         <p data-rv-item className="max-w-[460px] text-base leading-normal text-white/90 md:text-lg">

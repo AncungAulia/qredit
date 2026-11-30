@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { approach, curveAt, LIFT, project, tileUnder, tiltTowards, type Box, type Point } from "@/lib/carousel";
 import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
 
 /** Tiles exported from the design (CarouselSource): app moments that pass by under the hero. */
@@ -9,22 +10,24 @@ const TILES = [
   ["02-bond", "Owner bond in every vault: 10 % of the loan target"],
   ["03-counterparty", "Counterparty Check, 0.25 fUSD per report"],
   ["04-raising", "Contract Auditor is raising toward a 100 fUSD target"],
-  ["05-sanctions", "Sanctions Screen"],
+  ["05-sanctions", "Sanctions Screen, 0.50 fUSD per report"],
   ["06-delivered", "Report delivered, sealed with ML-KEM-1024"],
   ["07-key", "Owner key: ML-DSA-87"],
   ["08-diligence", "Due Diligence, 3.00 fUSD per report"],
   ["09-share", "Lender share of a Sanctions Screen sale: 80 %"],
   ["10-auditor", "Contract Auditor, 5.00 fUSD per report"],
-  ["11-proof", "8 of 8 attacks refused on the live vault"],
+  ["11-proof", "8 of 8 attack attempts refused"],
 ] as const;
 
 const SPEED = 40; // px per second at rest
 const MAX_BOOST = 900; // px per second added by a fast scroll
+/** Only a real pointer can hover; a tap on a touch screen must not tilt a tile. */
+const CAN_HOVER = "(hover: hover) and (pointer: fine)";
 
 /**
  * A curved row of tiles that drifts on its own and speeds up with the scroll (scroll-velocity carousel). Each tile
- * turns away as it leaves the centre, so the row reads as the inside of a cylinder. With reduced motion it stands
- * still in its curve.
+ * turns away as it leaves the centre, so the row reads as the inside of a cylinder. The tile under the mouse tilts
+ * towards it and comes forward. With reduced motion the row stands still in its curve and nothing tilts.
  */
 export function Carousel() {
   const stage = useRef<HTMLDivElement>(null);
@@ -37,22 +40,47 @@ export function Carousel() {
     const tiles = Array.from(row.children) as HTMLElement[];
     let width = 0;
     let loop = 0;
-    let centres: number[] = [];
+    let height = 0;
+    let places: Box[] = [];
     const measure = () => {
       width = box.clientWidth;
+      height = box.clientHeight;
       loop = row.scrollWidth / 2;
-      centres = tiles.map((t) => t.offsetLeft + t.offsetWidth / 2);
+      places = tiles.map((t) => ({
+        x: t.offsetLeft + t.offsetWidth / 2,
+        y: t.offsetTop + t.offsetHeight / 2,
+        halfW: t.offsetWidth / 2,
+        halfH: t.offsetHeight / 2,
+      }));
     };
     measure();
     let x = -loop / 2;
     let boost = 0;
 
+    const hover = tiles.map(() => ({ x: 0, y: 0, lift: 0 }));
+
     const draw = () => {
       row.style.transform = `translate3d(${x}px,0,0)`;
       const half = width / 2;
       tiles.forEach((t, i) => {
-        const d = Math.max(-1.6, Math.min(1.6, (centres[i] + x - half) / half));
-        t.style.transform = `translate3d(0, ${d * d * 26}px, ${-d * d * 140}px) rotateY(${-d * 26}deg)`;
+        const { y, z, turn } = curveAt(places[i].x + x - half, half);
+        const h = hover[i];
+        t.style.transform = `translate3d(0, ${y}px, ${z + h.lift}px) rotateY(${turn + h.y}deg) rotateX(${h.x}deg)`;
+      });
+    };
+
+    /** The tiles as they are drawn now, in the coordinates of the stage. */
+    const drawn = (): Box[] => {
+      const half = width / 2;
+      return places.map((p) => {
+        const { y, z } = curveAt(p.x + x - half, half);
+        const scale = project(1, 0, z);
+        return {
+          x: project(p.x + x, half, z),
+          y: project(p.y + y, height / 2, z),
+          halfW: p.halfW * scale,
+          halfH: p.halfH * scale,
+        };
       });
     };
 
@@ -65,6 +93,37 @@ export function Carousel() {
 
     if (!window.matchMedia(MOTION_OK).matches) return () => ro.disconnect();
 
+    // The last place of the mouse in the window. The tiles move on their own, so the tile under it is found on every
+    // frame, not only when the mouse moves.
+    let mouse: Point | null = null;
+    const canHover = window.matchMedia(CAN_HOVER);
+    const onMove = (e: PointerEvent) => {
+      mouse = canHover.matches && e.pointerType !== "touch" ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const onLeave = () => {
+      mouse = null;
+    };
+    box.addEventListener("pointermove", onMove);
+    box.addEventListener("pointerleave", onLeave);
+
+    const followMouse = (seconds: number) => {
+      let over = -1;
+      let tilt: Point = { x: 0, y: 0 };
+      if (mouse) {
+        const stageBox = box.getBoundingClientRect();
+        const at = { x: mouse.x - stageBox.left, y: mouse.y - stageBox.top };
+        const boxes = drawn();
+        over = tileUnder(at, boxes);
+        if (over >= 0) tilt = tiltTowards(at, boxes[over]);
+      }
+      hover.forEach((h, i) => {
+        const on = i === over;
+        h.x = approach(h.x, on ? tilt.x : 0, seconds);
+        h.y = approach(h.y, on ? tilt.y : 0, seconds);
+        h.lift = approach(h.lift, on ? LIFT : 0, seconds);
+      });
+    };
+
     const velocity = ScrollTrigger.create({
       onUpdate: (self) => {
         boost = Math.max(-MAX_BOOST, Math.min(MAX_BOOST, self.getVelocity() * 0.6));
@@ -73,6 +132,7 @@ export function Carousel() {
     const tick = (_time: number, deltaMs: number) => {
       const dt = Math.min(deltaMs, 64) / 1000;
       // Scrolling down pushes the row on; scrolling up turns it back for a moment.
+      followMouse(dt);
       x -= (SPEED + boost) * dt;
       boost *= 0.92;
       if (x <= -loop) x += loop;
@@ -82,6 +142,8 @@ export function Carousel() {
     gsap.ticker.add(tick);
     return () => {
       gsap.ticker.remove(tick);
+      box.removeEventListener("pointermove", onMove);
+      box.removeEventListener("pointerleave", onLeave);
       velocity.kill();
       ro.disconnect();
     };

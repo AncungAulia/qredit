@@ -296325,10 +296325,14 @@
                       "fontWeight": "600"
                     },
                     {
-                      "id": "lrkbd",
-                      "type": "ref",
-                      "ref": "kO07H",
-                      "name": "State"
+                      "type": "text",
+                      "id": "oYmBt",
+                      "name": "Price",
+                      "fill": "$text-secondary",
+                      "content": "0.50 fUSD per report",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -296753,7 +296757,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "attacks refused on the live vault",
+                      "content": "attack attempts refused",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
