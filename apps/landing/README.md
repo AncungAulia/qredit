@@ -20,7 +20,7 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 |---|---|
 | Intro | "The Q locks": on the page white the Corner Q's ring turns into place a quarter at a time, its hard corner clicks in and "redit" is uncovered beside it (transforms and opacity only, so the GPU runs it without repainting); the cover lifts with a curved lower edge while the hero builds. It plays on every load and cannot be skipped; every load starts at the hero (no scroll restore, a "#…" is dropped). Reduced motion: the whole logo holds, then the cover fades (`Intro.tsx`, `lib/intro.ts`) |
 | Hero | Builds as the cover lifts: the sky settles from a slight zoom, headline words rise, text and buttons follow (the nav is simply there), coins come in from depth, the carousel rises last |
-| Nav | One fixed bar that changes shape (as on the FindIT site): clear and full width at the top; after 20 px of scroll it draws in from both sides into the glass pill of `NavStates` (400 ms). Only the shape moves; the glass is its own layer that fades in, and the content keeps its size |
+| Nav | One fixed bar that changes shape (as on the FindIT site): clear and full width at the top; after 20 px of scroll it draws in from both sides into the glass pill of `NavStates` (400 ms), and settles back at the top slower and as one (500 ms ease-in-out for shape, glass and colour). Only the shape moves; the glass is its own layer that fades in, and the content keeps its size |
 | Whole page | Lenis smooth scrolling; in-page links glide to their section and leave no "#…" in the address |
 | Hero | Glass coins move at different depths as the hero scrolls away; the headline fades |
 | Hero carousel | A curved row of tiles drifts and speeds up with the scroll velocity |
