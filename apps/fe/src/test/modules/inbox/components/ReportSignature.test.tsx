@@ -486,6 +486,22 @@ describe("a transaction that is running when the review ends", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
+  test.each(["accept", "reject"] as const)("the backend lists the order as not delivered during the %s: the same dialog stays and shows the failure", async (action) => {
+    let fail!: (e: Error) => void;
+    api[action].mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    const { rerender } = await openWith("valid");
+    await userEvent.click(button(started[action].open));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: started[action].confirm }));
+    await waitFor(() => expect(api[action]).toHaveBeenCalledTimes(1));
+    setOrder("5", { status: "claimed" });
+    rerender(page());
+    // On this page the bar has another position, so only its key keeps the dialog.
+    expect(screen.getByText("Waiting for the agent")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await act(async () => fail(new TxFailed(TX as `0x${string}`, "Sent, not confirmed.")));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Sent, not confirmed.");
+  });
+
   test("leaving the order while its transaction runs does not keep its bar after the review", async () => {
     setOrder("6");
     deliver("6");
