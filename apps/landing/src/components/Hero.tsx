@@ -21,7 +21,7 @@ const COINS = [
 ];
 
 const SKY =
-  "linear-gradient(180deg, rgba(253,253,252,0) 0%, rgba(253,253,252,0) 62%, #fdfdfc 100%), url(/sky.webp)";
+  "linear-gradient(180deg, rgba(253,253,252,0) 0%, rgba(253,253,252,0) 60%, #fdfdfc 94%, #fdfdfc 100%), url(/sky.webp)";
 
 /** Full-bleed sky hero: the one h1, the two calls to action, glass coins and the tile carousel. */
 export function Hero() {
@@ -48,7 +48,8 @@ export function Hero() {
       id="top"
       // From tablet up the hero is exactly one screen tall; the headline, coins and tiles scale with the screen height
       // (capped at the design sizes), so a short window, such as a laptop at 150 % display scaling, still shows it all.
-      className="relative isolate flex min-h-[720px] flex-col overflow-hidden bg-cover bg-top md:h-[100svh] md:min-h-[560px]"
+      // It clips only sideways: the faded bottom of the carousel may run past it over the white of the next section.
+      className="relative isolate flex min-h-[720px] flex-col overflow-x-clip bg-cover bg-top md:h-[100svh] md:min-h-[560px]"
       style={{ backgroundImage: SKY }}
     >
       {COINS.map((c) => (

@@ -87,9 +87,13 @@ export function Carousel() {
     };
   }, []);
 
-  // The row keeps 64 px below the tiles so their shadows fade out inside the stage instead of ending in a hard line.
+  // The row keeps 64 px below the tiles, and that strip fades to transparent, so the shadows never end in a hard line
+  // where the hero meets the next section.
   return (
-    <div ref={stage} className="relative w-full overflow-hidden [perspective:1100px]">
+    <div
+      ref={stage}
+      className="relative w-full overflow-hidden [mask-image:linear-gradient(to_bottom,#000_calc(100%-64px),transparent)] [perspective:1100px]"
+    >
       <div
         ref={track}
         aria-hidden
