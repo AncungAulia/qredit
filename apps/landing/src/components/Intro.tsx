@@ -108,7 +108,6 @@ export function Intro() {
       window.dispatchEvent(new Event(INTRO_DONE));
     };
 
-    const sweep = q("[data-sweep]");
     const whole = q("[data-q-whole]");
 
     if (!window.matchMedia(MOTION_OK).matches) {
@@ -134,6 +133,8 @@ export function Intro() {
     const rightHalf = q("[data-sweep-half=right]")[0];
     const sweepBox = q("[data-sweep]")[0];
     const angle = { a: 0 };
+    // Which shape is on show: the sweep while the Q comes in or goes out, the plain logo during the hold.
+    let showing: "sweep" | "whole" = "sweep";
     const draw = () => {
       const first = Math.min(angle.a, 180);
       const second = Math.max(angle.a - 180, 0);
@@ -146,8 +147,9 @@ export function Intro() {
       leftDone.style.visibility = swept ? "visible" : "hidden";
       // The right half reaches half a pixel past the centre line, so it stays hidden until its own sweep begins.
       rightHalf.style.visibility = second > 0.01 ? "visible" : "hidden";
-      // At 0 degrees nothing is revealed yet, so nothing is drawn at all (no sliver of a window edge).
-      sweepBox.style.visibility = angle.a <= 0.01 ? "hidden" : "visible";
+      // This is the only place that shows or hides the sweep. Below half a degree nothing is revealed, so nothing is
+      // drawn at all: at rest the windows' edges lie on the centre line and would show as a hairline.
+      sweepBox.style.visibility = showing === "sweep" && angle.a > 0.5 ? "visible" : "hidden";
     };
     draw();
 
@@ -160,15 +162,17 @@ export function Intro() {
     const IN = enter.duration();
 
     const tl = gsap.timeline({ paused: true });
-    tl.set(sweep, { autoAlpha: 1 }, 0)
-      .add(enter.tweenFromTo(0, IN, { ease: "none" }), 0)
+    const show = (which: "sweep" | "whole") => {
+      showing = which;
+      gsap.set(whole, { autoAlpha: which === "whole" ? 1 : 0 });
+      draw();
+    };
+    tl.add(enter.tweenFromTo(0, IN, { ease: "none" }), 0)
       // Whole: the plain logo shape takes over for the hold, so no edge of the halves is left.
-      .set(whole, { autoAlpha: 1 }, IN)
-      .set(sweep, { autoAlpha: 0 }, IN)
+      .call(show, ["whole"], IN)
       // Out: the sweep again, and the entrance played backward, a little quicker.
       .addLabel("out", IN + 0.5)
-      .set(sweep, { autoAlpha: 1 }, "out")
-      .set(whole, { autoAlpha: 0 }, "out")
+      .call(show, ["sweep"], "out")
       .add(enter.tweenFromTo(IN, 0, { duration: 0.7, ease: "none" }), "out")
       // Then the curtain: the cover lifts with a curved lower edge while the hero builds.
       .addLabel("lift", "out+=0.72")
@@ -218,7 +222,7 @@ export function Intro() {
         <div data-q className="absolute inset-0 will-change-transform" style={{ transformOrigin: "50% 50%" }}>
           <div
             data-sweep
-            className="absolute opacity-0"
+            className="invisible absolute"
             style={{ inset: `${(-(SWEEP_GROW - 1) / 2) * 100}%`, transform: `rotate(${-START}deg)` }}
           >
             <SweepHalf side="left" />
