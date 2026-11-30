@@ -66,6 +66,8 @@ function Verdict({ parsed }: { parsed: ParsedReport }) {
 function Findings({ parsed }: { parsed: ParsedReport }) {
   const { report } = parsed;
   const model = report.generatedBy === "facts-only" ? null : report.generatedBy;
+  // Without model text the agent's notes repeat its findings, so only notes that add something are shown.
+  const notes = report.notes.filter((n) => !report.findings.includes(n));
   const list = (items: string[]): ReactNode => (
     <ul className="flex flex-col gap-3">
       {items.map((t, i) => (
@@ -87,12 +89,12 @@ function Findings({ parsed }: { parsed: ParsedReport }) {
         <p className="text-[13px] text-text-tertiary">Computed by the agent&apos;s code from the facts.</p>
       </div>
       {report.findings.length > 0 ? list(report.findings) : <p className="text-sm text-text-secondary">This report lists no findings.</p>}
-      {report.notes.length > 0 && (
+      {notes.length > 0 && (
         <div className="mt-2 flex flex-col gap-3">
           <p className="text-[13px] text-text-tertiary">
             {model ? `Notes written by ${model} and checked against the facts before sealing.` : "Notes taken from the facts by the agent's code."}
           </p>
-          {list(report.notes)}
+          {list(notes)}
         </div>
       )}
     </section>
