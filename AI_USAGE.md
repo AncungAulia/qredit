@@ -1,6 +1,6 @@
 # How AI was used to build Qredit
 
-One developer built Qredit by directing a team of AI coding agents. **The developer decided what to build and which rules the agents had to follow. The agents wrote most of the code, and separate AI reviewers checked the main tasks.** Evidence settled whether something worked: a test that failed before the fix, a testnet transaction, or a check in the browser.
+One developer designed and directed Qredit, and built it with a team of AI coding agents. **The developer decided what to build, set the rules for the agents, questioned their assumptions and tested the result. The agents wrote most of the code, and separate AI reviewers checked the main tasks.** Evidence settled whether something worked: a test that failed before the fix, a testnet transaction, or a check in the browser.
 
 This page covers AI used during development. The AI agents inside the product are described in the [README](README.md).
 
@@ -12,7 +12,52 @@ This page covers AI used during development. The AI agents inside the product ar
 | **Attack attempts** | Eight attempts recorded on the v2 vaults; all eight were refused |
 | **Plans and specs** | Eight [plans](docs/superpowers/plans) and two [designs](docs/superpowers/specs), all in the repository |
 
-**Contents:** [Tools](#tools) · [Workflow](#workflow) · [One task from start to finish](#one-task-from-start-to-finish) · [What the AI reviewers caught](#what-the-ai-reviewers-caught) · [What the developer did](#what-the-developer-did) · [What AI generated](#what-ai-generated) · [What AI got wrong](#what-ai-got-wrong) · [How the work was checked](#how-the-work-was-checked) · [Check it yourself](#check-it-yourself)
+**Contents:** [What the developer did](#what-the-developer-did) · [Tools](#tools) · [Workflow](#workflow) · [One task from start to finish](#one-task-from-start-to-finish) · [What the AI reviewers caught](#what-the-ai-reviewers-caught) · [What AI generated](#what-ai-generated) · [What AI got wrong](#what-ai-got-wrong) · [How the work was checked](#how-the-work-was-checked) · [Check it yourself](#check-it-yourself)
+
+---
+
+## What the developer did
+
+The developer set the direction, questioned the AI's assumptions and tested the result.
+
+### Decisions that changed Qredit
+
+| Situation | What the developer did | What changed |
+|---|---|---|
+| The first vault protected the spending of loan money, but left risks for lenders, buyers and owners. | Questioned its rules, then asked for a search for loopholes that could harm any type of user and for research on similar products | [Seven weaknesses](docs/superpowers/specs/2026-11-26-qredit-vault-v2-design.md#1-why) were found. Vault v2 added the bond, buyer review, default and key rotation. |
+| The documentation said that QoreX did not support `signArbitrary`. | Questioned this, checked the extension and signed a test order | The contract accepted the ML-DSA-87 signature ([spike S3](engine/spikes/RESULTS.md)). Owners now sign their orders in QoreX. |
+| The agents needed a way to share work and handle uncertainty. | Proposed one coordinator and smaller coding models that stop and ask when unsure | This became the [workflow](#workflow) for planned work. |
+| The first plan had no backend or database. | Asked why, and chose a dedicated backend with Supabase | The [API](apps/be) handles the mailbox, relayer and event watcher. |
+| Users would have needed QoreX. | Asked whether the app should offer two ways in | Anyone can use a test wallet in the browser. Owners use QoreX to sign their orders. |
+| The product could look like a small proof of concept. | Proposed four agents, each with its own job | Four businesses, each with its own vault, suppliers and rules |
+| Tests and AI reviews had passed. | Used the live app as a buyer, and checked the sites on real screens | Found the slow status update and visual problems that those checks had missed ([examples](#what-ai-got-wrong)) |
+
+### Product
+
+- **Chose the product.** The developer supplied reference projects and asked for research on ETHGlobal winners. They chose agent credit from three ideas, added sealed reports and signed owner orders from another, and set the core features and what could wait.
+- **Questioned the rules.** For example, they asked whether it was normal for *anyone* to be able to end a defaulted loan before accepting that rule.
+
+### Architecture and engineering
+
+- **Set the standards.** They required SOLID, DRY and ACID, a clean repository layout and separate test folders. They also asked early for the contracts to be verified. The explorer does not support this, so it became a [reproducible build check](README.md#verify-it-yourself).
+- **Chose how the agents get their models.** They asked for a fast, low-cost model with strict prompts and questioned the first model host. They then had the agents use OpenRouter and set up its account and budget.
+
+### Testing what AI could not assume
+
+- **Found how to use QoreX on the testnet.** The extension's testnet switch is hidden. The developer found it, and it is now in the project's documentation.
+- **Used the product as each type of user.** They lent, bought and opened reports, reviewed them, and signed a live owner order in QoreX. This also exposed problems that automated tests missed ([examples below](#what-ai-got-wrong)).
+- **Checked the result on real devices.** They found visual problems on a laptop at 150 % display scaling and on a phone, including problems that headless browser tests did not show.
+
+### Design
+
+- **Required design before code.** Screens were designed for desktop, tablet and phone, in light and dark mode for the app, before they were built. The developer later had this process turned into a reusable skill.
+- **Set the look and feel.** They chose the monochrome style with one accent colour, the typeface and the logo. They found visual references and generated the illustrations in Gemini.
+- **Set a quality bar.** They rejected designs that looked generic, had unnecessary text or were hard to read. This included cards, icons, dashboards, the landing page and its animations. Interface text had to be formal and plain.
+
+### Control
+
+- **Kept keys and accounts under their control.** The developer held their own wallet, and set up the accounts, domain and DNS records.
+- **Decided when changes went live.** The agents needed the developer's approval for testnet rollouts, recorded attacks, deployments and merges. For larger work, approval could cover a whole batch. At times, the developer had the agents stop at a set point.
 
 ---
 
@@ -101,45 +146,6 @@ These findings came from AI reviews and were fixed before the work was treated a
 | **Operator windows** | Old and new vaults shared operator accounts, so a window also listed the old vault. | Windows cover only v2 vaults ([`4f77b2e`](https://github.com/AncungAulia/qredit/commit/4f77b2e)) |
 
 The reviews also led to smaller fixes, such as showing Accept and Reject only to the buyer ([`b281f7b`](https://github.com/AncungAulia/qredit/commit/b281f7b)).
-
----
-
-## What the developer did
-
-Most of the code came from AI. The developer's main work was deciding what it should do, questioning its assumptions and testing the result.
-
-### Product and protection for users
-
-- **Chose the product.** The developer supplied reference projects and asked for research on ETHGlobal winners. They chose agent credit from three ideas, added sealed reports and signed owner orders from another, and set the core features and what could wait.
-- **Asked for separate businesses.** The developer proposed four agents, each with its own job, so that the product would be more than a single proof of concept.
-- **Started vault v2.** After learning how the first version worked, the developer questioned its rules. They asked for a search for loopholes that could harm *any* type of user, and for research on how similar products handle them. The audit listed [seven weaknesses and who each one harmed](docs/superpowers/specs/2026-11-26-qredit-vault-v2-design.md#1-why). The developer approved fixing them, including the parts that can only be limited. **This led to the owner's bond, the buyer's review, default and key rotation.**
-- **Questioned the rules.** For example, they asked whether it was normal for *anyone* to be able to end a defaulted loan before accepting that rule.
-
-### Architecture and engineering
-
-- **Designed the agent setup.** The developer proposed one coordinator with smaller models writing the code, and the rule to stop and ask when unsure.
-- **Asked what was missing.** They noticed that the first plan had no backend or database. They chose a dedicated backend with Supabase and weighed whether the approach was practical.
-- **Supported two kinds of users.** They asked whether the app should offer two ways in. It now has a test wallet in the browser, and QoreX for owners.
-- **Set the standards.** They required SOLID, DRY and ACID, a clean repository layout and separate test folders. They also asked early for the contracts to be verified. The explorer does not support this, so it became a [reproducible build check](README.md#verify-it-yourself).
-- **Chose how the agents get their models.** They asked for a fast, low-cost model with strict prompts and questioned the first model host. They then had the agents use OpenRouter and set up its account and budget.
-
-### Testing what AI could not assume
-
-- **Checked the documentation against the real wallet.** The documentation said that QoreX did not support `signArbitrary`. The developer questioned this and ran checks in the extension, which listed it. They then signed a test order with it. **The contract accepted that ML-DSA-87 signature** ([spike S3](engine/spikes/RESULTS.md)). Owner orders depend on this.
-- **Found how to use QoreX on the testnet.** The extension's testnet switch is hidden. The developer found it, and it is now in the project's documentation.
-- **Used the product as each type of user.** They lent, bought and opened reports, reviewed them, and signed a live owner order in QoreX. This also exposed problems that automated tests missed ([examples below](#what-ai-got-wrong)).
-- **Checked the result on real devices.** They found visual problems on a laptop at 150 % display scaling and on a phone, including problems that headless browser tests did not show.
-
-### Design
-
-- **Required design before code.** Screens were designed for desktop, tablet and phone, in light and dark mode for the app, before they were built. The developer later had this process turned into a reusable skill.
-- **Set the look and feel.** They chose the monochrome style with one accent colour, the typeface and the logo. They found visual references and generated the illustrations in Gemini.
-- **Set a quality bar.** They rejected designs that looked generic, had unnecessary text or were hard to read. This included cards, icons, dashboards, the landing page and its animations. Interface text had to be formal and plain.
-
-### Control
-
-- **Kept keys and accounts under their control.** The developer held their own wallet, and set up the accounts, domain and DNS records.
-- **Decided when changes went live.** The agents needed the developer's approval for testnet rollouts, recorded attacks, deployments and merges. For larger work, approval could cover a whole batch. At times, the developer had the agents stop at a set point.
 
 ---
 
