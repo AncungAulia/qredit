@@ -282,3 +282,28 @@ test("an Accept that has already started keeps its dialog until it ends", async 
   await vi.waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("region")).not.toBeInTheDocument();
 });
+
+test.each([
+  ["Accept report", "Accept report"],
+  ["Reject", "Reject and refund"],
+])("behind the dialog of %s, both buttons of the bar are disabled while it runs and until its result is closed", async (open, confirm) => {
+  refund.mockReturnValue(200_000n);
+  let fail!: (e: Error) => void;
+  const send = open === "Reject" ? reject : accept;
+  send.mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
+  const bar = screen.getByRole("region", { name: "Review this report" });
+  const buttons = () => ["Accept report", "Reject"].map((name) => within(bar).getByRole("button", { name, hidden: true }));
+  for (const b of buttons()) expect(b).toBeEnabled();
+  await userEvent.click(within(bar).getByRole("button", { name: open }));
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: confirm }));
+  for (const b of buttons()) expect(b).toBeDisabled();
+  // Nothing was sent, so the dialog offers a retry; the bar still offers nothing.
+  fail(new Error("nothing was sent"));
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  for (const b of buttons()) expect(b).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  for (const b of buttons()) expect(b).toBeEnabled();
+  expect(within(bar).getByRole("button", { name: open })).toHaveFocus();
+});
