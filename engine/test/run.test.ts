@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BusinessRuntime, Outcome, PipelineDeps } from "../src/agent/pipeline.ts";
-import { runLoop } from "../src/agent/run.ts";
+import { runLoop, signatureDeps } from "../src/agent/run.ts";
 import type { Order } from "../src/agent/types.ts";
 
 const V1 = "0x" + "11".repeat(20);
@@ -83,5 +83,15 @@ describe("runLoop", () => {
       sleep: async () => { seen.push("sleep"); },
     });
     expect(seen.slice(0, 4)).toEqual(["idle", "sleep", "idle", "sleep"]);
+  });
+});
+
+describe("signature settings", () => {
+  test("the pipeline gets the configured value and the startup log says which one", () => {
+    for (const [on, word] of [[true, "required"], [false, "optional"]] as const) {
+      const logs: string[] = [];
+      expect(signatureDeps({ REQUIRE_SIGNED_REQUESTS: on }, (l) => logs.push(l)).requireSignedRequests).toBe(on);
+      expect(logs).toEqual([`signed requests: ${word}`]);
+    }
   });
 });

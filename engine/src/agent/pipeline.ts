@@ -8,6 +8,7 @@ import { factsOnlyProse, type Prose } from "./grounding.ts";
 import type { Llm } from "./llm.ts";
 import { planOrder, spendableToday } from "./policy.ts";
 import { openRequest, sealReport, type RequestBody } from "./seal.ts";
+import { checkRequestSignature, type KeyReader, type SignatureTiming } from "./signatures.ts";
 import { SupplierRefused, type SuppliersClient } from "./suppliers-client.ts";
 import { DECLINE, type DeclineCode, type Order, type Plan, type Prices } from "./types.ts";
 
@@ -27,6 +28,11 @@ export type PipelineDeps = {
   /** Sum of SupplierPaid amounts on chain for this order and supplier address (catches payments the supplier has not reported yet). */
   paidOnChain(vault: string, orderId: string, supplier: string): Promise<bigint>;
   chainId: string;
+  /** The proven on-chain ML-DSA-87 key of an account, or null; throws when the chain cannot be read. */
+  readKey: KeyReader;
+  /** True: a request without a signature is declined. A signature that is present is always checked. */
+  requireSignedRequests: boolean;
+  signatureTiming?: Partial<SignatureTiming>;
   log(line: string): void;
   /** Unix seconds; defaults to the wall clock. */
   now?: () => number;
@@ -127,6 +133,21 @@ function openOrder(order: Order, biz: BusinessRuntime, deps: PipelineDeps, text:
   }
 }
 
+/**
+ * Checks who signed the request before anything else uses it: no supplier, model or payment comes earlier, also when an
+ * earlier run already paid. A key that cannot be read is retried later, never declined or skipped. A decline first looks
+ * up what earlier runs paid, so the public decision shows it.
+ */
+async function requireSignature(r: Run, request: RequestBody): Promise<void> {
+  const { order, deps } = r;
+  const result = await attempt("request-signature", () =>
+    checkRequestSignature({ chainId: deps.chainId, order, request, readKey: deps.readKey, timing: deps.signatureTiming }));
+  deps.log(`order ${order.orderId}: request signature ${result}`);
+  if (result === "valid" || (result === "missing" && !deps.requireSignedRequests)) return;
+  await probeChainCost(r);
+  throw new Decline(DECLINE.unreadable);
+}
+
 function parseRequest(order: Order, biz: BusinessRuntime, request: RequestBody): { query: Record<string, string>; subject: string } {
   if (request.serviceId !== order.serviceId) throw new Decline(DECLINE.outOfScope);
   const parsed = biz.service.parseInput(request.input);
@@ -154,7 +175,7 @@ async function probePaid(r: Run): Promise<void> {
   }
 }
 
-/** Cost already on chain, for decisions posted before the request is opened. Best effort. */
+/** Cost already on chain, for decisions posted before `probePaid` has run. Best effort. */
 async function probeChainCost(r: Run): Promise<void> {
   for (const role of allRoles(r)) {
     try {
@@ -326,6 +347,7 @@ async function deliverReport(r: Run, buyer: SealRecipient, subject: string): Pro
 async function serve(r: Run): Promise<Outcome> {
   const { order, biz, deps } = r;
   const request = openOrder(order, biz, deps, await deps.api.envelope(order.requestRef));
+  await requireSignature(r, request);
   const { query, subject } = parseRequest(order, biz, request);
   r.query = query;
   const buyer = await deps.resolveBuyer(order.buyer);

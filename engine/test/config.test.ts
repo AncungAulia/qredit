@@ -24,6 +24,12 @@ describe("agent config", () => {
     const ok = loadEngineConfig({ ...base, OPENROUTER_API_KEY: "sk-or-v1-" + "x".repeat(40), ENGINE_TOKEN: "t".repeat(32) });
     expect(requireAgentConfig(ok).OPENROUTER_API_KEY.startsWith("sk-or-")).toBe(true);
   });
+  test("REQUIRE_SIGNED_REQUESTS is off unless it is exactly true or 1, and any other value is refused", () => {
+    const read = (v?: string) => loadEngineConfig({ ...base, REQUIRE_SIGNED_REQUESTS: v }).REQUIRE_SIGNED_REQUESTS;
+    for (const v of [undefined, "", "false", "0"]) expect(read(v), String(v)).toBe(false);
+    for (const v of ["true", "1"]) expect(read(v), v).toBe(true);
+    for (const v of ["yes", "on", "TRUE", "False", " true", "2", "off", "null"]) expect(() => read(v), v).toThrow(/REQUIRE_SIGNED_REQUESTS/);
+  });
   test("unknown env vars are ignored", () => {
     expect(() => loadEngineConfig({ ...base, GEMINI_API_KEY: "x", PATH: "y" })).not.toThrow();
   });
