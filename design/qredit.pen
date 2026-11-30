@@ -296755,6 +296755,4275 @@
       "height": 5,
       "fill": "#FFFFFF",
       "layout": "none"
+    },
+    {
+      "type": "frame",
+      "id": "Zfngx",
+      "x": 14205,
+      "y": 0,
+      "name": "Proposals / UI feedback round",
+      "context": "Exploration: redesigns asked for in testing. Order placed card and owner order picker with dialog/drawer.",
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": 48,
+      "padding": 64,
+      "children": [
+        {
+          "type": "text",
+          "id": "M5Quy",
+          "name": "ProposalTitle",
+          "fill": "$text-primary",
+          "content": "Proposals: Order placed, Owner order picker",
+          "fontFamily": "$font-body",
+          "fontSize": 32,
+          "fontWeight": "500"
+        },
+        {
+          "type": "frame",
+          "id": "k8uehT",
+          "name": "OrderPlacedRow",
+          "gap": 40,
+          "children": [
+            {
+              "type": "frame",
+              "id": "Fqtz0",
+              "name": "OrderPlacedCard",
+              "context": "Shown once after a purchase succeeds. Rare moment: spring entrance (~400ms, bounce 0.2), steps stagger 50ms. Reduced motion: fade only. role=status.",
+              "theme": {
+                "mode": "light"
+              },
+              "clip": true,
+              "width": 380,
+              "fill": "$surface",
+              "cornerRadius": "$radius-xl",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "q5oDdO",
+                  "name": "Hero",
+                  "width": "fill_container",
+                  "height": 184,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "kpi/feature-sky.jpg",
+                    "mode": "cover"
+                  },
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "UEJYY",
+                      "x": 308,
+                      "y": 132,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "r9WEm3",
+                      "x": 70,
+                      "y": 96,
+                      "name": "Confetti",
+                      "rotation": 55,
+                      "fill": "$accent-soft",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "kyA5t",
+                      "x": 286,
+                      "y": 64,
+                      "name": "Confetti",
+                      "rotation": -14.999999999999998,
+                      "fill": "$accent-soft",
+                      "width": 12,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "WtI4o",
+                      "x": 86,
+                      "y": 30,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "QTMSZ",
+                      "x": 320,
+                      "y": 118,
+                      "name": "Confetti",
+                      "rotation": 40,
+                      "fill": "$accent",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "f6MVd",
+                      "x": 58,
+                      "y": 128,
+                      "name": "Confetti",
+                      "rotation": -29.999999999999996,
+                      "fill": "$on-accent",
+                      "width": 12,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "y2rvL",
+                      "x": 306,
+                      "y": 36,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "C6QeWj",
+                      "x": 36,
+                      "y": 46,
+                      "name": "Confetti",
+                      "rotation": 20,
+                      "fill": "$accent",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ldjd7",
+                      "x": 110,
+                      "y": 24,
+                      "name": "Agent",
+                      "width": 160,
+                      "height": 160,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "agents/counterparty-cutout.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qaucf",
+                      "x": 16,
+                      "y": 16,
+                      "name": "PaidPill",
+                      "fill": "$glass-strong",
+                      "cornerRadius": "$radius-full",
+                      "gap": 6,
+                      "padding": [
+                        6,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "mMSAU",
+                          "name": "Lock",
+                          "width": 13,
+                          "height": 13,
+                          "icon": "lock",
+                          "library": "lucide",
+                          "fill": "$text-primary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "sj574",
+                          "name": "PillText",
+                          "fill": "$text-primary",
+                          "content": "0.25 fUSD in escrow",
+                          "fontFamily": "$font-body",
+                          "fontSize": 12,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xsyak",
+                  "name": "Body",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 20,
+                  "padding": 24,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ABjAP",
+                      "name": "Head",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "NymC6",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Order placed",
+                          "fontFamily": "$font-body",
+                          "fontSize": 22,
+                          "fontWeight": "500",
+                          "letterSpacing": -0.4
+                        },
+                        {
+                          "type": "text",
+                          "id": "Y7K7c",
+                          "name": "Lead",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Your payment of 0.25 fUSD is held in escrow until Counterparty Check delivers the report. Reports usually arrive within a minute.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "gSEff",
+                      "name": "Steps",
+                      "context": "Live progress. Step 2 shows a pulsing dot while the order is open; turns to a check when delivered and the primary button becomes Open the report.",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "i9Ixx",
+                          "name": "Step Paid into escrow",
+                          "width": "fill_container",
+                          "height": 58,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "yFQU9",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "RIwGR",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$success",
+                                  "cornerRadius": "$radius-full",
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "rQBUD",
+                                      "name": "Check",
+                                      "width": 13,
+                                      "height": 13,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$on-primary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "r2JGjm",
+                                  "name": "Line",
+                                  "fill": "$success",
+                                  "width": 2,
+                                  "height": "fill_container"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "AaBMh",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                16,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "xdvod",
+                                  "name": "StepTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Payment held in escrow",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "dABP3",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "Block 10,965,140 · View transaction",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "j0dLiB",
+                          "name": "Step Agent at work",
+                          "width": "fill_container",
+                          "height": 58,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "mFe6z",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "iH4Ro",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": "$radius-full",
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "JBFfE",
+                                      "name": "Pulse",
+                                      "fill": "$accent-strong",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "IJVcN",
+                                  "name": "Line",
+                                  "fill": "$border",
+                                  "width": 2,
+                                  "height": "fill_container"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "I33sQ",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                16,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "v3rNzu",
+                                  "name": "StepTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Report in preparation",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "brbcT",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "The agent is processing your order",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Q1Sf2m",
+                          "name": "Step Report in your inbox",
+                          "width": "fill_container",
+                          "height": 40,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "AURoL",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "O0i4C8",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$surface-muted",
+                                  "cornerRadius": "$radius-full",
+                                  "stroke": "$border-strong",
+                                  "strokeWidth": 1,
+                                  "justifyContent": "center",
+                                  "alignItems": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "QXhRj",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "IC4D4",
+                                  "name": "StepTitle",
+                                  "fill": "$text-tertiary",
+                                  "content": "Report delivered",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "B2Vsg3",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "It appears in your inbox, sealed to your key",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tadGp",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "id": "GTWM2",
+                          "type": "ref",
+                          "ref": "tSEkT",
+                          "name": "OpenOrder",
+                          "width": "fill_container",
+                          "context": "Links to /inbox/[vault]/[orderId]: waits there until delivered, then opens the report.",
+                          "descendants": {
+                            "qhCOk": {
+                              "content": "View the order"
+                            }
+                          }
+                        },
+                        {
+                          "id": "m4FzF",
+                          "type": "ref",
+                          "ref": "cGtnY",
+                          "name": "PlaceAnother",
+                          "width": "fill_container",
+                          "context": "Resets the form for another order.",
+                          "descendants": {
+                            "Hdc6B": {
+                              "content": "Place another order"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "X4BZj",
+              "name": "OrderPlacedCard",
+              "context": "Shown once after a purchase succeeds. Rare moment: spring entrance (~400ms, bounce 0.2), steps stagger 50ms. Reduced motion: fade only. role=status.",
+              "theme": {
+                "mode": "dark"
+              },
+              "clip": true,
+              "width": 380,
+              "fill": "$surface",
+              "cornerRadius": "$radius-xl",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "PHdmK",
+                  "name": "Hero",
+                  "width": "fill_container",
+                  "height": 184,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "kpi/feature-sky.jpg",
+                    "mode": "cover"
+                  },
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "s12S8",
+                      "x": 308,
+                      "y": 132,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "CsGHM",
+                      "x": 70,
+                      "y": 96,
+                      "name": "Confetti",
+                      "rotation": 55,
+                      "fill": "$accent-soft",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "y0gPOs",
+                      "x": 286,
+                      "y": 64,
+                      "name": "Confetti",
+                      "rotation": -14.999999999999998,
+                      "fill": "$accent-soft",
+                      "width": 12,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "j2TlGb",
+                      "x": 86,
+                      "y": 30,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "CHl0C",
+                      "x": 320,
+                      "y": 118,
+                      "name": "Confetti",
+                      "rotation": 40,
+                      "fill": "$accent",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "cLKRg",
+                      "x": 58,
+                      "y": 128,
+                      "name": "Confetti",
+                      "rotation": -29.999999999999996,
+                      "fill": "$on-accent",
+                      "width": 12,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "pb1OK",
+                      "x": 306,
+                      "y": 36,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "U48gv",
+                      "x": 36,
+                      "y": 46,
+                      "name": "Confetti",
+                      "rotation": 20,
+                      "fill": "$accent",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Yb2UW",
+                      "x": 110,
+                      "y": 24,
+                      "name": "Agent",
+                      "width": 160,
+                      "height": 160,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "agents/counterparty-cutout.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "vOAAC",
+                      "x": 16,
+                      "y": 16,
+                      "name": "PaidPill",
+                      "fill": "$glass-strong",
+                      "cornerRadius": "$radius-full",
+                      "gap": 6,
+                      "padding": [
+                        6,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "XvM6s",
+                          "name": "Lock",
+                          "width": 13,
+                          "height": 13,
+                          "icon": "lock",
+                          "library": "lucide",
+                          "fill": "$text-primary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "UB5ub",
+                          "name": "PillText",
+                          "fill": "$text-primary",
+                          "content": "0.25 fUSD in escrow",
+                          "fontFamily": "$font-body",
+                          "fontSize": 12,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "pPNSf",
+                  "name": "Body",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 20,
+                  "padding": 24,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "raHdl",
+                      "name": "Head",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Au8nZ",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Order placed",
+                          "fontFamily": "$font-body",
+                          "fontSize": 22,
+                          "fontWeight": "500",
+                          "letterSpacing": -0.4
+                        },
+                        {
+                          "type": "text",
+                          "id": "cv4q1",
+                          "name": "Lead",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Your payment of 0.25 fUSD is held in escrow until Counterparty Check delivers the report. Reports usually arrive within a minute.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OSswP",
+                      "name": "Steps",
+                      "context": "Live progress. Step 2 shows a pulsing dot while the order is open; turns to a check when delivered and the primary button becomes Open the report.",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "QHG8a",
+                          "name": "Step Paid into escrow",
+                          "width": "fill_container",
+                          "height": 58,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "KSv9W",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "JNcsK",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$success",
+                                  "cornerRadius": "$radius-full",
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "DwWEg",
+                                      "name": "Check",
+                                      "width": 13,
+                                      "height": 13,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$on-primary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "DbHWe",
+                                  "name": "Line",
+                                  "fill": "$success",
+                                  "width": 2,
+                                  "height": "fill_container"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "e6m4q",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                16,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "BGZbm",
+                                  "name": "StepTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Payment held in escrow",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Uy65F",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "Block 10,965,140 · View transaction",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "j7tee",
+                          "name": "Step Agent at work",
+                          "width": "fill_container",
+                          "height": 58,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "x0Lwk4",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "iWCtw",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": "$radius-full",
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "c1k37",
+                                      "name": "Pulse",
+                                      "fill": "$accent-strong",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "GK1u9",
+                                  "name": "Line",
+                                  "fill": "$border",
+                                  "width": 2,
+                                  "height": "fill_container"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "KZDE5",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                16,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Rz8Li",
+                                  "name": "StepTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Report in preparation",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "HIShV",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "The agent is processing your order",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kKfWk",
+                          "name": "Step Report in your inbox",
+                          "width": "fill_container",
+                          "height": 40,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "C8suhW",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "c3VdD",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$surface-muted",
+                                  "cornerRadius": "$radius-full",
+                                  "stroke": "$border-strong",
+                                  "strokeWidth": 1,
+                                  "justifyContent": "center",
+                                  "alignItems": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "itsZA",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QYqzT",
+                                  "name": "StepTitle",
+                                  "fill": "$text-tertiary",
+                                  "content": "Report delivered",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "q98232",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "It appears in your inbox, sealed to your key",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "d91Vu",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "id": "jqXQY",
+                          "type": "ref",
+                          "ref": "tSEkT",
+                          "name": "OpenOrder",
+                          "width": "fill_container",
+                          "context": "Links to /inbox/[vault]/[orderId]: waits there until delivered, then opens the report.",
+                          "descendants": {
+                            "qhCOk": {
+                              "content": "View the order"
+                            }
+                          }
+                        },
+                        {
+                          "id": "JSHeW",
+                          "type": "ref",
+                          "ref": "cGtnY",
+                          "name": "PlaceAnother",
+                          "width": "fill_container",
+                          "context": "Resets the form for another order.",
+                          "descendants": {
+                            "Hdc6B": {
+                              "content": "Place another order"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "zGLTt",
+              "name": "OrderPlacedCard",
+              "context": "Shown once after a purchase succeeds. Rare moment: spring entrance (~400ms, bounce 0.2), steps stagger 50ms. Reduced motion: fade only. role=status.",
+              "theme": {
+                "mode": "light"
+              },
+              "clip": true,
+              "width": 358,
+              "fill": "$surface",
+              "cornerRadius": "$radius-xl",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "iHBm1",
+                  "name": "Hero",
+                  "width": "fill_container",
+                  "height": 184,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "kpi/feature-sky.jpg",
+                    "mode": "cover"
+                  },
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "R8Iv2",
+                      "x": 297,
+                      "y": 132,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "aHje1",
+                      "x": 59,
+                      "y": 96,
+                      "name": "Confetti",
+                      "rotation": 55,
+                      "fill": "$accent-soft",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "Q9R3DK",
+                      "x": 275,
+                      "y": 64,
+                      "name": "Confetti",
+                      "rotation": -14.999999999999998,
+                      "fill": "$accent-soft",
+                      "width": 12,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "n3STd",
+                      "x": 75,
+                      "y": 30,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "iyZFA",
+                      "x": 298,
+                      "y": 118,
+                      "name": "Confetti",
+                      "rotation": 40,
+                      "fill": "$accent",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "k70RX",
+                      "x": 58,
+                      "y": 128,
+                      "name": "Confetti",
+                      "rotation": -29.999999999999996,
+                      "fill": "$on-accent",
+                      "width": 12,
+                      "height": 4
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "AbYWF",
+                      "x": 284,
+                      "y": 36,
+                      "name": "Confetti",
+                      "fill": "$on-accent",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "kIZPp",
+                      "x": 36,
+                      "y": 46,
+                      "name": "Confetti",
+                      "rotation": 20,
+                      "fill": "$accent",
+                      "width": 10,
+                      "height": 4
+                    },
+                    {
+                      "type": "frame",
+                      "id": "REEyc",
+                      "x": 99,
+                      "y": 24,
+                      "name": "Agent",
+                      "width": 160,
+                      "height": 160,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "agents/counterparty-cutout.png",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "id": "D0JGa5",
+                      "x": 16,
+                      "y": 16,
+                      "name": "PaidPill",
+                      "fill": "$glass-strong",
+                      "cornerRadius": "$radius-full",
+                      "gap": 6,
+                      "padding": [
+                        6,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "M5RaY",
+                          "name": "Lock",
+                          "width": 13,
+                          "height": 13,
+                          "icon": "lock",
+                          "library": "lucide",
+                          "fill": "$text-primary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "LpouP",
+                          "name": "PillText",
+                          "fill": "$text-primary",
+                          "content": "0.25 fUSD in escrow",
+                          "fontFamily": "$font-body",
+                          "fontSize": 12,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "p615L",
+                  "name": "Body",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 20,
+                  "padding": 24,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "F8Jn1",
+                      "name": "Head",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "RODZp",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Order placed",
+                          "fontFamily": "$font-body",
+                          "fontSize": 22,
+                          "fontWeight": "500",
+                          "letterSpacing": -0.4
+                        },
+                        {
+                          "type": "text",
+                          "id": "wNkJJ",
+                          "name": "Lead",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Your payment of 0.25 fUSD is held in escrow until Counterparty Check delivers the report. Reports usually arrive within a minute.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m1LE0",
+                      "name": "Steps",
+                      "context": "Live progress. Step 2 shows a pulsing dot while the order is open; turns to a check when delivered and the primary button becomes Open the report.",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "J8NND4",
+                          "name": "Step Paid into escrow",
+                          "width": "fill_container",
+                          "height": 58,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "RKHXL",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "B6hZ8",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$success",
+                                  "cornerRadius": "$radius-full",
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "GnTkT",
+                                      "name": "Check",
+                                      "width": 13,
+                                      "height": 13,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$on-primary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "IMc3I",
+                                  "name": "Line",
+                                  "fill": "$success",
+                                  "width": 2,
+                                  "height": "fill_container"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "NeqVl",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                16,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "LmYzS",
+                                  "name": "StepTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Payment held in escrow",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "g18Cr",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "Block 10,965,140 · View transaction",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NpXag",
+                          "name": "Step Agent at work",
+                          "width": "fill_container",
+                          "height": 58,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "FdoY4",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "juAgp",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$accent-soft",
+                                  "cornerRadius": "$radius-full",
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "ellipse",
+                                      "id": "kdPHp",
+                                      "name": "Pulse",
+                                      "fill": "$accent-strong",
+                                      "width": 8,
+                                      "height": 8
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "HgT9d",
+                                  "name": "Line",
+                                  "fill": "$border",
+                                  "width": 2,
+                                  "height": "fill_container"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "n8P0Q7",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                16,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "x7Ob6J",
+                                  "name": "StepTitle",
+                                  "fill": "$text-primary",
+                                  "content": "Report in preparation",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "elMeV",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "The agent is processing your order",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "FaeDt",
+                          "name": "Step Report in your inbox",
+                          "width": "fill_container",
+                          "height": 40,
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "ypJAv",
+                              "name": "Rail",
+                              "width": 22,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "X78htL",
+                                  "name": "Dot",
+                                  "width": 22,
+                                  "height": 22,
+                                  "fill": "$surface-muted",
+                                  "cornerRadius": "$radius-full",
+                                  "stroke": "$border-strong",
+                                  "strokeWidth": 1,
+                                  "justifyContent": "center",
+                                  "alignItems": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "UlPXI",
+                              "name": "Text",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                1,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "kjHcM",
+                                  "name": "StepTitle",
+                                  "fill": "$text-tertiary",
+                                  "content": "Report delivered",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "qQ4cf",
+                                  "name": "StepDetail",
+                                  "fill": "$text-tertiary",
+                                  "content": "It appears in your inbox, sealed to your key",
+                                  "fontFamily": "$font-body",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e7sQo",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "id": "XKjdl",
+                          "type": "ref",
+                          "ref": "tSEkT",
+                          "name": "OpenOrder",
+                          "width": "fill_container",
+                          "context": "Links to /inbox/[vault]/[orderId]: waits there until delivered, then opens the report.",
+                          "descendants": {
+                            "qhCOk": {
+                              "content": "View the order"
+                            }
+                          }
+                        },
+                        {
+                          "id": "ovcKX",
+                          "type": "ref",
+                          "ref": "cGtnY",
+                          "name": "PlaceAnother",
+                          "width": "fill_container",
+                          "context": "Resets the form for another order.",
+                          "descendants": {
+                            "Hdc6B": {
+                              "content": "Place another order"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "fIIO2",
+          "name": "OwnerPickerRow",
+          "gap": 40,
+          "children": [
+            {
+              "type": "frame",
+              "id": "mGvHk",
+              "name": "OrderPicker",
+              "context": "New policy order. Tiles grouped by what the vault allows now. A tile opens the order dialog (drawer on phone); it does not select in place.",
+              "theme": {
+                "mode": "light"
+              },
+              "width": 776,
+              "fill": "$surface",
+              "cornerRadius": "$radius-xl",
+              "layout": "vertical",
+              "gap": 24,
+              "padding": 28,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "XHH6j",
+                  "name": "Head",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "nDvtz",
+                      "name": "Title",
+                      "fill": "$text-primary",
+                      "content": "New policy order",
+                      "fontFamily": "$font-body",
+                      "fontSize": 20,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "text",
+                      "id": "IQbQH",
+                      "name": "Lead",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Choose a change to the rules of the vault. Each change takes effect only after you sign it with your ML-DSA-87 key.",
+                      "fontFamily": "$font-body",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wABjY",
+                  "name": "Group Tighten",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "PR3Dw",
+                      "name": "GroupHead",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "fxgop",
+                          "name": "GroupTitle",
+                          "fill": "$text-secondary",
+                          "content": "Restrict the agent",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "n5Bw9",
+                          "name": "GroupNote",
+                          "fill": "$surface-muted",
+                          "cornerRadius": "$radius-full",
+                          "gap": 4,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "upY1a",
+                              "name": "GroupNoteText",
+                              "fill": "$text-tertiary",
+                              "content": "Allowed at any time",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RGwmc",
+                      "name": "Tiles",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "K5xji3",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "M2I5sx",
+                              "name": "Tile Pause the agent",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "wKGLL",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "vAd5D",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "pause",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "QJ9cg",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "cwTu8",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Pause the agent",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "R9SpF6",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Stops new payments to suppliers",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "wl498",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "B8wA1",
+                              "name": "Tile Resume the agent",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "W8yYH",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "gdWiD",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "play",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "H58hSH",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "QDWVW",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Resume the agent",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "pyJef",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Allows payments to suppliers again",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "NJ3kG",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "PE1HB",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "W7Pob",
+                              "name": "Tile Lower the daily cap",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "Ms41n",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "xJ8ZN",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-down",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "hK2Sc",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "v0Gq5s",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Lower the daily cap",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "qQZSm",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Current cap: 19.5 fUSD a day",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "bdVw0",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "s33c6",
+                              "name": "Tile Lower a supplier limit",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "mSi49",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "YU2kz",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-down",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "mmhf8",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "RVtDn",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Lower a supplier limit",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "yCB32",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Reduces the limit per payment",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "uaS7w",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "NGNMl",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "w8ALEY",
+                              "name": "Tile Remove a supplier",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "Su8Ci",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "ifWX5",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "user-minus",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "SilYJ",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "xBNF7",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Remove a supplier",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "jN20P",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Removes a supplier from the list",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "s6VtWO",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "tDGNN",
+                              "name": "TileSpacer",
+                              "width": "fill_container",
+                              "height": 1
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "QgqtS",
+                  "name": "Group Loosen",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Jzsyv",
+                      "name": "GroupHead",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "QrXPo",
+                          "name": "GroupTitle",
+                          "fill": "$text-secondary",
+                          "content": "Extend the agent",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Tj3zY",
+                          "name": "GroupNote",
+                          "fill": "$warning-soft",
+                          "cornerRadius": "$radius-full",
+                          "gap": 4,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "p9O3v",
+                              "name": "LockIcon",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "lock",
+                              "library": "lucide",
+                              "fill": "$warning"
+                            },
+                            {
+                              "type": "text",
+                              "id": "yIlnc",
+                              "name": "GroupNoteText",
+                              "fill": "$warning",
+                              "content": "Available after the loan is repaid",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "TZ2op",
+                      "name": "Tiles",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "C2ZsxC",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "hMbDX",
+                              "name": "Tile Raise the daily cap",
+                              "context": "Disabled while the loan runs; tooltip names the rule.",
+                              "opacity": 0.55,
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "UmHC5",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "pGhMs",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-up",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "RaOgA",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "hAG3S",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Raise the daily cap",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "syxMf",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Increases the daily cap",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "V8zeve",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "lock",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "V68Jf",
+                              "name": "Tile Raise a supplier limit",
+                              "context": "Disabled while the loan runs; tooltip names the rule.",
+                              "opacity": 0.55,
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "E6XWW8",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "TWCEP",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-up",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "fcf1p",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "e3SLVD",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Raise a supplier limit",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "k1fLLK",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Increases the limit per payment",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "PSnS5",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "lock",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "xjOqG",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "PgF4m",
+                              "name": "Tile Add a supplier",
+                              "context": "Disabled while the loan runs; tooltip names the rule.",
+                              "opacity": 0.55,
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "mcjev",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "pM4sD",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "user-plus",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "xVAWu",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "vvmqX",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Add a supplier",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "azKhU",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Adds a supplier to the list",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "f8s0Q",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "lock",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "EktfE",
+                              "name": "TileSpacer",
+                              "width": "fill_container",
+                              "height": 1
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "p9pGy",
+                  "name": "Group Keys and ending",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "mryrv",
+                      "name": "GroupHead",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "K3XyCW",
+                          "name": "GroupTitle",
+                          "fill": "$text-secondary",
+                          "content": "Keys and closure",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "O3sLG",
+                          "name": "GroupNote",
+                          "fill": "$surface-muted",
+                          "cornerRadius": "$radius-full",
+                          "gap": 4,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "x4Y0e",
+                              "name": "GroupNoteText",
+                              "fill": "$text-tertiary",
+                              "content": "Allowed during the loan",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "YF7SX",
+                      "name": "Tiles",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "V9L80y",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "sSAkX",
+                              "name": "Tile Rotate the agent keys",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "KomBv",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "YQMlK",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "key-round",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "q93au",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "J7VsTv",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Rotate the agent keys",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "QygNa",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Replaces a lost or exposed key",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "aut98",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "CdLrX",
+                              "name": "Tile Close the business",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "PDapy",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "tM0Wy",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "power",
+                                      "library": "lucide",
+                                      "fill": "$danger"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "dQK3Q",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "p4IwT0",
+                                      "name": "TileTitle",
+                                      "fill": "$danger",
+                                      "content": "Close the business",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "oa4bE",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Ends the loan permanently",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "urCSh",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "TeNgE",
+              "name": "OrderDialog Desktop",
+              "context": "Dialog over the owner page (scales from center). Signing flow (QoreX popup, paste, applying, applied/refused) continues inside it. Closing resets the form.",
+              "theme": {
+                "mode": "light"
+              },
+              "width": 560,
+              "height": 720,
+              "fill": "$scrim",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "m7gyar",
+                  "name": "OrderDialog",
+                  "width": 480,
+                  "fill": "$surface",
+                  "cornerRadius": "$radius-xl",
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "$shadow",
+                    "offset": {
+                      "x": 0,
+                      "y": 12
+                    },
+                    "blur": 32
+                  },
+                  "layout": "vertical",
+                  "gap": 20,
+                  "padding": 28,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "zlI2D",
+                      "name": "Head",
+                      "width": "fill_container",
+                      "gap": 12,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Spgcs",
+                          "name": "IconBox",
+                          "width": 40,
+                          "height": 40,
+                          "fill": "$surface-muted",
+                          "cornerRadius": 12,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "q4ySlU",
+                              "name": "Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "trending-down",
+                              "library": "lucide",
+                              "fill": "$text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kTKFS",
+                          "name": "Text",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "J4Ii21",
+                              "name": "Title",
+                              "fill": "$text-primary",
+                              "content": "Lower the daily cap",
+                              "fontFamily": "$font-body",
+                              "fontSize": 20,
+                              "fontWeight": "500"
+                            },
+                            {
+                              "type": "text",
+                              "id": "db8OS",
+                              "name": "Body",
+                              "fill": "$text-secondary",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Sets a lower daily spending cap for the agent. This change is allowed during the loan.",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "icon",
+                          "id": "eKWrB",
+                          "name": "Close",
+                          "context": "Closes the dialog; Esc also closes. Disabled while applying.",
+                          "width": 18,
+                          "height": 18,
+                          "icon": "x",
+                          "library": "lucide",
+                          "fill": "$text-tertiary"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "LB4Nz",
+                      "name": "OrderFields",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 18,
+                      "children": [
+                        {
+                          "id": "dTtQX",
+                          "type": "ref",
+                          "ref": "o6QCn",
+                          "name": "NewDailyCap",
+                          "width": "fill_container",
+                          "descendants": {
+                            "G89Ho": {
+                              "content": "New daily cap"
+                            },
+                            "wJmtQ": {
+                              "content": "15",
+                              "fill": "$text-primary"
+                            },
+                            "U5NFY": {
+                              "content": "Lower than the current 19.5 fUSD. The vault refuses any other amount."
+                            }
+                          }
+                        },
+                        {
+                          "id": "InFxy",
+                          "type": "ref",
+                          "ref": "o6QCn",
+                          "name": "ValidFor",
+                          "width": "fill_container",
+                          "descendants": {
+                            "G89Ho": {
+                              "content": "Valid for"
+                            },
+                            "wJmtQ": {
+                              "content": "30",
+                              "fill": "$text-primary"
+                            },
+                            "e6Zp2": {
+                              "content": "minutes"
+                            },
+                            "U5NFY": {
+                              "content": "The vault refuses the signed order after this time."
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "DyTgM",
+                      "name": "Actions",
+                      "width": "fill_container",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "id": "OrhTx",
+                          "type": "ref",
+                          "ref": "d4m9Ks",
+                          "name": "Paste",
+                          "width": "fill_container",
+                          "descendants": {
+                            "kheYL": {
+                              "content": "Paste a CLI signature"
+                            }
+                          }
+                        },
+                        {
+                          "id": "wUora",
+                          "type": "ref",
+                          "ref": "tSEkT",
+                          "name": "SignQorex",
+                          "width": "fill_container",
+                          "descendants": {
+                            "qhCOk": {
+                              "content": "Sign with QoreX"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "QBg6m",
+              "name": "OrderDrawer Phone",
+              "context": "Phone: the same order as a bottom drawer (ease-drawer 300ms, swipe down to close).",
+              "theme": {
+                "mode": "light"
+              },
+              "clip": true,
+              "width": 390,
+              "height": 844,
+              "fill": "$scrim",
+              "layout": "vertical",
+              "justifyContent": "end",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "u5HuTr",
+                  "name": "Drawer",
+                  "width": "fill_container",
+                  "fill": "$surface",
+                  "cornerRadius": [
+                    24,
+                    24,
+                    0,
+                    0
+                  ],
+                  "layout": "vertical",
+                  "gap": 20,
+                  "padding": [
+                    12,
+                    20,
+                    32,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 2,
+                      "id": "BRwUl",
+                      "name": "Handle",
+                      "fill": "$border-strong",
+                      "width": 40,
+                      "height": 4
+                    },
+                    {
+                      "type": "frame",
+                      "id": "AKblA",
+                      "name": "Head",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ITE4U",
+                          "name": "Title",
+                          "fill": "$text-primary",
+                          "content": "Lower the daily cap",
+                          "fontFamily": "$font-body",
+                          "fontSize": 20,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "V8QGKY",
+                          "name": "Body",
+                          "fill": "$text-secondary",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Sets a lower daily spending cap for the agent. This change is allowed during the loan.",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "QaVQv",
+                      "name": "OrderFields",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 18,
+                      "children": [
+                        {
+                          "id": "cxCQs",
+                          "type": "ref",
+                          "ref": "o6QCn",
+                          "name": "NewDailyCap",
+                          "width": "fill_container",
+                          "descendants": {
+                            "G89Ho": {
+                              "content": "New daily cap"
+                            },
+                            "wJmtQ": {
+                              "content": "15",
+                              "fill": "$text-primary"
+                            },
+                            "U5NFY": {
+                              "content": "Lower than the current 19.5 fUSD. The vault refuses any other amount."
+                            }
+                          }
+                        },
+                        {
+                          "id": "F7nbA2",
+                          "type": "ref",
+                          "ref": "o6QCn",
+                          "name": "ValidFor",
+                          "width": "fill_container",
+                          "descendants": {
+                            "G89Ho": {
+                              "content": "Valid for"
+                            },
+                            "wJmtQ": {
+                              "content": "30",
+                              "fill": "$text-primary"
+                            },
+                            "e6Zp2": {
+                              "content": "minutes"
+                            },
+                            "U5NFY": {
+                              "content": "The vault refuses the signed order after this time."
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "GOr0B",
+                      "type": "ref",
+                      "ref": "tSEkT",
+                      "name": "SignQorex",
+                      "width": "fill_container",
+                      "descendants": {
+                        "qhCOk": {
+                          "content": "Sign with QoreX"
+                        }
+                      }
+                    },
+                    {
+                      "id": "luoDz",
+                      "type": "ref",
+                      "ref": "d4m9Ks",
+                      "name": "Paste",
+                      "width": "fill_container",
+                      "descendants": {
+                        "kheYL": {
+                          "content": "Paste a CLI signature"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "K30Wv",
+              "name": "OrderPicker",
+              "context": "New policy order. Tiles grouped by what the vault allows now. A tile opens the order dialog (drawer on phone); it does not select in place.",
+              "theme": {
+                "mode": "light"
+              },
+              "width": 358,
+              "fill": "$surface",
+              "cornerRadius": "$radius-xl",
+              "layout": "vertical",
+              "gap": 24,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "l6nQ3u",
+                  "name": "Head",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ihHC7",
+                      "name": "Title",
+                      "fill": "$text-primary",
+                      "content": "New policy order",
+                      "fontFamily": "$font-body",
+                      "fontSize": 20,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Rupo2",
+                      "name": "Lead",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Choose a change to the rules of the vault. Each change takes effect only after you sign it with your ML-DSA-87 key.",
+                      "fontFamily": "$font-body",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "a2glc",
+                  "name": "Group Tighten",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "cx25F",
+                      "name": "GroupHead",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "qEE8r",
+                          "name": "GroupTitle",
+                          "fill": "$text-secondary",
+                          "content": "Restrict the agent",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "s7WapQ",
+                          "name": "GroupNote",
+                          "fill": "$surface-muted",
+                          "cornerRadius": "$radius-full",
+                          "gap": 4,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "dLNfy",
+                              "name": "GroupNoteText",
+                              "fill": "$text-tertiary",
+                              "content": "Allowed at any time",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "dtQdh",
+                      "name": "Tiles",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "gIeJ2",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "j3m1uK",
+                              "name": "Tile Pause the agent",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "bVRzH",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "gMjVG",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "pause",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "FE1SB",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "kswki",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Pause the agent",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "rkEqN",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Stops new payments to suppliers",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "pW5YY",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "sMmyU",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "mlsT2",
+                              "name": "Tile Resume the agent",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "GhjSH",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "xovxf",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "play",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "mkX6c",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "BHIMw",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Resume the agent",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "SrZcI",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Allows payments to suppliers again",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "q13Afb",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "KI5o3",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "yOkuC",
+                              "name": "Tile Lower the daily cap",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "g4ud7",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "LvmVA",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-down",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "MgSEb",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "mzkG4",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Lower the daily cap",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "M4xvL",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Current cap: 19.5 fUSD a day",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "CObFI",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "SH83n",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "r60QV",
+                              "name": "Tile Lower a supplier limit",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "hFCkW",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "F1O7f",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-down",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "A56x8g",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "zvMDv",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Lower a supplier limit",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "ZZs3H",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Reduces the limit per payment",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "mNX4i",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "CqJ5T",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "rNtPC",
+                              "name": "Tile Remove a supplier",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "cntjr",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "X51iu",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "user-minus",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "NigPZ",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "U1cfKk",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Remove a supplier",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "P8GiNl",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Removes a supplier from the list",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "z2CgjI",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "MtrFf",
+                  "name": "Group Loosen",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "V425dS",
+                      "name": "GroupHead",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "P8TIs",
+                          "name": "GroupTitle",
+                          "fill": "$text-secondary",
+                          "content": "Extend the agent",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "FUQHw",
+                          "name": "GroupNote",
+                          "fill": "$warning-soft",
+                          "cornerRadius": "$radius-full",
+                          "gap": 4,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "jtXB0",
+                              "name": "LockIcon",
+                              "width": 11,
+                              "height": 11,
+                              "icon": "lock",
+                              "library": "lucide",
+                              "fill": "$warning"
+                            },
+                            {
+                              "type": "text",
+                              "id": "pVtaQ",
+                              "name": "GroupNoteText",
+                              "fill": "$warning",
+                              "content": "Available after the loan is repaid",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "J7Frk",
+                      "name": "Tiles",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "RTZ29",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "picIN",
+                              "name": "Tile Raise the daily cap",
+                              "context": "Disabled while the loan runs; tooltip names the rule.",
+                              "opacity": 0.55,
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "mqdUX",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "LpJ0E",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-up",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "tfT0s",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "kMWhJ",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Raise the daily cap",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "y1kT7F",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Increases the daily cap",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "dY28r",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "lock",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "YOte3",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Xkbih",
+                              "name": "Tile Raise a supplier limit",
+                              "context": "Disabled while the loan runs; tooltip names the rule.",
+                              "opacity": 0.55,
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "rJb6P",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "oSNVj",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "trending-up",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "zLJx8",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "TnAdX",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Raise a supplier limit",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "UEC7V",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Increases the limit per payment",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "k5p4uS",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "lock",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gymGX",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "y9WK7V",
+                              "name": "Tile Add a supplier",
+                              "context": "Disabled while the loan runs; tooltip names the rule.",
+                              "opacity": 0.55,
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "o56nU",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "e6fk7",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "user-plus",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Sm2Bv",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "z1jQg",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Add a supplier",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "JeOXT",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Adds a supplier to the list",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "jFWcI",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "lock",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "P6BelV",
+                  "name": "Group Keys and ending",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "DTzqS",
+                      "name": "GroupHead",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "R0KP2",
+                          "name": "GroupTitle",
+                          "fill": "$text-secondary",
+                          "content": "Keys and closure",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "B2su6",
+                          "name": "GroupNote",
+                          "fill": "$surface-muted",
+                          "cornerRadius": "$radius-full",
+                          "gap": 4,
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "VFbxo",
+                              "name": "GroupNoteText",
+                              "fill": "$text-tertiary",
+                              "content": "Allowed during the loan",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "q3K0lu",
+                      "name": "Tiles",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "n28SO8",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "LnRMa",
+                              "name": "Tile Rotate the agent keys",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "QTLjw",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "QvlWG",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "key-round",
+                                      "library": "lucide",
+                                      "fill": "$text-secondary"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "R55zU0",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "kYq2w",
+                                      "name": "TileTitle",
+                                      "fill": "$text-primary",
+                                      "content": "Rotate the agent keys",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "eBJJB",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Replaces a lost or exposed key",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "i1wxm",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "EZ8dC",
+                          "name": "TileRow",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "B0Qz4",
+                              "name": "Tile Close the business",
+                              "context": "Opens the order dialog for this change.",
+                              "metadata": {
+                                "type": "interactive",
+                                "aria": {
+                                  "role": "button"
+                                }
+                              },
+                              "width": "fill_container",
+                              "fill": "$surface-muted",
+                              "cornerRadius": "$radius-lg",
+                              "gap": 12,
+                              "padding": 12,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "Cl3KW",
+                                  "name": "IconBox",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$surface",
+                                  "cornerRadius": 10,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "xF94D",
+                                      "name": "Icon",
+                                      "width": 17,
+                                      "height": 17,
+                                      "icon": "power",
+                                      "library": "lucide",
+                                      "fill": "$danger"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "DhHtu",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "QzCfS",
+                                      "name": "TileTitle",
+                                      "fill": "$danger",
+                                      "content": "Close the business",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "a2bR9F",
+                                      "name": "TileDetail",
+                                      "fill": "$text-tertiary",
+                                      "content": "Ends the loan permanently",
+                                      "fontFamily": "$font-body",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "icon",
+                                  "id": "kUxrq",
+                                  "name": "Chevron",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "chevron-right",
+                                  "library": "lucide",
+                                  "fill": "$text-tertiary"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "themes": {

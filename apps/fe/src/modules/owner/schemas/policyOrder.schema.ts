@@ -24,6 +24,8 @@ export const EXPIRY_MAX = 1440;
 type KindInfo = {
   label: string;
   description: string;
+  /** One short line under the label in the picker. */
+  summary: string;
   /** The order names one supplier. */
   target: boolean;
   /** The order carries an amount in fUSD. */
@@ -43,6 +45,7 @@ type KindInfo = {
 export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   Pause: {
     label: "Pause the agent",
+    summary: "Stops new payments to suppliers",
     description: "Stops new payments to suppliers. Open orders can still be delivered or reclaimed.",
     target: false,
     value: false,
@@ -51,6 +54,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   Unpause: {
     label: "Resume the agent",
+    summary: "Allows payments to suppliers again",
     description: "Lets the agent pay suppliers again after a pause.",
     target: false,
     value: false,
@@ -59,6 +63,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   LowerDailyCap: {
     label: "Lower the daily spending cap",
+    summary: "Reduces the daily spending cap",
     description: "The agent may spend less each day.",
     target: false,
     value: true,
@@ -67,6 +72,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   LowerSupplierCap: {
     label: "Lower a supplier limit",
+    summary: "Reduces the limit per payment",
     description: "One supplier may be paid less for each payment.",
     target: true,
     value: true,
@@ -75,6 +81,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RemoveSupplier: {
     label: "Remove a supplier",
+    summary: "Removes a supplier from the list",
     description: "The agent can no longer pay this supplier.",
     target: true,
     value: false,
@@ -83,6 +90,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RaiseDailyCap: {
     label: "Raise the daily spending cap",
+    summary: "Increases the daily spending cap",
     description: "The agent may spend more each day.",
     target: false,
     value: true,
@@ -91,6 +99,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RaiseSupplierCap: {
     label: "Raise a supplier limit",
+    summary: "Increases the limit per payment",
     description: "One supplier may be paid more for each payment.",
     target: true,
     value: true,
@@ -99,6 +108,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   AddSupplier: {
     label: "Add a supplier",
+    summary: "Adds a supplier to the list",
     description: "The agent may pay a new supplier, up to the limit you set.",
     target: true,
     value: true,
@@ -107,6 +117,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   Close: {
     label: "Close the business",
+    summary: "Ends the loan permanently",
     description:
       "Stops selling for good. The vault's cash, your unclaimed share and your bond go to lenders. Cannot be undone.",
     target: false,
@@ -117,6 +128,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RotateAgent: {
     label: "Rotate the agent keys",
+    summary: "Replaces a lost or exposed key",
     description: "Replace the spender and operator keys if one is lost or leaked. Allowed during the loan.",
     target: true,
     targetLabel: "New spending key",

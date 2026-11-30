@@ -191,6 +191,20 @@
     }
   }
 
+  /* Order placed (rare moment): the card and then each step rise in with a small spring. */
+  --animate-placed-in: placed-in 420ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+
+  @keyframes placed-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   @keyframes shimmer {
     from {
       background-position: 200% 0;

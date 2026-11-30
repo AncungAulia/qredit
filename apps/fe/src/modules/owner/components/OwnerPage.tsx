@@ -210,7 +210,7 @@ function Console({ owned, qorexAddress }: { owned: Business[]; qorexAddress: str
                   New policy order
                 </h2>
                 <p className="text-sm text-text-secondary">
-                  Choose what to change. Loosening a rule is locked until the loan is repaid.
+                  Choose a change to the rules of the vault. Each change takes effect only after you sign it with your ML-DSA-87 key.
                 </p>
               </div>
               {applied && (

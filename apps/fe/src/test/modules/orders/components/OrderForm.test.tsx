@@ -29,6 +29,8 @@ vi.mock("@/modules/orders/api/useOrders", () => ({
 }));
 const vault = vi.hoisted(() => ({ data: { state: "Active" } as { state: string } | undefined, isError: false, refetch: vi.fn() }));
 vi.mock("@/modules/market", () => ({ useVaultQuery: () => vault }));
+const context = vi.hoisted(() => ({ data: undefined as { order: { status: string } } | undefined }));
+vi.mock("@/modules/inbox/api/useInbox", () => ({ useReportContextQuery: () => context }));
 
 import { OrderForm } from "@/modules/orders/components/OrderForm";
 import { NOT_SEALABLE_SENTENCE } from "@/modules/orders/api/orders.api";
@@ -87,7 +89,7 @@ test("an invalid address shows its error under the field and keeps the button of
   expect(screen.getByRole("button", { name: /Seal and buy/ })).toBeDisabled();
 });
 
-test("a valid order is placed with the typed address and ends in the placed state with both links", async () => {
+test("a valid order is placed with the typed address and ends in the placed state that follows the order", async () => {
   const user = userEvent.setup();
   place.mockImplementation(async (_b: unknown, _id: number, _input: string, onProgress: (p: string) => void) => {
     onProgress("sealing");
@@ -102,11 +104,13 @@ test("a valid order is placed with the typed address and ends in the placed stat
   await user.click(await screen.findByRole("button", { name: "Seal and buy for 0.25 fUSD" }));
   expect(place).toHaveBeenCalledWith(expect.objectContaining({ slug: "counterparty-check" }), 0, HEX, expect.any(Function));
   expect(await screen.findByText("Order placed")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open the report" })).toHaveAttribute(
+  expect(screen.getByText("Your payment of 0.25 fUSD is held in escrow until Counterparty Check delivers the report. Reports usually arrive within a minute.")).toBeInTheDocument();
+  expect(screen.getByText("Report in preparation")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "View the order" })).toHaveAttribute(
     "href",
     "/inbox/0x1111111111111111111111111111111111111111/7",
   );
-  expect(screen.getByRole("link", { name: "Go to the inbox" })).toHaveAttribute("href", "/inbox");
+  expect(screen.getByRole("button", { name: "Place another order" })).toBeInTheDocument();
 });
 
 test("the steps show while the order is sent", async () => {
@@ -205,4 +209,33 @@ test("a price that cannot be read keeps the button off and offers a retry", () =
   render(<OrderForm business={business("counterparty-check")} />);
   expect(screen.getByText("The price could not be read")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Seal and buy" })).toBeDisabled();
+});
+
+test("the placed card follows the order: once delivered it offers the report", async () => {
+  const user = userEvent.setup();
+  context.data = { order: { status: "in_review" } };
+  place.mockResolvedValue({ orderId: "7", buyTx: "0xbuy" });
+  render(<OrderForm business={business("counterparty-check")} />);
+  const field = screen.getByLabelText("Address to check");
+  await user.clear(field);
+  await user.type(field, HEX);
+  await user.tab();
+  await user.click(await screen.findByRole("button", { name: "Seal and buy for 0.25 fUSD" }));
+  expect(await screen.findByRole("link", { name: "Open the report" })).toBeInTheDocument();
+  expect(screen.getByText("The agent has finished the report.")).toBeInTheDocument();
+  context.data = undefined;
+});
+
+test("Place another order clears the form for a new order", async () => {
+  const user = userEvent.setup();
+  place.mockResolvedValue({ orderId: "7", buyTx: "0xbuy" });
+  render(<OrderForm business={business("counterparty-check")} />);
+  const field = screen.getByLabelText("Address to check");
+  await user.clear(field);
+  await user.type(field, HEX);
+  await user.tab();
+  await user.click(await screen.findByRole("button", { name: "Seal and buy for 0.25 fUSD" }));
+  await user.click(await screen.findByRole("button", { name: "Place another order" }));
+  expect(screen.getByText("Order summary")).toBeInTheDocument();
+  expect(screen.getByLabelText("Address to check")).not.toBeDisabled();
 });

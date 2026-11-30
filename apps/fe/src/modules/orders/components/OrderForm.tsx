@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, CircleCheck, Lock, Undo2, Wallet } from "lucide-react";
@@ -11,7 +10,6 @@ import { controlClass, fieldErrorClass, fieldHelpClass } from "@/components/shar
 import { InlineWordmark } from "@/components/shared/InlineWordmark";
 import { Notice } from "@/components/shared/Notice";
 import { notifySuccess } from "@/components/shared/notify";
-import { TxLink } from "@/components/shared/TxLink";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -23,6 +21,7 @@ import { cn, focusRing } from "@/lib/utils";
 import { useVaultQuery } from "@/modules/market";
 import type { PlaceOrderProgress } from "@/modules/orders/api/orders.api";
 import { useOrderActions, useQuotesQuery } from "@/modules/orders/api/useOrders";
+import { OrderPlaced } from "@/modules/orders/components/OrderPlaced";
 import { OrderProgress } from "@/modules/orders/components/OrderProgress";
 import { inputRuleFor, orderFormSchema, orderInput, type OrderValues } from "@/modules/orders/schemas/order.schema";
 import { NeedsWallet } from "@/modules/wallet/components/NeedsWallet";
@@ -79,6 +78,7 @@ export function OrderForm({ business }: { business: Business }) {
   const {
     control,
     handleSubmit,
+    reset,
     setValue,
     getFieldState,
     formState: { errors, isValid, touchedFields },
@@ -124,6 +124,16 @@ export function OrderForm({ business }: { business: Business }) {
       hash: result.hash ?? undefined,
     });
   });
+
+  // Starts over for another order: the form is cleared and the buyer's own address is filled in again where it applies.
+  const another = () => {
+    setPlaced(null);
+    setReached([]);
+    action.reset();
+    sending.current = false;
+    prefilled.current = false;
+    reset({ input: "" });
+  };
 
   const error = errors.input?.message;
   const ttl = quote?.data ? formatDuration(quote.data.ttlSeconds) : null;
@@ -222,104 +232,83 @@ export function OrderForm({ business }: { business: Business }) {
         </Field>
       </div>
 
-      <div className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:p-6">
-        {placed ? (
-          <div className="flex flex-col gap-4" role="status">
-            <CircleCheck className="size-8 text-success" aria-hidden />
-            <div className="flex flex-col gap-1.5">
-              <h2 className="text-lg font-medium text-text-primary">Order placed</h2>
-              <p className="text-sm leading-normal text-text-secondary">
-                {`Your ${priceText ?? "payment"} is held in escrow. The report lands in your inbox when ${business.name} delivers it.`}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <Button size="lg" className="h-11 w-full" render={<Link href={`/inbox/${business.vault}/${placed.orderId}`} />} nativeButton={false} role="link">
-                Open the report
-              </Button>
-              <Button variant="outline" size="lg" className="h-11 w-full" render={<Link href="/inbox" />} nativeButton={false} role="link">
-                Go to the inbox
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 text-[13px] text-text-secondary">
-              Payment <TxLink hash={placed.buyTx} />
-            </div>
+      {placed ? (
+        <OrderPlaced business={business} placed={placed} priceText={priceText} onAnother={another} />
+      ) : (
+        <div className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:p-6">
+          <h2 className="text-[17px] font-medium text-text-primary">Order summary</h2>
+          <div className="flex flex-col">
+            <Line label="Business">{business.name}</Line>
+            <Line label="Price">{priceText ?? <Skeleton className="h-4 w-14" />}</Line>
+            <Line label="Refund if not delivered">{ttl ? `after ${ttl}` : <Skeleton className="h-4 w-16" />}</Line>
+            <Line label="Network fee">
+              <span className="inline-flex items-center gap-1.5">Paid in QOR by your wallet</span>
+            </Line>
           </div>
-        ) : (
-          <>
-            <h2 className="text-[17px] font-medium text-text-primary">Order summary</h2>
-            <div className="flex flex-col">
-              <Line label="Business">{business.name}</Line>
-              <Line label="Price">{priceText ?? <Skeleton className="h-4 w-14" />}</Line>
-              <Line label="Refund if not delivered">{ttl ? `after ${ttl}` : <Skeleton className="h-4 w-16" />}</Line>
-              <Line label="Network fee">
-                <span className="inline-flex items-center gap-1.5">Paid in QOR by your wallet</span>
-              </Line>
-            </div>
-            <div className="flex flex-col gap-1 rounded-2xl bg-surface-muted p-4">
-              <span className="text-[13px] text-text-secondary">You pay now</span>
-              <span className="flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-[32px] leading-none font-medium tracking-[-1px] text-text-primary">
-                  {price !== null ? formatFusd(price, { unit: false }) : "—"}
-                </span>
-                <span className="text-sm text-text-secondary">fUSD</span>
+          <div className="flex flex-col gap-1 rounded-2xl bg-surface-muted p-4">
+            <span className="text-[13px] text-text-secondary">You pay now</span>
+            <span className="flex items-baseline gap-1.5 tabular-nums">
+              <span className="text-[32px] leading-none font-medium tracking-[-1px] text-text-primary">
+                {price !== null ? formatFusd(price, { unit: false }) : "—"}
               </span>
-            </div>
-            <ul className="flex flex-col gap-2.5">
-              <FlowStep icon={Lock}>Held in escrow now</FlowStep>
-              <FlowStep icon={Wallet}>Released when the report is delivered</FlowStep>
-              <FlowStep icon={Undo2}>{ttl ? `You can take a refund if it is not delivered within ${ttl}.` : "You can take a refund if it is not delivered in time."}</FlowStep>
-            </ul>
-            <p className="text-[13px] text-text-secondary">
-              <InlineWordmark /> never sees your request: it is sealed in this browser.
-            </p>
+              <span className="text-sm text-text-secondary">fUSD</span>
+            </span>
+          </div>
+          <ul className="flex flex-col gap-2.5">
+            <FlowStep icon={Lock}>Held in escrow now</FlowStep>
+            <FlowStep icon={Wallet}>Released when the report is delivered</FlowStep>
+            <FlowStep icon={Undo2}>{ttl ? `You can take a refund if it is not delivered within ${ttl}.` : "You can take a refund if it is not delivered in time."}</FlowStep>
+          </ul>
+          <p className="text-[13px] text-text-secondary">
+            <InlineWordmark /> never sees your request: it is sealed in this browser.
+          </p>
 
-            {quote?.isError && (
-              <Notice tone="danger" title="The price could not be read">
-                The chain did not respond.
-                <RetryButton onClick={() => void quote.refetch()} />
-              </Notice>
-            )}
-            {vault.isError && !vault.data && (
-              <Notice tone="danger" title="The state of this business could not be read">
-                The chain did not respond.
-                <RetryButton onClick={() => void vault.refetch()} />
-              </Notice>
-            )}
-            {sellable === false && (
-              <Notice tone="warning" title="This business is not selling yet">
-                Orders open once its loan is funded.
-              </Notice>
-            )}
+          {quote?.isError && (
+            <Notice tone="danger" title="The price could not be read">
+              The chain did not respond.
+              <RetryButton onClick={() => void quote.refetch()} />
+            </Notice>
+          )}
+          {vault.isError && !vault.data && (
+            <Notice tone="danger" title="The state of this business could not be read">
+              The chain did not respond.
+              <RetryButton onClick={() => void vault.refetch()} />
+            </Notice>
+          )}
+          {sellable === false && (
+            <Notice tone="warning" title="This business is not selling yet">
+              Orders open once its loan is funded.
+            </Notice>
+          )}
 
-            {action.phase === "refused" && (
-              <ChainActionStatus
-                phase="refused"
-                reason={action.reason}
-                hash={action.hash}
-                maySpend={action.maySpend}
-                nextStep={ORDER_NEXT_STEP}
-                refusedTitle="This order was not completed"
-              />
-            )}
+          {action.phase === "refused" && (
+            <ChainActionStatus
+              phase="refused"
+              reason={action.reason}
+              hash={action.hash}
+              maySpend={action.maySpend}
+              nextStep={ORDER_NEXT_STEP}
+              refusedTitle="This order was not completed"
+            />
+          )}
 
-            {!wallet ? (
-              <NeedsWallet verb="buy a report" noun="Buying" />
-            ) : (
-              <RequireReadyWallet>
-                {busy && step ? (
-                  <OrderProgress step={step} reached={reached} slow={action.slow} />
-                ) : (
-                  action.maySpend ? null : (
-                  <Button type="submit" size="lg" className="h-11 w-full" disabled={!canBuy}>
-                    {action.phase === "refused" ? "Try again" : priceText ? `Seal and buy for ${priceText}` : "Seal and buy"}
-                  </Button>
-                  )
-                )}
-              </RequireReadyWallet>
-            )}
-          </>
-        )}
-      </div>
+          {!wallet ? (
+            <NeedsWallet verb="buy a report" noun="Buying" />
+          ) : (
+            <RequireReadyWallet>
+              {busy && step ? (
+                <OrderProgress step={step} reached={reached} slow={action.slow} />
+              ) : (
+                action.maySpend ? null : (
+                <Button type="submit" size="lg" className="h-11 w-full" disabled={!canBuy}>
+                  {action.phase === "refused" ? "Try again" : priceText ? `Seal and buy for ${priceText}` : "Seal and buy"}
+                </Button>
+                )
+              )}
+            </RequireReadyWallet>
+          )}
+        </div>
+      )}
     </form>
   );
 }

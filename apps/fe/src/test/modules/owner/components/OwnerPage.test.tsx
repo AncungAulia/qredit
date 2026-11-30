@@ -101,7 +101,7 @@ beforeEach(() => {
 });
 
 async function fillLowerCap(user: ReturnType<typeof userEvent.setup>, value = "40") {
-  await user.click(screen.getByRole("radio", { name: /Lower the daily spending cap/ }));
+  await user.click(screen.getByRole("button", { name: /Lower the daily spending cap/ }));
   await user.type(screen.getByLabelText("New daily cap"), value);
 }
 
@@ -161,10 +161,13 @@ test("the console shows the current rules read from the vault", () => {
 test("Close is confirmed as irreversible and needs no field; Rotate asks for both keys", async () => {
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Close the business/ }));
+  await user.click(screen.getByRole("button", { name: /Close the business/ }));
   expect(screen.getByText("This cannot be undone")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
-  await user.click(screen.getByRole("radio", { name: /Rotate the agent keys/ }));
+  // Closing the dialog clears the order; another change opens its own dialog.
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByText("This cannot be undone")).not.toBeInTheDocument());
+  await user.click(screen.getByRole("button", { name: /Rotate the agent keys/ }));
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
   await user.click(screen.getByLabelText("New spending key"));
   await user.paste("0x00000000000000000000000000000000000000c1");
@@ -182,27 +185,30 @@ test("the claim card shows the owner share and the rule that releases it", () =>
 });
 
 test("the signing buttons stay off until the order is complete", async () => {
+  const user = userEvent.setup();
   render(<OwnerPage />);
+  expect(screen.queryByRole("button", { name: "Sign with QoreX" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /Lower the daily spending cap/ }));
+  expect(await screen.findByRole("dialog", { name: "Lower the daily spending cap" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
-  await fillLowerCap(userEvent.setup());
+  await user.type(screen.getByLabelText("New daily cap"), "40");
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
 });
 
-test("a widening kind during the loan says it is locked and cannot be signed", async () => {
-  const user = userEvent.setup();
+test("during the loan the widening changes are shown locked and cannot be opened", () => {
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Raise the daily spending cap/ }));
-  await user.type(screen.getByLabelText("New daily cap"), "80");
-  expect(screen.getByText(/refuses this change until then/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Paste a CLI signature" })).toBeDisabled();
+  expect(screen.getByText("Available after the loan is repaid")).toBeInTheDocument();
+  for (const name of [/Raise the daily spending cap/, /Raise a supplier limit/, /Add a supplier/]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+  expect(screen.getByRole("button", { name: /Lower the daily spending cap/ })).toBeEnabled();
 });
 
 test("once the loan is repaid a widening kind carries no lock note and can be signed", async () => {
   rules.data = { ...(rules.data as object), state: "Repaid" };
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Raise the daily spending cap/ }));
+  await user.click(screen.getByRole("button", { name: /Raise the daily spending cap/ }));
   await user.type(screen.getByLabelText("New daily cap"), "80");
   expect(screen.queryByText(/refuses this change until then/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
@@ -212,7 +218,7 @@ test("a change the vault would refuse anyway is stopped before signing, with a p
   rules.data = { ...(rules.data as object), paused: true };
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Pause the agent/ }));
+  await user.click(screen.getByRole("button", { name: /Pause the agent/ }));
   expect(screen.getByText("The agent is already paused.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
 });
@@ -285,9 +291,9 @@ test("with a test wallet the owner confirms, the order is applied and the result
   await waitFor(() => expect(actions.apply).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ nonce: 4n }), SIG));
   expect(await screen.findByText("Daily cap lowered to 40.00 fUSD")).toBeInTheDocument();
   expect(toast.success).toHaveBeenCalled();
-  // The form starts over, so the order just applied is not offered again against the new rules.
-  expect(screen.getByRole("radio", { name: /Lower the daily spending cap/ })).toHaveAttribute("aria-checked", "false");
-  expect(screen.queryByLabelText("New daily cap")).not.toBeInTheDocument();
+  // The form starts over and its dialog closes, so the order just applied is not offered again against the new rules.
+  await waitFor(() => expect(screen.queryByLabelText("New daily cap")).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: /Lower the daily spending cap/ })).toBeEnabled();
 });
 
 test("the CLI path shows the text to sign and refuses a signature that cannot be read", async () => {
@@ -356,7 +362,7 @@ test("an ended loan says the share and the bond went to lenders", () => {
 test("Rotate refuses a key that is the owner payout address before signing", async () => {
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Rotate the agent keys/ }));
+  await user.click(screen.getByRole("button", { name: /Rotate the agent keys/ }));
   await user.click(screen.getByLabelText("New spending key"));
   await user.paste("0x00000000000000000000000000000000000000cc");
   await user.click(screen.getByLabelText("New operator key"));
@@ -370,7 +376,7 @@ test("Close is applied through a destructive confirmation", async () => {
   actions.build.mockResolvedValue(built({ order: { kind: 8, target: "0x0000000000000000000000000000000000000000", value: 0n, nonce: 4n, expiry: 1_800_000_000n } }));
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Close the business/ }));
+  await user.click(screen.getByRole("button", { name: /Close the business/ }));
   await user.click(screen.getByRole("button", { name: "Sign with QoreX" }));
   await user.click(await screen.findByRole("button", { name: "Apply order" }));
   const dialog = await screen.findByRole("alertdialog");
