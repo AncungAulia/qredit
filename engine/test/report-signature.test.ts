@@ -51,6 +51,11 @@ describe("a signed delivery", () => {
     let tick = NOW;
     await expectSigned(setup({ auth: signRequest(), required: true, now: () => tick++ }));
   });
+  test("reads the key of the operator that delivers, not of the address as the API writes it", async () => {
+    const t = setup({ signReport: async (r) => ({ ...signReportWith(r), signer: `0x${OPERATOR.slice(2).toUpperCase()}` }) });
+    await expectSigned(t);
+    expect(t.calls.keyReads).toEqual([OPERATOR]);
+  });
   test("two temporary failures and then a signature: signed on the third attempt", async () => {
     let n = 0;
     const t = setup({ signReport: async (r) => { if (++n < 3) throw new ApiError(503, "try again"); return signReportWith(r); } });
