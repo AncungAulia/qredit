@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import { LOGO_ART } from "@/config/wordmark";
 import { gsap, MOTION_OK } from "@/lib/gsap";
 import { INTRO_DONE, INTRO_LIFT } from "@/lib/intro";
@@ -8,55 +8,68 @@ import { INTRO_DONE, INTRO_LIFT } from "@/lib/intro";
 const MARK = LOGO_ART.paths[0];
 
 // The Corner Q inside the logo art (measured box 0..15.62 x 0.16..15.78) and its centre. The view box is a square
-// around that centre, so the Q turns about the middle of its own box.
+// around that centre, so the Q turns and is swept about the middle of its own box.
 const CX = 7.81;
 const CY = 7.97;
 const HALF = 8.3;
 const VIEW_BOX = `${CX - HALF} ${CY - HALF} ${HALF * 2} ${HALF * 2}`;
-/** Each quarter piece runs this far past the centre lines, so the pieces overlap and no seam shows between them. */
-const OVERLAP = 0.35;
 
-/** The ring's three quarters in drawing order (bottom-left, top-left, top-right), then the hard corner. */
-const QUARTERS = [
-  { id: "bl", x: -1, y: CY - OVERLAP, w: CX + 1 + OVERLAP, h: 10 },
-  { id: "tl", x: -1, y: -1, w: CX + 1 + OVERLAP, h: CY + 1 + OVERLAP },
-  { id: "tr", x: CX - OVERLAP, y: -1, w: 10, h: CY + 1 + OVERLAP },
-];
-const CORNER = { id: "br", x: CX - OVERLAP, y: CY - OVERLAP, w: 10, h: 10 };
-
-/** Evensix's loader curve for the turn: a slow start and a soft landing (the exit plays it backward). */
+/** Evensix's loader curve: a slow start and a soft landing (the exit plays the entrance backward). */
 const TURN_IN = "cubic-bezier(0.56, 0, 0.46, 1)";
 
-const layer = "absolute inset-0 h-full w-full";
-const centred: CSSProperties = { transformOrigin: "50% 50%" };
-
-/** One quarter of the Q, cut once by a static clip; it then only moves, so the GPU composites it without repainting. */
-function Piece({ part, attr }: { part: typeof CORNER; attr: string }) {
+/** The plain Q, filling its box. */
+function Q(props: ComponentProps<"svg">) {
   return (
-    <svg {...{ [attr]: "" }} viewBox={VIEW_BOX} className={`${layer} opacity-0 will-change-transform`} style={centred}>
-      <clipPath id={`intro-${part.id}`}>
-        <rect x={part.x} y={part.y} width={part.w} height={part.h} />
-      </clipPath>
-      {/* The clip sits on a group: on the path it would move with the path's own transform. */}
-      <g clipPath={`url(#intro-${part.id})`}>
-        <path transform={MARK.transform} d={MARK.d} fillRule="evenodd" fill="currentColor" />
-      </g>
+    <svg viewBox={VIEW_BOX} {...props}>
+      <path transform={MARK.transform} d={MARK.d} fillRule="evenodd" fill="currentColor" />
     </svg>
   );
 }
 
 /**
+ * One half of the clock wipe. A static clip keeps it to its half of the box; inside, a half-box "window" turns about the
+ * centre of the box and sweeps into that half, while the Q inside the window turns the other way, so the Q stays still
+ * and only the edge of the sweep moves. Only transforms change, so the GPU runs it without repainting (an animated SVG
+ * mask had stuttered on slower machines).
+ * - "left": the window starts as the right half and sweeps the left half from 6 o'clock to 12.
+ * - "right": the window starts as the left half and sweeps the right half from 12 o'clock to 6.
+ */
+function SweepHalf({ side }: { side: "left" | "right" }) {
+  const left = side === "left";
+  return (
+    <div
+      data-sweep-half={side}
+      className="absolute inset-0"
+      // The left half is clipped exactly at the centre line, so nothing of its window shows before the sweep starts.
+      // The right half reaches half a pixel past it, under the finished left half, so no hairline shows between them.
+      style={{ clipPath: left ? "inset(0 50% 0 0)" : "inset(0 0 0 calc(50% - 0.5px))" }}
+    >
+      <div
+        data-sweep-window={side}
+        className="absolute top-0 h-full w-1/2 overflow-hidden will-change-transform"
+        style={left ? { left: "50%", transformOrigin: "0% 50%" } : { left: 0, transformOrigin: "100% 50%" }}
+      >
+        <div
+          data-sweep-content={side}
+          className="absolute top-0 h-full w-[200%] will-change-transform"
+          style={{ left: left ? "-100%" : 0, transformOrigin: "50% 50%" }}
+        >
+          <Q className="h-full w-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * The intro, after the Evensix loader: only the Corner Q, centred on the page white.
- * - In: the whole Q turns from 60 degrees to rest and grows a little, while its ring's three quarters grow out of the
- *   centre and turn into place one after another, and the hard corner grows out and clicks in. Nothing fades.
- * - A short hold.
- * - Out: the entrance played backward, a little quicker: the corner goes first, the quarters shrink and turn back in
- *   reverse order, and the Q turns back to 60 degrees.
+ * - In: the Q is revealed by a clock wipe that starts at 6 o'clock and sweeps round clockwise (left half, then right
+ *   half, so the hard corner comes last), while the whole mark turns from 60 degrees to rest and grows a little.
+ * - A short hold on the plain logo shape.
+ * - Out: the entrance played backward, a little quicker: the sweep winds back to 6 o'clock as the Q turns back.
  * - Then the cover lifts with a curved lower edge while the hero builds underneath (Hero listens for INTRO_LIFT).
- *
- * Everything that moves is a transform or opacity on its own layer, so the GPU runs it without repainting (an animated
- * SVG mask had stuttered on slower machines). It plays on every load and cannot be skipped. With reduced motion the Q
- * shows still, holds, and the cover fades out.
+ * Nothing fades. It plays on every load and cannot be skipped. With reduced motion the Q shows still, holds, and the
+ * cover fades out.
  */
 export function Intro() {
   const cover = useRef<HTMLDivElement>(null);
@@ -76,10 +89,13 @@ export function Intro() {
       window.dispatchEvent(new Event(INTRO_DONE));
     };
 
+    const sweep = q("[data-sweep]");
+    const whole = q("[data-q-whole]");
+
     if (!window.matchMedia(MOTION_OK).matches) {
       const still = gsap
         .timeline()
-        .set(q("[data-q-whole]"), { autoAlpha: 1 })
+        .set(whole, { autoAlpha: 1 })
         .call(lift, undefined, 1.1)
         .to(el, { autoAlpha: 0, duration: 0.3, ease: "none" }, 1.1)
         .call(done);
@@ -88,36 +104,51 @@ export function Intro() {
       };
     }
 
-    const pieces = q("[data-q-quarter], [data-q-corner]");
-    const whole = q("[data-q-whole]");
+    // The sweep angle, 0 to 360 degrees clockwise from 6 o'clock: the first half turns the left window, the second the
+    // right one; each window's content turns back by the same amount so the Q itself stays put.
+    const setLeft = gsap.quickSetter(q("[data-sweep-window=left]"), "rotate", "deg");
+    const setLeftQ = gsap.quickSetter(q("[data-sweep-content=left]"), "rotate", "deg");
+    const setRight = gsap.quickSetter(q("[data-sweep-window=right]"), "rotate", "deg");
+    const setRightQ = gsap.quickSetter(q("[data-sweep-content=right]"), "rotate", "deg");
+    const leftWindow = q("[data-sweep-window=left]")[0];
+    const leftDone = q("[data-sweep-left-done]")[0];
+    const rightHalf = q("[data-sweep-half=right]")[0];
+    const sweepBox = q("[data-sweep]")[0];
+    const angle = { a: 0 };
+    const draw = () => {
+      const first = Math.min(angle.a, 180);
+      const second = Math.max(angle.a - 180, 0);
+      setLeft(first);
+      setLeftQ(-first);
+      setRight(second);
+      setRightQ(-second);
+      const swept = angle.a >= 180;
+      leftWindow.style.visibility = swept ? "hidden" : "visible";
+      leftDone.style.visibility = swept ? "visible" : "hidden";
+      // The right half reaches half a pixel past the centre line, so it stays hidden until its own sweep begins.
+      rightHalf.style.visibility = second > 0.01 ? "visible" : "hidden";
+      // At 0 degrees nothing is revealed yet, so nothing is drawn at all (no sliver of a window edge).
+      sweepBox.style.visibility = angle.a <= 0.01 ? "hidden" : "visible";
+    };
+    draw();
 
     // The entrance, built once and never played on its own: the main timeline scrubs it forward to bring the Q in, and
-    // backward to take it out, so the exit is the entrance in reverse. Nothing fades: the pieces are opaque and grow
-    // from nothing.
+    // backward to take it out.
     const enter = gsap.timeline({ paused: true });
     enter
-      // The whole mark turns from 60 degrees to rest and grows a little, Evensix's in-curve.
-      .fromTo(q("[data-q]"), { rotate: 60, scale: 0.82 }, { rotate: 0, scale: 1, duration: 0.75, ease: TURN_IN }, 0)
-      // Each quarter of the ring grows out of the centre while it turns into place.
-      .fromTo(
-        q("[data-q-quarter]"),
-        { rotate: -65, scale: 0 },
-        { rotate: 0, scale: 1, duration: 0.5, stagger: 0.12, ease: "power3.out" },
-        0.05,
-      )
-      // The hard corner grows out and clicks in with a small overshoot.
-      .fromTo(q("[data-q-corner]"), { scale: 0 }, { scale: 1, duration: 0.42, ease: "back.out(2.6)" }, 0.48);
+      .fromTo(q("[data-q]"), { rotate: 60, scale: 0.86 }, { rotate: 0, scale: 1, duration: 0.85, ease: TURN_IN }, 0)
+      .fromTo(angle, { a: 0 }, { a: 360, duration: 0.85, ease: "power2.inOut", onUpdate: draw }, 0);
     const IN = enter.duration();
 
     const tl = gsap.timeline({ paused: true });
-    tl.set(pieces, { autoAlpha: 1 }, 0)
+    tl.set(sweep, { autoAlpha: 1 }, 0)
       .add(enter.tweenFromTo(0, IN, { ease: "none" }), 0)
-      // Whole: the pieces give way to the plain logo shape for the hold, so no edge of the cut is left.
+      // Whole: the plain logo shape takes over for the hold, so no edge of the halves is left.
       .set(whole, { autoAlpha: 1 }, IN)
-      .set(pieces, { autoAlpha: 0 }, IN)
-      // Out: the same pieces again, and the entrance played backward, a little quicker.
+      .set(sweep, { autoAlpha: 0 }, IN)
+      // Out: the sweep again, and the entrance played backward, a little quicker.
       .addLabel("out", IN + 0.5)
-      .set(pieces, { autoAlpha: 1 }, "out")
+      .set(sweep, { autoAlpha: 1 }, "out")
       .set(whole, { autoAlpha: 0 }, "out")
       .add(enter.tweenFromTo(IN, 0, { duration: 0.7, ease: "none" }), "out")
       // Then the curtain: the cover lifts with a curved lower edge while the hero builds.
@@ -163,14 +194,21 @@ export function Intro() {
       className="fixed inset-0 z-[70] hidden place-items-center bg-bg text-text-primary will-change-transform"
     >
       <div className="relative size-[clamp(84px,9vw,120px)]">
-        <div data-q className={`${layer} will-change-transform`} style={centred}>
-          {QUARTERS.map((part) => (
-            <Piece key={part.id} part={part} attr="data-q-quarter" />
-          ))}
-          <Piece part={CORNER} attr="data-q-corner" />
-          <svg data-q-whole viewBox={VIEW_BOX} className={`${layer} opacity-0`}>
-            <path transform={MARK.transform} d={MARK.d} fillRule="evenodd" fill="currentColor" />
-          </svg>
+        <div data-q className="absolute inset-0 will-change-transform" style={{ transformOrigin: "50% 50%" }}>
+          <div data-sweep className="absolute inset-0 opacity-0">
+            <SweepHalf side="left" />
+            {/* Once the left half is swept, a still left half of the Q takes its place: the turning window's edge
+                would otherwise leave a hairline on the centre line while the right half is swept. */}
+            <div
+              data-sweep-left-done
+              className="absolute inset-0 invisible"
+              style={{ clipPath: "inset(0 calc(50% - 0.5px) 0 0)" }}
+            >
+              <Q className="h-full w-full" />
+            </div>
+            <SweepHalf side="right" />
+          </div>
+          <Q className="absolute inset-0 h-full w-full opacity-0" data-q-whole />
         </div>
       </div>
       {/* The curved lower edge that stretches as the cover lifts, like a drop being pulled up. */}
