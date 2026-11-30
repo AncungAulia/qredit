@@ -189,7 +189,7 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
 }
 
 /** The review of a v2 delivery: the sticky bar until its end, then a note on how the sale ended. */
-function ReviewPanel({ order, business, now, canAct }: Loaded & { now: number; canAct: boolean }) {
+function ReviewPanel({ order, business, now, canAct, opened }: Loaded & { now: number; canAct: boolean; opened: boolean }) {
   const ended = order.status === "settled" || order.status === "rejected";
   const endTx = useReviewEndTxQuery(order.vault, order.orderId, order.status === "rejected" ? "rejected" : "settled", order.placedBlock, ended);
   const tx = endTx.data ? <TxLink hash={endTx.data} /> : null;
@@ -218,7 +218,7 @@ function ReviewPanel({ order, business, now, canAct }: Loaded & { now: number; c
     return <Notice tone="info">The review ended without a rejection, so the sale settles and {business.name} is paid.</Notice>;
   }
   if (!canAct) return null;
-  return <ReviewActions order={{ ...order, reviewEnds: order.reviewEnds }} business={business} now={now} />;
+  return <ReviewActions order={{ ...order, reviewEnds: order.reviewEnds }} business={business} now={now} opened={opened} />;
 }
 
 function OpenedHeadAction({ opened, vault, orderId }: { opened: OpenedReport | null; vault: Hex; orderId: string }) {
@@ -439,7 +439,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
           opened: keyCheck,
         }}
       />
-      <ReviewPanel order={order} business={business} now={now} canAct={canAct} />
+      <ReviewPanel order={order} business={business} now={now} canAct={canAct} opened={opened !== null} />
       {card}
     </div>
   );

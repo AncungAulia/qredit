@@ -137,7 +137,7 @@ function RulesCard({ rules }: { rules: Rules }) {
     ["Agent keys", `${shortAddress(rules.spender)}, ${shortAddress(rules.operator)}`],
   ];
   return (
-    <section aria-labelledby="owner-rules" className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:p-6 xl:sticky xl:top-[100px]">
+    <section aria-labelledby="owner-rules" className="flex flex-col gap-4 rounded-3xl bg-surface p-5 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 id="owner-rules" className="text-xl font-medium text-text-primary">
           Current rules
@@ -251,7 +251,8 @@ function Console({ owned, qorexAddress }: { owned: Business[]; qorexAddress: str
                 }
               />
             </section>
-            <div className="flex flex-col gap-6">
+            {/* The rules and the share stay in view together beside the order form. */}
+            <div className="flex flex-col gap-6 xl:sticky xl:top-[100px] xl:self-start">
               <RulesCard rules={rules.data} />
               <OwnerClaimCard business={business} rules={rules.data} canSend={testWalletOf(session) !== null} />
             </div>

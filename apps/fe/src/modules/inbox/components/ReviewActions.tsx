@@ -15,6 +15,8 @@ type Props = {
   business: Pick<Business, "name"> & Partial<Pick<Business, "ended">>;
   /** The current time in milliseconds, from the page's ticking clock. */
   now: number;
+  /** Whether the buyer has opened the report: Accept and Reject wait until it has been read. */
+  opened: boolean;
 };
 
 const NEXT = { text: "Check your inbox before trying again.", label: "Open the inbox", href: "/inbox" };
@@ -32,7 +34,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
  * The sticky review bar of a delivered v2 report (glass pill from tablet up, glass card on a phone) with Accept and
  * Reject. Both ask first through ChainAction; Reject shows the refund read from the vault before anything is sent.
  */
-export function ReviewActions({ order, business, now }: Props) {
+export function ReviewActions({ order, business, now, opened }: Props) {
   const [open, setOpen] = useState<"accept" | "reject" | null>(null);
   // The backend lists the Settled or Rejected event a few seconds after the transaction, so the order still reads
   // as in review for a moment; once the buyer has decided, the bar goes away at once.
@@ -63,7 +65,9 @@ export function ReviewActions({ order, business, now }: Props) {
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-[15px] font-medium text-text-primary tabular-nums">{`Review this report · ${formatTimeLeft(order.reviewEnds, now)}`}</p>
             <p className="text-[13px] leading-snug text-text-secondary">
-              {back === undefined || kept === null ? (
+              {!opened ? (
+                "Open the report below to accept or reject it. Silence counts as accepted."
+              ) : back === undefined || kept === null ? (
                 "Rejecting refunds the price less what the business already paid its suppliers. Silence counts as accepted."
               ) : (
                 <>
@@ -79,10 +83,10 @@ export function ReviewActions({ order, business, now }: Props) {
               setFrozen(live ?? null);
               setOpen("reject");
             }}
-            disabled={live === undefined || ended}>
+            disabled={!opened || live === undefined || ended}>
             Reject
           </Button>
-          <Button type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={ended}>
+          <Button type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!opened || ended}>
             Accept report
           </Button>
         </div>
