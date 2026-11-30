@@ -88,7 +88,8 @@ export function Hero() {
         .fromTo(
           document.querySelectorAll("[data-hero-nav]"),
           { y: -14, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.07, ease: "power3.out" },
+          // The whole bar comes down together (no left-to-right wave).
+          { y: 0, autoAlpha: 1, duration: 0.6, ease: "power3.out" },
           0.32,
         )
         .fromTo(
