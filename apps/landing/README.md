@@ -21,7 +21,9 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 | Hero | Glass coins move at different depths as the hero scrolls away; the headline fades |
 | Hero carousel | A curved row of tiles drifts and speeds up with the scroll velocity |
 | Statement | Letters turn from grey to black in reading order as the section scrolls |
-| Sections | Content fades in with a small rise the first time it enters the viewport |
+| Headings | Words slide up from behind a mask one by one, then the text below slides up and fades in (`RevealText`, `MaskedWords`); it reverses when scrolling back above |
+| Step images | Open with the scroll from a smaller rounded window while the picture settles from a slight zoom (`ClipReveal`, clip-path, scrubbed) |
+| Cards and panels | Fade in with a small rise the first time they enter the viewport (`Reveal`) |
 | Finale | The sky drifts slowly against the scroll |
 | Scrollbar | The native bar is hidden (its gutter shows white beside the sky); a thin thumb floats over the page, shows while scrolling and can be dragged |
 

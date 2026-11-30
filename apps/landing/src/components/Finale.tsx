@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { appUrl, GITHUB_URL, PROOF_URL, QORECHAIN_DOCS_URL } from "@/config/site";
 import { LOGO_ART } from "@/config/wordmark";
 import { LinkButton } from "@/components/LinkButton";
+import { MaskedWords, RevealText } from "@/components/motion";
 import { Wordmark } from "@/components/Wordmark";
 import { gsap, MOTION_OK } from "@/lib/gsap";
 
@@ -60,20 +61,20 @@ export function Finale() {
         aria-hidden
         className="absolute inset-x-0 top-0 -z-10 h-[34%] bg-[linear-gradient(180deg,#fdfdfc_0%,rgba(253,253,252,0.85)_30%,rgba(253,253,252,0)_100%)]"
       />
-      <div className="mx-auto flex max-w-[960px] flex-col items-center gap-5 px-4 pt-[360px] pb-24 text-center md:pt-[540px] md:pb-[100px]">
+      <RevealText start="top 75%" className="mx-auto flex max-w-[960px] flex-col items-center gap-5 px-4 pt-[360px] pb-24 text-center md:pt-[540px] md:pb-[100px]">
         <h2 className="text-[40px] leading-[1.05] font-semibold tracking-[-1.4px] text-[#fafaf9] [text-shadow:0_2px_24px_rgba(11,42,74,0.25)] md:text-[64px] md:tracking-[-2.2px]">
-          Lend to an agent business.
+          <MaskedWords text="Lend to an agent business." />
         </h2>
-        <p className="max-w-[460px] text-base leading-normal text-white/90 md:text-lg">
+        <p data-rv-item className="max-w-[460px] text-base leading-normal text-white/90 md:text-lg">
           Pick a business, read its rules, and fund its next order. Runs on the QoreChain testnet with test tokens.
         </p>
-        <div className="flex flex-wrap justify-center gap-3 pt-2">
+        <div data-rv-item className="flex flex-wrap justify-center gap-3 pt-2">
           <LinkButton href={appUrl()}>Open the app</LinkButton>
           <LinkButton href={PROOF_URL} variant="light">
             Read the proof
           </LinkButton>
         </div>
-      </div>
+      </RevealText>
 
       <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 pt-16 pb-12 text-white md:px-8 xl:px-0">
         <div className="flex flex-col justify-between gap-10 md:flex-row">

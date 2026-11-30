@@ -42,6 +42,13 @@ test("the proof panel links to the attacks recorded on the live vault", () => {
   );
 });
 
+test("masked headings are read whole, with the spaces between their words", () => {
+  render(<Home />);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Credit for AI agents, enforced on chain.");
+  expect(screen.getByRole("heading", { name: "One loan, four rules the chain keeps" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Lenders fund the vault" })).toBeInTheDocument();
+});
+
 test("the statement reads as one sentence and the claims match vault v2", () => {
   render(<Home />);
   const statement = screen.getByRole("region", { name: "What Qredit is" });

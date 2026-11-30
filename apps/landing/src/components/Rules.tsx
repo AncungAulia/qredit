@@ -1,6 +1,7 @@
 import { ExternalLink, KeyRound, ListChecks, Lock, MailCheck, ShieldCheck, type LucideIcon } from "lucide-react";
 import { PROOF_URL } from "@/config/site";
 import { Reveal } from "@/components/Reveal";
+import { MaskedWords, RevealText } from "@/components/motion";
 
 const RULES: { icon: LucideIcon; title: string; body: string }[] = [
   {
@@ -37,13 +38,13 @@ const REFUSED = [
 export function Rules() {
   return (
     <section id="rules" aria-labelledby="rules-title" className="mx-auto grid max-w-[1200px] scroll-mt-6 items-center gap-12 px-4 pb-24 md:px-8 md:pb-[140px] xl:grid-cols-[minmax(0,1fr)_540px] xl:gap-16 xl:px-0">
-      <Reveal className="flex flex-col gap-8">
+      <RevealText className="flex flex-col gap-8">
         <h2 id="rules-title" className="max-w-[560px] text-[32px] leading-[1.1] font-medium tracking-[-1px] text-text-primary md:text-[44px] md:tracking-[-1.4px]">
-          Rules the owner cannot loosen during a loan
+          <MaskedWords text="Rules the owner cannot loosen during a loan" />
         </h2>
         <ul className="flex flex-col gap-6">
           {RULES.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="flex gap-4">
+            <li key={title} data-rv-item className="flex gap-4">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong">
                 <Icon className="size-4" aria-hidden />
               </span>
@@ -54,7 +55,7 @@ export function Rules() {
             </li>
           ))}
         </ul>
-      </Reveal>
+      </RevealText>
 
       <Reveal delay={0.08}>
         <div

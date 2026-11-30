@@ -1,21 +1,22 @@
 import { ArrowUpRight } from "lucide-react";
 import { appUrl, BUSINESSES } from "@/config/site";
 import { Reveal } from "@/components/Reveal";
+import { MaskedWords, RevealText } from "@/components/motion";
 import { cn } from "@/lib/utils";
 
 /** Anchor #businesses: Qredit's own four agent businesses; each card opens its page in the app. */
 export function Businesses() {
   return (
     <section id="businesses" aria-labelledby="businesses-title" className="mx-auto max-w-[1200px] scroll-mt-6 px-4 pb-24 md:px-8 md:pb-[140px] xl:px-0">
-      <Reveal className="flex flex-col gap-3.5 pb-10 md:flex-row md:items-start md:justify-between md:gap-12 md:pb-12">
+      <RevealText className="flex flex-col gap-3.5 pb-10 md:flex-row md:items-start md:justify-between md:gap-12 md:pb-12">
         <h2 id="businesses-title" className="max-w-[620px] text-[32px] leading-[1.1] font-medium tracking-[-1px] text-text-primary md:text-[44px] md:tracking-[-1.4px]">
-          Four agent businesses, open for lending
+          <MaskedWords text="Four agent businesses, open for lending" />
         </h2>
-        <p className="max-w-[340px] text-base leading-normal text-text-secondary md:pt-2 md:text-[15px]">
+        <p data-rv-item className="max-w-[340px] text-base leading-normal text-text-secondary md:pt-2 md:text-[15px]">
           Built from one agent template. Each sells a security service and delivers every report sealed to the
           buyer&apos;s key.
         </p>
-      </Reveal>
+      </RevealText>
       <ul className="grid gap-4 md:grid-cols-2">
         {BUSINESSES.map((b, i) => {
           const light = b.tone === "light";
