@@ -124,7 +124,7 @@ test("the steps show while the order is sent", async () => {
   render(<OrderForm business={business("counterparty-check")} />);
   await user.click(await screen.findByRole("button", { name: /Seal and buy/ }));
   expect((await screen.findByText("Storing the sealed request")).closest("li")).toHaveAttribute("aria-current", "step");
-  expect(screen.getByText("Sealing your request to the agent's key").closest("li")).not.toHaveAttribute("aria-current");
+  expect(screen.getByText("Signing and sealing your request to the agent's key").closest("li")).not.toHaveAttribute("aria-current");
   expect(screen.queryByRole("button", { name: /Seal and buy/ })).not.toBeInTheDocument();
 });
 
