@@ -4,8 +4,9 @@ The landing page at qredit.fun. Next.js (App Router, static), Tailwind 4 and Gei
 `Landing` in `design/qredit.pen` (desktop, tablet and phone).
 
 ```bash
-bun run dev        # http://localhost:3100
+bun run dev        # http://localhost:3100 (dev mode: animations can stutter here)
 bun run build
+bun run preview    # production build on http://localhost:3101, beside dev (own .next-preview folder)
 bun run test
 ```
 
