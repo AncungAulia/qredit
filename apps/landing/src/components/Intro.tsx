@@ -13,6 +13,14 @@ const CX = 7.81;
 const CY = 7.97;
 const HALF = 8.3;
 const VIEW_BOX = `${CX - HALF} ${CY - HALF} ${HALF * 2} ${HALF * 2}`;
+/**
+ * The sweep works in a box 40 % larger on each side than the Q's: its hard corner reaches about 11 units from the
+ * centre, past the Q's own box once the sweep frame is turned to start at the slit, and would only appear at the end.
+ * The view box grows by the same factor, so the Q inside is drawn at the same size.
+ */
+const SWEEP_GROW = 1.4;
+const SWEEP_HALF = HALF * SWEEP_GROW;
+const SWEEP_VIEW_BOX = `${CX - SWEEP_HALF} ${CY - SWEEP_HALF} ${SWEEP_HALF * 2} ${SWEEP_HALF * 2}`;
 
 /**
  * Where the sweep starts: the Q's slit, which runs from the counter to the hard corner at 45 degrees (about half past
@@ -62,7 +70,7 @@ function SweepHalf({ side }: { side: "left" | "right" }) {
           className="absolute top-0 h-full w-[200%] will-change-transform"
           style={{ left: left ? "-100%" : 0, transformOrigin: "50% 50%" }}
         >
-          <Q className="h-full w-full" />
+          <Q viewBox={SWEEP_VIEW_BOX} className="h-full w-full" />
         </div>
       </div>
     </div>
@@ -203,7 +211,11 @@ export function Intro() {
     >
       <div className="relative size-[clamp(84px,9vw,120px)]">
         <div data-q className="absolute inset-0 will-change-transform" style={{ transformOrigin: "50% 50%" }}>
-          <div data-sweep className="absolute inset-0 opacity-0" style={{ transform: `rotate(${-START}deg)` }}>
+          <div
+            data-sweep
+            className="absolute opacity-0"
+            style={{ inset: `${(-(SWEEP_GROW - 1) / 2) * 100}%`, transform: `rotate(${-START}deg)` }}
+          >
             <SweepHalf side="left" />
             {/* Once the left half is swept, a still left half of the Q takes its place: the turning window's edge
                 would otherwise leave a hairline on the centre line while the right half is swept. */}
@@ -212,7 +224,7 @@ export function Intro() {
               className="absolute inset-0 invisible"
               style={{ clipPath: "inset(0 calc(50% - 0.5px) 0 0)" }}
             >
-              <Q className="h-full w-full" style={{ transform: `rotate(${START}deg)` }} />
+              <Q viewBox={SWEEP_VIEW_BOX} className="h-full w-full" style={{ transform: `rotate(${START}deg)` }} />
             </div>
             <SweepHalf side="right" />
           </div>
