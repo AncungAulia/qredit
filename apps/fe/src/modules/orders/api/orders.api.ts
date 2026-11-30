@@ -97,12 +97,16 @@ export async function placeOrder(
   const resolve = createRecipientResolver({ rest: restUrl(), chainId: env.chainId, card: fetchCard });
   const recipient = await beforePayment(() => withLimit(resolve(business.spender), RECIPIENT_LIMIT_MS));
   if (!recipient) throw new TxFailed(null, NOT_SEALABLE_SENTENCE);
-  // The request is signed by the account that will send the buy, and checked with that account's key on chain, before
-  // anything is sealed, posted or paid. A signature that does not pass stops the order here.
-  const auth = await beforePayment(() => signRequest({ session, buyer: signer.address, vault, serviceId, input }));
+  // One object holds what the order asks for. It is the only source of what is signed and of what is sealed, so the two
+  // cannot differ. The request is signed by the account that will send the buy, and checked with that account's key on
+  // chain, before anything is sealed, posted or paid. A signature that does not pass stops the order here.
+  const request = Object.freeze({ serviceId, input });
+  const auth = await beforePayment(() => signRequest({ session, buyer: signer.address, vault, request }));
+  // A consistency check only: the signer was read from this same session snapshot, which does not change while the order
+  // runs (a wallet locked, forgotten or replaced meanwhile does not alter it), so a difference here would be a bug.
   const sameBuyer = (address: string) => address.toLowerCase() === signer.address.toLowerCase();
   if (!sameBuyer(requireSigner(session).address)) throw new TxFailed(null, NOT_PAID_SENTENCE);
-  const text = sealRequest({ body: { v: 1, serviceId, input, auth }, vault, recipient, chainId: env.chainId });
+  const text = await beforePayment(async () => sealRequest({ body: { v: 1, ...request, auth }, vault, recipient, chainId: env.chainId }));
 
   onProgress("posting");
   const hash = await postRequest(text);
@@ -111,7 +115,7 @@ export async function placeOrder(
   onProgress("window");
   // The window, the approval and the buy run under one lock of the account, so no other action slips between them.
   const { hash: buyTx, receipt } = await act(session, [FUSD_ADDRESS, vault], async (locked) => {
-    // The buy must come from the account that signed the request.
+    // The same consistency check, repeated here under the lock, before anything is approved or bought.
     if (!sameBuyer(locked.address)) throw new TxFailed(null, NOT_PAID_SENTENCE);
     // Read again right before the approval: the allowance may have changed since the form was opened.
     const allowance = await beforePayment(() => readFusdAllowance(locked.address, vault));
@@ -120,7 +124,7 @@ export async function placeOrder(
       await locked.send(FUSD_ADDRESS, encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [vault, price] }));
     }
     onProgress("buying");
-    return locked.sendForReceipt(vault, encodeFunctionData({ abi: LOAN_VAULT_ABI, functionName: "buy", args: [BigInt(serviceId), hash] }));
+    return locked.sendForReceipt(vault, encodeFunctionData({ abi: LOAN_VAULT_ABI, functionName: "buy", args: [BigInt(request.serviceId), hash] }));
   });
   const orderId = orderIdOf(vault, buyTx, receipt);
   onProgress("placed");

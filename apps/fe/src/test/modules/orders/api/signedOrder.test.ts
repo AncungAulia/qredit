@@ -47,6 +47,7 @@ import { hexToQor } from "@qredit/qore/address";
 import { checkAuth, requestText } from "@qredit/qore/signed";
 import { ApiError } from "@/lib/apiClient";
 import type { Business } from "@/lib/schemas";
+import { MAX_INPUT } from "@qredit/qore/seal-shared";
 import { LOAD_LIMIT_MS } from "@/lib/limit";
 import { KEY_READ_LIMIT_MS, KEY_UNREADABLE_SENTENCE, NOT_SIGNED_SENTENCE } from "@/modules/orders/api/signRequest";
 import { NOT_PAID_SENTENCE, placeOrder, RECIPIENT_LIMIT_MS } from "@/modules/orders/api/orders.api";
@@ -324,16 +325,6 @@ describe("a request that cannot be signed and checked stops before anything is s
     expect(post).toHaveBeenCalledTimes(1);
     expect(sendForReceipt).toHaveBeenCalledTimes(1);
   });
-
-  test("nothing secret reaches an error, a log or the chain read", async () => {
-    chain[qor] = reply({}, 500);
-    const secrets = [Buffer.from(buyerKey.secretKey).toString("base64"), Buffer.from(buyerKey.secretKey).toString("hex")];
-    const e = (await place().catch((x: unknown) => x)) as Error;
-    const shown = JSON.stringify({ m: e.message, n: e.name, s: String(e.stack), r: (e as { reason?: string }).reason, c: String(e.cause) });
-    for (const s of secrets) expect(shown).not.toContain(s.slice(0, 40));
-    for (const spy of spies) expect(spy.mock.calls).toHaveLength(0);
-    expect(JSON.stringify(fetchFake.mock.calls)).not.toContain(secrets[0]!.slice(0, 40));
-  });
 });
 
 // Loading the signing and sealing code, and looking up the recipient, may never end. Each ends the order, before anything is sent.
@@ -436,5 +427,160 @@ describe("code that never loads", () => {
     expect(await result).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
     nothingSentOrPaid();
     expect(fetchFake).not.toHaveBeenCalled();
+  });
+});
+
+// What is signed is exactly what is sealed: the same service and the same input, character for character.
+describe("the signed values are the sealed values", () => {
+  const SERVICE = 3;
+  // Outer spaces, mixed case, a decomposed accent (e and a combining acute) and an emoji: trimming, lower-casing or normalising would change it.
+  const ODD = "  MiXed Caseé \u{1F600} 0xAbC  ";
+  const placeAs = (input: string, serviceId = SERVICE) => placeOrder(session, business, serviceId, input, () => {});
+
+  test.each([
+    ["an input with outer spaces, mixed case, a decomposed accent and an emoji", ODD],
+    ["an input of exactly the longest length", "x".repeat(MAX_INPUT)],
+    ["an input of the longest length made of two-unit characters", "\u{1F600}".repeat(MAX_INPUT / 2)],
+  ])("%s", async (_name, input) => {
+    expect(input.length).toBe(input === ODD ? ODD.length : MAX_INPUT);
+    await placeAs(input);
+    const body = requestSchema.parse(sealedRequest(lastPosted()));
+    expect(body.serviceId).toBe(SERVICE);
+    expect(body.input).toBe(input);
+    // The account and the vault are the ones the order uses, in their own letter case.
+    const buyer = (signerFor.mock.results[0]!.value as { address: string }).address;
+    expect(buyer).toBe(BUYER);
+    expect(business.vault).toBe(VAULT);
+    const verify = (o: { serviceId?: number; input?: string }) =>
+      checkAuth({
+        chainId: "qorechain-diana",
+        text: requestText({ buyer, vault: business.vault, serviceId: o.serviceId ?? body.serviceId, input: o.input ?? body.input }),
+        signer: buyer,
+        auth: body.auth,
+        readKey: async () => buyerKey.publicKey,
+      });
+    expect(await verify({})).toBe("valid");
+    expect(await verify({ serviceId: 0 })).toBe("invalid");
+    expect(await verify({ input: input.trim() === input ? `${input} ` : input.trim() })).toBe("invalid");
+    const recased = input.toLowerCase() === input ? input.toUpperCase() : input.toLowerCase();
+    if (recased !== input) expect(await verify({ input: recased })).toBe("invalid");
+    // The same service is paid for.
+    expect(sendForReceipt.mock.calls[0]![1]).toContain("0000000000000000000000000000000000000000000000000000000000000003");
+  });
+});
+
+describe("sealing", () => {
+  test("a sealing error says nothing was paid and nothing is posted", async () => {
+    resolve.mockResolvedValue({ mlkemPublicKey: new Uint8Array(3) }); // a recipient the sealing code cannot use
+    await expect(place()).rejects.toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    nothingSentOrPaid();
+  });
+});
+
+// A secret key must reach no error (with its cause), no log, no request to the chain and no posted text, on any path.
+describe("nothing secret leaves the wallet", () => {
+  const secretKey = buyerKey.secretKey;
+  const b64 = Buffer.from(secretKey).toString("base64");
+  const hex = Buffer.from(secretKey).toString("hex");
+  // Several parts of the key, not only its start: the first, a middle and the last 32 characters in each encoding.
+  const parts = [b64, hex].flatMap((t) => [t.slice(0, 32), t.slice(Math.floor(t.length / 2), Math.floor(t.length / 2) + 32), t.slice(-32)]);
+  const everything = (e: unknown): string => {
+    const seen: string[] = [];
+    for (let c: unknown = e, i = 0; c !== undefined && c !== null && i < 10; i++, c = (c as { cause?: unknown }).cause) {
+      const o = c as { message?: string; name?: string; stack?: string; reason?: string };
+      seen.push(String(c), o.message ?? "", o.name ?? "", o.stack ?? "", o.reason ?? "", JSON.stringify(c, Object.getOwnPropertyNames(Object(c))));
+    }
+    return seen.join("\n");
+  };
+  const assertNoSecret = (e: unknown) => {
+    const shown = [everything(e), ...spies.flatMap((x) => x.mock.calls.map((c) => JSON.stringify(c))), JSON.stringify(fetchFake.mock.calls), JSON.stringify(post.mock.calls)].join("\n");
+    for (const part of parts) expect(shown).not.toContain(part);
+  };
+  const qor = hexToQor(BUYER.toLowerCase());
+
+  const scenarios: [string, () => Promise<unknown>][] = [
+    [
+      "a signing error that holds the key in its message and its cause",
+      async () => {
+        vi.resetModules();
+        vi.doMock("@qredit/qore/signed", async () => ({
+          ...(await vi.importActual<typeof import("@qredit/qore/signed")>("@qredit/qore/signed")),
+          signText: () => {
+            throw new Error(`bad key ${b64}`, { cause: new Error(`inner ${hex}`) });
+          },
+        }));
+        const fresh = await import("@/modules/orders/api/orders.api");
+        return fresh.placeOrder(session, business, 0, INPUT, () => {}).catch((e: unknown) => e);
+      },
+    ],
+    [
+      "a signature that does not pass the check",
+      async () => {
+        chain[qor] = registered(otherKey);
+        return place().catch((e: unknown) => e);
+      },
+    ],
+    [
+      "a failed key read",
+      async () => {
+        chain[qor] = reply({}, 500);
+        return place().catch((e: unknown) => e);
+      },
+    ],
+    [
+      "a key read that never ends",
+      async () => {
+        chain[qor] = () => new Promise<Response>(() => {});
+        const { result } = await startWithFakeTimeouts();
+        await vi.advanceTimersByTimeAsync(KEY_READ_LIMIT_MS + 1);
+        return result;
+      },
+    ],
+    [
+      "a signing code that fails to load and names the key",
+      async () => {
+        vi.resetModules();
+        vi.doMock("@qredit/qore/signed", () => {
+          throw new Error(`chunk ${b64}`, { cause: hex });
+        });
+        const fresh = await import("@/modules/orders/api/orders.api");
+        return fresh.placeOrder(session, business, 0, INPUT, () => {}).catch((e: unknown) => e);
+      },
+    ],
+    [
+      "a signing code that never loads",
+      async () => {
+        vi.resetModules();
+        const factory = vi.fn(() => new Promise(() => {}));
+        vi.doMock("@qredit/qore/signed", factory);
+        const fresh = await import("@/modules/orders/api/orders.api");
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const result = fresh.placeOrder(session, business, 0, INPUT, () => {}).then(() => "paid", (e: unknown) => e);
+        for (let i = 0; i < 1000 && factory.mock.calls.length === 0; i++) await new Promise((r) => setImmediate(r));
+        await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+        return result;
+      },
+    ],
+  ];
+
+  test.each(scenarios)("%s", async (_name, run) => {
+    const e = await run();
+    expect(e).toMatchObject({ name: "TxFailed" });
+    assertNoSecret(e);
+    nothingSentOrPaid();
+  });
+
+  test("a successful order posts neither the key nor the signature", async () => {
+    await place();
+    assertNoSecret(undefined);
+    const body = requestSchema.parse(sealedRequest(lastPosted()));
+    expect(lastPosted()).not.toContain(body.auth!.signature);
+  });
+
+  test("the check itself finds a key in an error, its cause and the logs (a guard against a test that cannot fail)", () => {
+    expect(() => assertNoSecret(new Error("x", { cause: new Error(`a ${b64}`) }))).toThrow();
+    expect(() => assertNoSecret(Object.assign(new Error("x"), { reason: hex }))).toThrow();
+    console.log(hex);
+    expect(() => assertNoSecret(undefined)).toThrow();
   });
 });
