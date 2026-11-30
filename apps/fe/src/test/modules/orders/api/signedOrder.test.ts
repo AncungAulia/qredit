@@ -794,7 +794,6 @@ describe("nothing secret leaves the wallet", () => {
       expect(() => assertClean(make())).toThrow();
     });
     test.each(["log", "info", "warn", "error", "debug", "trace", "dir", "table"] as const)("console.%s with the key", (method) => {
-      // eslint-disable-next-line no-console
       console[method](SECRET);
       expect(() => assertClean()).toThrow();
     });
