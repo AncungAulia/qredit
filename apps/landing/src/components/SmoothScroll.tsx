@@ -11,7 +11,13 @@ import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
 export function SmoothScroll() {
   useEffect(() => {
     if (!window.matchMedia(MOTION_OK).matches) return;
-    const lenis = new Lenis({ anchors: { offset: -24 }, autoRaf: false });
+    // A low lerp lets the page glide a little after each wheel step; anchor links ease over 1.2 s.
+    const lenis = new Lenis({
+      lerp: 0.075,
+      wheelMultiplier: 0.9,
+      anchors: { offset: -24, duration: 1.2 },
+      autoRaf: false,
+    });
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);
