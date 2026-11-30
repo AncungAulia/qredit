@@ -30,6 +30,9 @@ const SWEEP_VIEW_BOX = `${CX - SWEEP_HALF} ${CY - SWEEP_HALF} ${SWEEP_HALF * 2} 
  */
 const START = 45;
 
+/** Narrowest sweep, in degrees, that is drawn. */
+const MIN_SWEEP = 3;
+
 /** How long the curtain takes to lift (the portfolio's panel takes 0.6 s; this one is a little calmer). */
 const CURTAIN = 0.9;
 
@@ -147,9 +150,10 @@ export function Intro() {
       leftDone.style.visibility = swept ? "visible" : "hidden";
       // The right half reaches half a pixel past the centre line, so it stays hidden until its own sweep begins.
       rightHalf.style.visibility = second > 0.01 ? "visible" : "hidden";
-      // This is the only place that shows or hides the sweep. Below half a degree nothing is revealed, so nothing is
-      // drawn at all: at rest the windows' edges lie on the centre line and would show as a hairline.
-      sweepBox.style.visibility = showing === "sweep" && angle.a > 0.5 ? "visible" : "hidden";
+      // This is the only place that shows or hides the sweep. A sweep narrower than a few degrees is not drawn at all:
+      // it would read as a dark hairline (on a phone the Q is only 84 px wide), and at rest the windows' edges lie on
+      // the centre line.
+      sweepBox.style.visibility = showing === "sweep" && angle.a > MIN_SWEEP ? "visible" : "hidden";
     };
     draw();
 
@@ -158,7 +162,9 @@ export function Intro() {
     const enter = gsap.timeline({ paused: true });
     enter
       .fromTo(q("[data-q]"), { rotate: 60, scale: 0.86 }, { rotate: 0, scale: 1, duration: 0.85, ease: TURN_IN }, 0)
-      .fromTo(angle, { a: 0 }, { a: 360, duration: 0.85, ease: "power2.inOut", onUpdate: draw }, 0);
+      // Quick off the mark and slowing to the end, so the thin first sliver passes at once; played backward on the way
+      // out, the last sliver goes just as fast.
+      .fromTo(angle, { a: 0 }, { a: 360, duration: 0.85, ease: "power2.out", onUpdate: draw }, 0);
     const IN = enter.duration();
 
     const tl = gsap.timeline({ paused: true });
