@@ -493,7 +493,9 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const unreadable = phase.kind === "unreadable";
   // While the signature is checked the page stays in its opening state, so no report shows before its result.
   const opening = phase.kind === "opening" || phase.kind === "checking";
-  const keyCheck = shown || hidden ? (
+  // The report was unsealed, so what failed is its check.
+  const uncheckable = phase.kind === "failed" && unsealed;
+  const keyCheck = shown || hidden || uncheckable ? (
     <CheckCard icon={KeyRound} tone="ok" title="Opened with your key" detail="In this browser only" />
   ) : unreadable ? (
     <CheckCard icon={KeyRound} tone="failed" title="Cannot be opened with this wallet" detail="Sealed to another key" />
@@ -534,9 +536,14 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
     );
   } else {
     card = (
-      <StateCard icon={MailCheck} title="Your report is sealed">
-        <p className={lead}>It opens in this browser with your wallet key. Nothing is sent to Qredit.</p>
-        {phase.kind === "failed" && <Notice tone="danger">The report could not be opened. Please try again.</Notice>}
+      <StateCard
+        key={uncheckable ? "uncheckable" : "sealed"}
+        icon={uncheckable ? TriangleAlert : MailCheck}
+        title={uncheckable ? "The report could not be checked" : "Your report is sealed"}
+        role={uncheckable ? "alert" : undefined}
+      >
+        <p className={lead}>{uncheckable ? "Open it again to repeat the check." : "It opens in this browser with your wallet key. Nothing is sent to Qredit."}</p>
+        {phase.kind === "failed" && !uncheckable && <Notice tone="danger">The report could not be opened. Please try again.</Notice>}
         {wallet ? (
           <Button size="lg" className="h-11" onClick={() => void openReport()}>
             Open report

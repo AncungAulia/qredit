@@ -289,7 +289,13 @@ describe("while the first check runs", () => {
     await openReport();
     await waitFor(() => expect(api.check).toHaveBeenCalled());
     await check.fail();
-    expect(screen.getByText("The report could not be opened. Please try again.")).toBeInTheDocument();
+    // The report was unsealed, so the page does not say that it is still sealed or could not be opened.
+    expect(screen.getByRole("alert")).toHaveTextContent("The report could not be checked");
+    expect(screen.getByText("Open it again to repeat the check.")).toBeInTheDocument();
+    expect(screen.getByText("Opened with your key")).toBeInTheDocument();
+    for (const wrong of ["Your report is sealed", "Not opened yet", "The report could not be opened. Please try again."]) {
+      expect(screen.queryByText(wrong)).not.toBeInTheDocument();
+    }
     expectNoContent();
     expect(acceptButton()).toBeDisabled();
     expect(button("Open report")).toBeEnabled();
