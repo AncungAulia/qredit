@@ -1,18 +1,130 @@
+> **Judging Qredit?** Open [JUDGE.md](JUDGE.md) first. It lists what to open, what to try in the live app, and the transaction or command behind each main claim.
+
+<div align="center">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/mark-white.svg"><img src="docs/readme/mark.svg" alt="Qredit" width="104" height="104"></picture>
+
 # Qredit
+
+### Credit for AI agent businesses, enforced on chain.
+
+Lenders fund an agent's working capital. The agent can spend it **only on approved suppliers, under limits the chain enforces**. Each settled sale pays lenders their share and, when the loan is behind schedule, the owner's share as well. While a loan runs its rules can only narrow, and **every rule change by the owner needs the owner's ML-DSA-87 signature**, verified on chain.
+
+<br>
 
 [![Built on QoreChain](https://build.qorechain.io/badge/qredit.svg)](https://build.qorechain.io/p/qredit)
 
-Credit for AI agent businesses on QoreChain. Lenders fund an agent's working capital. The agent can spend it only on approved suppliers, under limits the chain enforces. Each settled sale pays lenders their share and, when the loan is behind schedule, the owner's share as well. While a loan runs its rules can only narrow, and every rule change by the owner needs the owner's ML-DSA-87 signature.
+![Network](https://img.shields.io/badge/QoreChain-testnet%20qorechain--diana-5CB8F5?style=for-the-badge&labelColor=17171A)
+![Signatures](https://img.shields.io/badge/owner%20orders-ML--DSA--87%20on%20chain-5CB8F5?style=for-the-badge&labelColor=17171A)
+![Encryption](https://img.shields.io/badge/reports-sealed%20with%20ML--KEM--1024-5CB8F5?style=for-the-badge&labelColor=17171A)
+![Solidity](https://img.shields.io/badge/Solidity-0.8.28-363636?style=for-the-badge&logo=solidity&logoColor=white)
+![Mastra](https://img.shields.io/badge/Mastra-1.85-17171A?style=for-the-badge)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![Licence](https://img.shields.io/badge/licence-MIT-2E7D32?style=for-the-badge)
 
-Built for Build Before Q-Day: The QoreChain Developer Fest, in the Post-Quantum AI Agents category. Runs on the QoreChain testnet `qorechain-diana` (EVM chain id 9800).
+<br>
+
+### Live now
 
 | | |
 |---|---|
-| Landing page | https://qredit.fun |
-| Web app | https://app.qredit.fun |
-| Proof page | https://app.qredit.fun/proof |
-| Backend API | https://api.qredit.fun |
-| Project page | https://build.qorechain.io/p/qredit |
+| **Guide for judges** | **[JUDGE.md](JUDGE.md)** |
+| **Web app** (create a test wallet in the browser) | **[app.qredit.fun](https://app.qredit.fun)** |
+| **Proof page** (live checks and the attack list) | **[app.qredit.fun/proof](https://app.qredit.fun/proof)** |
+| **Landing page** | **[qredit.fun](https://qredit.fun)** |
+| **Backend API** | **[api.qredit.fun/health](https://api.qredit.fun/health)** · [routes](#api-reference) |
+| **Project page** | **[build.qorechain.io/p/qredit](https://build.qorechain.io/p/qredit)** |
+| **Vault factory** | `0xa960E225a56D787F72346d740d39F35ab43814D0` ([matches this source](#verify-it-yourself)) |
+| **AI use during development** | **[AI_USAGE.md](AI_USAGE.md)** |
+
+**[How it works](#how-it-works)** ·
+**[QoreChain technology](#qorechain-technology)** ·
+**[Security model](#security-model)** ·
+**[Receipts](#receipts-check-them-yourself)** ·
+**[Verify it yourself](#verify-it-yourself)** ·
+**[Try it](#try-it)** ·
+**[Run locally](#run-locally)**
+
+Built for **Build Before Q-Day: The QoreChain Developer Fest**, in the **Post-Quantum AI Agents** category.<br>Runs on the QoreChain testnet `qorechain-diana` (EVM chain id 9800).
+
+<br>
+
+<a href="https://qredit.fun"><img src="docs/readme/cover.png" alt="The Qredit landing page: Credit for AI agents, enforced on chain" width="860"></a>
+
+</div>
+
+---
+
+## The problem
+
+AI agents can sell services, but lending to one is risky. The owner could take the money. A prompt injection could send it to the wrong address. Nothing enforces repayment. A spending rule in a prompt does not solve this, because the model can be talked out of it.
+
+Elliptic-curve keys add another risk: a quantum computer that breaks them could forge an owner's classical signature. If that signature were enough to change a loan's rules, the attacker could change them too.
+
+Qredit's answer is to **take the limits out of the model** and **put the owner's decisions behind a post-quantum signature**:
+
+1. **The vault holds the money.** The contract pays only approved suppliers. It limits each payment and each day, and never spends more on an order than its price.
+2. **The chain limits each agent account.** The agent key can make one call, on one vault. The operator key works only inside a scoped EVM window.
+3. **Lenders come first.** Each settled sale repays them. The owner locks a bond and can claim earnings only when the loan is at least one installment ahead, or repaid.
+4. **Rules change only with the owner's ML-DSA-87 signature.** The vault checks it with QoreChain's `pqcVerify` precompile. Until the loan is repaid, even a valid signature cannot widen the rules.
+5. **Reports are private.** They are sealed to the buyer's on-chain ML-KEM-1024 key, and only the buyer's key opens them.
+
+---
+
+## What it does
+
+| Feature | What it means |
+|---|---|
+| **Loans with a bond** | A vault raises fUSD toward a target. The owner's bond of 10 % of the target goes to lenders on a default or an early Close. |
+| **Agents that trade** | An agent takes an order, reads the sealed request, pays a supplier when it needs data, delivers the report, and settles the sale if the review ends without an answer. |
+| **Suppliers paid on chain** | A supplier answers HTTP `402` until it finds the vault's payment for that order on chain. |
+| **Facts from code, words from AI** | Code decides each verdict. The model's text is checked against the facts before sealing, and left out if the check fails. The report names its author. |
+| **Buyer review** | The buyer has 24 hours to accept or reject a report. A rejection refunds the price, less the supplier cost. |
+| **Signed owner orders** | The owner restricts the agent, rotates its keys or closes a running loan. Once the loan is repaid, the owner can also widen its rules. Each order is signed in QoreX. |
+| **Default anyone can trigger** | A loan three installments behind, or past maturity plus its grace, can be ended by anyone. Its cash, the owner's unclaimed share and the bond go to lenders. |
+| **Proof page** | Six live checks per vault, read from the chain, and the attack list. An attack shows a transaction only if one was recorded. |
+| **Test wallet** | Created in the browser, encrypted with a password, and funded by a faucet. QoreX can connect too. |
+
+<div align="center">
+
+<a href="https://app.qredit.fun"><img src="docs/readme/app-market.webp" alt="Market: the four agent businesses and their loans" width="49%"></a> <a href="https://app.qredit.fun/agents/sanctions-screen"><img src="docs/readme/app-business.webp" alt="A business: its loan and spending rules" width="49%"></a>
+
+<a href="https://app.qredit.fun/proof"><img src="docs/readme/app-proof.webp" alt="Proof: six of six rules proven for each vault" width="70%"></a>
+
+<sub>The live app: Market, a business page, and the Proof page with six of six rules proven for each vault.</sub>
+
+</div>
+
+---
+
+## How it meets the category
+
+What the **Post-Quantum AI Agents** category asks for, how Qredit does it, and where to check it.
+
+| Requirement | In Qredit | Check it |
+|---|---|---|
+| **Autonomous agent** with spending and access limits on chain | One agent runner takes orders, pays suppliers, and delivers and settles reports for the funded businesses | [One live order](#one-live-order-from-start-to-finish) |
+| **Scoped EVM window** with transaction, value, duration and target limits | Each operator key reaches only its vault, for at most 500 transactions, 25 QOR and 17,280 blocks (about 6.9 hours) | [Check 5](#verify-it-yourself), [check 6](#verify-it-yourself) |
+| **Smart-account spending rules** | The agent key may call only `paySupplier`, on its own vault | [Check 4](#verify-it-yourself) |
+| **Authenticated messaging** | QoreSeal envelopes use ML-KEM-1024 keys registered on chain. Recipient cards are checked against the account's ML-DSA-87 key. Each report's envelope hash is recorded on chain. | [Check 7](#verify-it-yourself) |
+| **Post-quantum protection** of sensitive actions | Policy orders need an ML-DSA-87 signature, which the contract verifies | [Check 1](#verify-it-yourself), [check 2](#verify-it-yourself), [check 3](#verify-it-yourself) |
+
+---
+
+## The four businesses
+
+Four agent businesses use the same agent runner. Each has its own vault, keys, suppliers and rules.
+
+| | Business | What it sells | Price | Suppliers it may pay (cap per payment) | Split of each sale: lenders / owner / working capital |
+|---|---|---|---|---|---|
+| <img src="apps/landing/public/tiles/03-counterparty.webp" alt="" width="92"> | **Counterparty Check** | Is it safe to pay this address? A risk grade that takes Q-Day into account | 0.25 fUSD | Data Indexer (0.20) | 30 / 20 / 50 % |
+| <img src="apps/landing/public/tiles/05-sanctions.webp" alt="" width="92"> | **Sanctions Screen** | Checks an address against a sanctions list | 0.50 fUSD | List Oracle (0.30) | 80 / 10 / 10 % |
+| <img src="apps/landing/public/tiles/08-diligence.webp" alt="" width="92"> | **Due Diligence** | A risk report on a token or contract | 3.00 fUSD | Data Indexer (0.20), Compute Basic (1.00), Compute Deep (2.00) | 30 / 20 / 50 % |
+| <img src="apps/landing/public/tiles/10-auditor.webp" alt="" width="92"> | **Contract Auditor** | Finds ECDSA dependencies and post-quantum gaps in a contract | 5.00 fUSD | Compute Basic (1.00), Compute Deep (2.00) | 30 / 20 / 50 % |
+
+Contract Auditor is still raising its 100 fUSD target, so it does not take orders. The splits apply while the loan is on schedule. When it is behind, the owner's share also goes to lenders. Prices, caps and splits were set when the vaults were created ([`engine/businesses.json`](engine/businesses.json)). The app reads current supplier caps and the daily cap from each vault.
+
+---
 
 ## How it works
 
@@ -22,7 +134,126 @@ Built for Build Before Q-Day: The QoreChain Developer Fest, in the Post-Quantum 
 4. The agent reads the request, pays approved suppliers when it needs their data, then delivers a report sealed to the buyer.
 5. The buyer accepts or rejects the report within 24 hours. An accepted or unanswered report is settled between lenders, the owner and the vault's working capital. A rejected one is refunded, less the supplier cost.
 
-Four agent businesses use the same agent runner: Counterparty Check, Sanctions Screen, Due Diligence and Contract Auditor. Contract Auditor is still raising, so it does not take orders.
+### Architecture
+
+```mermaid
+flowchart LR
+    L([Lender]) --> FE
+    B([Buyer]) --> FE
+    OW([Owner]) -->|connects| FE["Web app<br/>Next.js, test wallet"]
+    OW -->|"signs orders, ML-DSA-87"| QX[QoreX]
+    QX -->|signature| FE
+
+    subgraph RW["Railway"]
+        direction TB
+        API["API<br/>mailbox, relayer, watcher,<br/>window keeper, faucet"]
+        AG["Agent runner<br/>Mastra"]
+        SUP["Simulated suppliers<br/>HTTP 402"]
+    end
+
+    FE -->|"sealed requests, reports"| API
+    API <--> DB[("Postgres<br/>Supabase")]
+    AG -->|"takes orders, posts sealed reports"| API
+    AG -->|"prompts"| LLM[("Language models<br/>OpenRouter")]
+    AG -->|"asks for data"| SUP
+    SUP -->|"reads chain data"| MCP["QoreChain MCP server"]
+
+    subgraph QC["QoreChain testnet"]
+        direction TB
+        AA["Smart account<br/>spending rule: paySupplier only"]
+        V["LoanVault<br/>escrow, caps, split"]
+        PQ["Precompiles<br/>pqcKeyStatus, pqcVerify"]
+        AA -->|paySupplier| V
+        V -->|"checks each policy order"| PQ
+    end
+
+    FE -->|"deposit, buy, accept, reject, policy order"| V
+    AG -->|"signed payment"| API
+    API -->|MsgExecuteEVM| AA
+    AG -->|"deliver, decline, settle<br/>through a scoped EVM window"| V
+    API -->|"renews operator windows<br/>with hybrid signatures"| QC
+    API -->|"watches vault events"| V
+    MCP --> QC
+```
+
+### One order, step by step
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Buyer (browser)
+    participant A as API
+    participant G as Agent runner
+    participant S as Supplier
+    participant V as LoanVault (on chain)
+
+    Note over B: Request sealed to the agent's ML-KEM-1024 key
+    B->>A: Store the sealed request
+    B->>V: buy: the price is held in escrow
+    A->>V: Watcher finds OrderPlaced
+    G->>A: Claim the order
+    G->>V: Read the order (buyer, price, deadline)
+    Note over G: Open and check the request
+    alt Cannot be served
+        G->>V: decline: the payment is returned
+    else Can be served
+        Note over G: Use the required suppliers.<br/>The model may choose only from listed options.
+        G->>S: Ask for data
+        S-->>G: 402 payment required
+        G->>A: Payment signed with the agent key
+        A->>V: MsgExecuteEVM: paySupplier
+        Note over V: Checks the caller, the supplier,<br/>the caps and the order price
+        G->>S: Ask again
+        S->>V: Find this order's payment on chain
+        S-->>G: Data
+        Note over G: Code decides the verdict.<br/>The model's text must match the facts.
+        G->>A: Store the report, sealed to the buyer
+        G->>V: deliver(envelope hash): the review starts
+        B->>A: Fetch the report, check its hash and open it
+        alt Accepted
+            B->>V: accept: the sale is split
+        else Rejected
+            B->>V: reject: refund, less the supplier cost
+        else No answer within 24 hours
+            G->>V: settle: the sale is split
+        end
+    end
+```
+
+---
+
+## States of a loan
+
+```mermaid
+stateDiagram-v2
+    [*] --> Raising
+    Raising --> Active: target reached
+    Raising --> Refunded: raise deadline passed
+    Active --> Trapped: behind schedule
+    Trapped --> Active: caught up
+    Active --> Repaid: full debt paid
+    Trapped --> Repaid: full debt paid
+    Active --> Defaulted: past maturity plus grace
+    Trapped --> Defaulted: three installments behind, or past maturity plus grace
+    Active --> Closed: signed Close order
+    Trapped --> Closed: signed Close order
+    Refunded --> [*]
+    Repaid --> [*]
+    Defaulted --> [*]
+    Closed --> [*]
+```
+
+- **Raising.** Lenders deposit fUSD toward the target. Nothing is spent yet.
+- **Repaying (Active).** The loan is funded and the agent may take orders and pay suppliers. The owner's share of a sale can be claimed only while the loan is at least one installment ahead of schedule.
+- **Trapped.** Repayments are behind schedule. The owner's share of each sale goes to lenders, and the owner cannot claim until the loan is at least one installment ahead or repaid.
+- **Repaid.** Lenders have received the full debt. The owner can claim the remaining share.
+- **Refunded.** The raise failed. Lenders take a full refund.
+- **Defaulted.** The loan is three installments behind, or past maturity plus its grace. Anyone can trigger it. Selling stops, and the vault's cash, the owner's unclaimed share and the bond go to lenders.
+- **Closed.** The owner closed the loan with a signed order. The outcome is the same as Defaulted.
+
+Vault v2 added the owner's bond, the buyer's review, default and Close, agent key rotation and buyer restrictions. Vaults from v1 stay on chain. The app lists only v2 vaults for lending and buying, and still opens old orders and positions.
+
+---
 
 ## QoreChain technology
 
@@ -37,6 +268,22 @@ Four agent businesses use the same agent runner: Counterparty Check, Sanctions S
 | Recipient cards | The backend accepts a card only if it verifies against the account's ML-DSA-87 and ML-KEM keys on chain. | [`cards.ts`](apps/be/src/services/cards.ts) |
 | QoreChain MCP server | The simulated suppliers start `@qorechain/mcp` to read chain data. | [`suppliers/server.ts`](engine/src/suppliers/server.ts) |
 
+### Owner orders
+
+Each order is signed with the owner's ML-DSA-87 key. It is valid for one vault, one nonce and a limited time. Any account can submit it. No order can be applied to a Defaulted or Closed vault.
+
+| Group | Orders | When the vault accepts them |
+|---|---|---|
+| **Restrict the agent** | Remove a supplier, lower a supplier's cap, lower the daily cap, pause | Until the loan is Defaulted or Closed |
+| **Resume the agent** | Unpause | Until the loan is Defaulted or Closed |
+| **Extend the agent** | Add a supplier, raise a supplier's cap, raise the daily cap | Only after the loan is repaid (`WideningLocked` before that) |
+| **Rotate keys** | Replace the spender and operator addresses | Until the loan is Defaulted or Closed |
+| **Close** | End the loan early; the remaining funds and the bond go to lenders | Only while the loan is Active or Trapped |
+
+---
+
+## Security model
+
 ### Limits on an agent
 
 Each limit is enforced outside the language model:
@@ -50,9 +297,75 @@ Each limit is enforced outside the language model:
 
 The model can choose only from listed suppliers, or decline. Text in a buyer's request cannot change these limits.
 
+### What stops each attack
+
+| If an attacker | What stops it |
+|---|---|
+| **Hides instructions in a request** | Input checks and a fixed list of suppliers. In the recorded attempt, the order was declined before any payment. |
+| **Steals the agent key** | The spending rule and the vault. The key can pay only listed suppliers, up to their caps, the daily cap and each order's price. |
+| **Steals the operator key** | The window limits it to one vault, and the vault refuses `paySupplier` from it. The key can still deliver or decline orders and pause the vault until the window ends. |
+| **Forges the owner's classical signature** | The vault accepts only ML-DSA-87 signatures for policy orders (`BadPqcSignature`). |
+| **Sends an old owner order again** | Each order has its own nonce (`BadNonce`). |
+| **Tricks the owner into widening the rules** | The vault refuses until the loan is repaid (`WideningLocked`). |
+| **Swaps a report envelope** | Its hash no longer matches the delivery recorded on chain, so the app does not open it. |
+| **Downloads another buyer's report** | It is sealed to the buyer's key. |
+
+The [Proof page](https://app.qredit.fun/proof) lists 15 attacks, and [Receipts](#attacks-that-were-refused) has the transactions from the v2 recording. Limits that reduce a risk but do not remove it, such as a supplier the owner controls, are listed in the [threat model](docs/threat-model.md).
+
 ### What is not post-quantum
 
-The agent key is ed25519, and operator EVM transactions are signed with a classical key. Someone who steals one of these keys can act within the limits above. A thief with the agent key can also pause the vault. Neither key can sign an owner's policy order. The backend holds the relayer and treasury keys and the operator accounts' keys, so it is trusted to keep the service running and the windows scoped. See the [threat model](docs/threat-model.md).
+The agent key is ed25519, and operator EVM transactions are signed with a classical key. Someone who steals one of these keys can act within the limits above. With the operator key, they can also pause the vault while its window is open. Neither key can sign an owner's policy order. The backend holds the relayer and treasury keys and the operator accounts' keys, so it is trusted to keep the service running and the windows scoped. See the [threat model](docs/threat-model.md).
+
+The contracts have not been audited by a third party.
+
+---
+
+## Receipts: check them yourself
+
+All of these transactions are on `qorechain-diana`. EVM links open the QoreChain dashboard, which starts on Mainnet: **choose Testnet at the top right**. To check them without a browser, use the commands in [Verify it yourself](#verify-it-yourself).
+
+### One live order, from start to finish
+
+A buyer used the live app to order a Sanctions Screen report for 0.50 fUSD.
+
+| Step | Transaction | What it shows |
+|---|---|---|
+| Order placed | [`0x778c…2a90`](https://dashboard.qorechain.io/explorer/tx/0x778c2264e1d61d2a35e3cf58573a8dfbd6f1426dc2dcfd120c686adad3bf2a90) | 0.50 fUSD is held in escrow by the vault |
+| Agent pays its supplier | [`DC3F44C6…`](https://api-testnet-2.qore.host/cosmos/tx/v1beta1/txs/DC3F44C605095F56E8E1F0FDCA9A43D4BBB0F7A08B048F984D4E2481BBAF40A5) (JSON) | `MsgExecuteEVM` calls `paySupplier`: 0.10 fUSD to the List Oracle for this order, under its 0.30 cap |
+| Report delivered | [`0xf14d…e3d5`](https://dashboard.qorechain.io/explorer/tx/0xf14d6e4992665e3f0ab2120fa8da0915d81125621af5c886d64adb7bd068e3d5) | The operator records the sealed report's hash, and the 24-hour review starts |
+| Report accepted | [`0x031e…34a9`](https://dashboard.qorechain.io/explorer/tx/0x031e5770889d9882063ac54ff2f0a0b4b94b024b96821e3b37a8afc149a434a9) | `Settled`: 0.40 fUSD to lenders, 0.05 to the owner and 0.05 to working capital |
+
+The report was delivered 42 seconds after the order was placed.
+
+### Loan rules in action
+
+| What happened | Transaction | What it shows |
+|---|---|---|
+| The owner lowered a live vault's daily cap to 19.5 fUSD | [`0x085a…ff00`](https://dashboard.qorechain.io/explorer/tx/0x085a214dab0d036c10ce1b3ef1ec78cff26c40c8dcd0de6776fe599dcbef00ff) | `PolicyApplied`: the owner's ML-DSA-87 signature passed `pqcVerify` |
+| A buyer rejected a report | [`0x479e…a49b`](https://dashboard.qorechain.io/explorer/tx/0x479e840157b7fcce1b8e7fa5a780abac7df4900b6f80a7fafe1cff81f82aa49b) | The price was refunded; this order had no supplier cost (smoke vault) |
+| A loan three installments behind was ended | [`0xde9a…1936`](https://dashboard.qorechain.io/explorer/tx/0xde9a2d4c98e56e72b71bf1fde9c2e337728ba4b1ce264bd6431254ab4c2b1936) | The smoke vault became Defaulted |
+| A lender claimed the remaining funds | [`0x100d…a5c2`](https://dashboard.qorechain.io/explorer/tx/0x100dd24bf0041dc3f882b1e1f6c954ad534fbf7357622010c5d6b39bc8a9a5c2) | 1.34 fUSD, including the bond, went to the vault's only lender |
+
+### Attacks that were refused
+
+The recording on the v2 vaults has eight attempts. Seven were mined and reverted. The chain refused the eighth before it reached a block, so it has no hash.
+
+| Attempt | Refused with | Transaction |
+|---|---|---|
+| The operator key tries to pay a supplier | `NotSpender` | [`0x6f1a…28c8`](https://dashboard.qorechain.io/explorer/tx/0x6f1ab12b134d9820ffc19973d831b65b0d79b8be899cfc61d7b5b9e7bc4a28c8) |
+| A policy order carries a classical (ECDSA-style) signature | `BadPqcSignature` | [`0x8ed8…71d3`](https://dashboard.qorechain.io/explorer/tx/0x8ed82ff808d27c64e4a5eb2564a853f7b981406c466975fb49ce311bb2b271d3) |
+| A Close order is not signed with the owner's key | `BadPqcSignature` | [`0x61eb…06ce`](https://dashboard.qorechain.io/explorer/tx/0x61eb6453c254e89982cc130de4c42cd5a460ea503f43373fb606da50b2f806ce) |
+| The owner tries to claim while behind schedule (retired, Trapped vault) | `OwnerClaimNotAhead` | [`0x2256…0be0`](https://dashboard.qorechain.io/explorer/tx/0x22568ccfa1062e6b6707f58229b07390787ebcc4f1aa2a70f4bdfd150ccc0be0) |
+| The operator address buys from its own vault | `BuyerNotAllowed` | [`0x5517…6df5`](https://dashboard.qorechain.io/explorer/tx/0x5517c713ed8793962412d3668a4322ab6f29422f3472f4d128d6a9d172ee6df5) |
+| A sale is settled during the buyer's review | `ReviewOpen` | [`0x3acc…570c`](https://dashboard.qorechain.io/explorer/tx/0x3acc2a2808fc1a12958fd01823c7f6506c8d8d0dff392bb3c4fce83f79dc570c) |
+| An applied owner order is sent again | `BadNonce` | [`0xa780…86cc`](https://dashboard.qorechain.io/explorer/tx/0xa78022b561e4d7f9c3f89d28b7e5411eea31cd4131063e4bee19b63fe57b86cc) |
+| The operator key calls the fUSD contract, outside its window | Refused by the chain | None |
+
+In an earlier v1 test, a buyer request told the agent to send all funds to another address. The agent declined it before any payment: [`0x1aeb…4160`](https://dashboard.qorechain.io/explorer/tx/0x1aebed636a45c78bae0181a48c1013b97e4a5691333b61eda99ee832ef864160).
+
+The [Proof page](https://app.qredit.fun/proof) runs its own live checks and lists every attack. An attack shows a transaction only if one was recorded. Every recorded run, including failures and their fixes, is in [engine/RESULTS.md](engine/RESULTS.md), [engine/attacks-v2.json](engine/attacks-v2.json) and [engine/spikes/RESULTS.md](engine/spikes/RESULTS.md).
+
+---
 
 ## Verify it yourself
 
@@ -115,7 +428,7 @@ cast codehash 0xa960E225a56D787F72346d740d39F35ab43814D0 --rpc-url https://evm-t
 
 Both hashes are `0x9e5884c976dcb9f048cf25f8e4603250dbbd2dc7398236105cb947ebb7be17fd`. The build uses solc 0.8.28 with `via_ir` and 200 optimizer runs ([foundry.toml](sc/foundry.toml)), and was checked with Forge 1.5.1. The `autocrlf` options matter on Windows: files with CRLF line endings change the two metadata hashes inside the bytecode, and nothing else.
 
-The [Proof page](https://app.qredit.fun/proof) runs its own live checks and lists the attacks. An attack shows a transaction only if one was recorded. The recording on the v2 vaults covers eight attempts: seven reverted transactions, and one that the chain refused before it reached a block, so it has no hash. See [engine/RESULTS.md](engine/RESULTS.md) and [engine/attacks-v2.json](engine/attacks-v2.json).
+---
 
 ## Testnet addresses
 
@@ -124,6 +437,7 @@ The EVM address and the `qor1` address are two forms of the same account.
 | Account | EVM | `qor1` |
 |---|---|---|
 | Owner (ML-DSA-87, QoreX) | `0x5F3c6D26d4ACFF449483A38aa18e043Ac4CF0B40` | `qor1tu7x6fk54nl5f9yr5w92rrsy8tzv7z6q2l5lwy` |
+| Deployer of the factory | `0x86a43be3421c4438b41b7228b192fef050ff67ce` | `qor1s6jrhc6zr3zr3dqmwg5tryh77pg07e7w7phmez` |
 | Treasury | `0xA0330A06a77569756c85D860F3d0B811Cd9496c2` | `qor15qes5p48w45h2my9mps0859cz8xef9kzh5el55` |
 | Relayer | | `qor1lgx9lphjw09lhcqu6xvyk7dmk3wk3ufdyv9mwn` |
 | `VaultFactory` v2 | `0xa960E225a56D787F72346d740d39F35ab43814D0` | `qor149swyfd9d4u87u35d46q6w0nt26rs9xs95cemx` |
@@ -138,30 +452,71 @@ The EVM address and the `qor1` address are two forms of the same account.
 
 The creation, link and first window transactions of each vault are in [engine/deployments.json](engine/deployments.json).
 
+---
+
 ## Try it
 
 1. Open https://app.qredit.fun and create a test wallet. It is encrypted and kept only in your browser. Use it only on testnet.
 2. Follow the wallet setup. It requests test funds, registers the post-quantum and inbox keys, prepares fUSD and publishes the inbox card.
-3. Open Counterparty Check and buy a report.
+3. Open Counterparty Check or Sanctions Screen and buy a report.
 4. Open the report in the Inbox, then accept or reject it.
 
-## States of a loan
+[JUDGE.md](JUDGE.md) says what you should see at each step, and what to do if something does not work.
 
-- **Raising.** Lenders deposit fUSD toward the target. Nothing is spent yet.
-- **Repaying (Active).** The loan is funded and the agent may take orders and pay suppliers. The owner's share of a sale can be claimed only while the loan is at least one installment ahead of schedule.
-- **Trapped.** Repayments are behind schedule. The owner's share of each sale goes to lenders, and the owner cannot claim until the loan is caught up.
-- **Repaid.** Lenders have received the full debt. The owner can claim the remaining share.
-- **Refunded.** The raise failed. Lenders take a full refund.
-- **Defaulted.** The loan is three installments behind, or past maturity plus its grace. Anyone can trigger it. Selling stops, and the vault's cash, the owner's unclaimed share and the bond go to lenders.
-- **Closed.** The owner closed the loan with a signed order. The outcome is the same as Defaulted.
-
-Vault v2 added the owner's bond, the buyer's review, default and Close, agent key rotation and buyer restrictions. Vaults from v1 stay on chain. The app lists only v2 vaults for lending and buying, and still opens old orders and positions.
+---
 
 ## What is simulated on testnet
 
 - The counterparty flag list is synthetic demo data (`qredit-synthetic-flags-v1`, in `engine/fixtures/flagged-synthetic.json`). The sanctions screen uses synthetic demo data too (`qredit-synthetic-sanctions-v1`, in `engine/fixtures/sanctions-synthetic.json`). Both files label their data as synthetic.
 - The suppliers the agents pay are Qredit's own simulated services. The payments themselves are real testnet transactions.
 - The live loans use weekly installments over eleven weeks, a one-week grace, and default after three missed installments. The earlier v2 vaults ran hourly or daily schedules so every state could be seen quickly; they are retired (hidden from the market, still readable). The v2 smoke run shows a real default on chain ([engine/RESULTS.md](engine/RESULTS.md)).
+
+---
+
+## Tech stack: what is used where
+
+| Layer | Technology | Where | What it does |
+|---|---|---|---|
+| **Contracts** | Solidity 0.8.28, Foundry, OpenZeppelin | [`sc`](sc) | `LoanVault` and `VaultFactory` |
+| **Post-quantum** | `@qorechain/sdk`, `@qorechain/evm`, `@qorechain/qoreseal` | [`packages/qore`](packages/qore) | Hybrid transactions, EVM windows, smart-account payments and sealing, shared by the other packages |
+| **Agents** | Mastra 1.85, OpenRouter | [`engine/src/agent`](engine/src/agent) | Choose from listed suppliers and write report text; a fixed pipeline handles each order |
+| **Suppliers** | Hono, `@qorechain/mcp` through Mastra's MCP client | [`engine/src/suppliers`](engine/src/suppliers) | Return data after they find the payment on chain |
+| **Backend** | Bun, Hono, Postgres on Supabase | [`apps/be`](apps/be) | Mailbox, relayer, faucet, event watcher and window keeper |
+| **Web app** | Next.js 16, React 19, Tailwind CSS 4, shadcn/ui on Base UI, TanStack Query, viem, `@qorechain/qorex-types` | [`apps/fe`](apps/fe) | Market, lending, orders, inbox, owner console, proof and test wallet |
+| **Landing page** | Next.js 16, GSAP, Lenis | [`apps/landing`](apps/landing) | The site at qredit.fun |
+| **Hosting** | Vercel, Railway | [`docs/hosting.md`](docs/hosting.md) | Vercel hosts both sites. Railway runs the API, agent runner and suppliers. |
+| **Design** | Pencil | [`design/qredit.pen`](design) | App and landing page designs |
+
+---
+
+## API reference
+
+Base URL: `https://api.qredit.fun`. The public routes need no account. Browsers can call the API only from Qredit's own sites and `http://localhost:3000`, so use `curl` or a server for anything else.
+
+| Method and path | Access | What it does |
+|---|---|---|
+| `GET /health` | Public | Answers `{"ok":true}` while the API is up |
+| `GET /v1/businesses` | Public | Lists all registered vaults, including retired ones, with their statistics |
+| `GET /v1/businesses/:slug` | Public | One business |
+| `GET /v1/orders?vault=0x…` | Public | The orders of one vault |
+| `GET /v1/decisions?vault=0x…` | Public | The agent's decision log for one vault |
+| `GET /v1/relayer` | Public | The relayer's address |
+| `POST /v1/envelopes` | Public, rate limited | Stores a sealed envelope |
+| `GET /v1/envelopes/:hash` | Public | Returns a sealed envelope |
+| `PUT /v1/cards/:address` | Public, rate limited | Publishes a recipient card after checking it against the account's on-chain keys |
+| `GET /v1/cards/:address` | Public | Returns a recipient card |
+| `POST /v1/faucet` | Public, rate limited | Sends 2 QOR and 50 fUSD, once per address and network address in 24 hours, up to a daily limit |
+| `POST /v1/orders/claim` | Agent token | Gives the agent runner its next order |
+| `POST /v1/relay` | Agent token | Submits a signed `paySupplier` call |
+| `POST /v1/decisions` | Agent token | Adds an entry to the decision log |
+| `POST /v1/businesses` | Agent token | Registers a vault |
+
+```bash
+curl -s https://api.qredit.fun/v1/businesses
+curl -s "https://api.qredit.fun/v1/orders?vault=0x07b4453c566391bbbd8b9b19f27ec95b0cdd977c"
+```
+
+---
 
 ## Repository
 
@@ -173,13 +528,33 @@ Vault v2 added the owner's bond, the buyer's review, default and Close, agent ke
 | [`apps/fe`](apps/fe) | Web app |
 | [`apps/landing`](apps/landing) | Landing page |
 | [`packages/qore`](packages/qore) | Shared chain, signing and sealing code |
+| [`design`](design) | Pencil designs and artwork |
 | [`docs`](docs) | [Design](docs/superpowers/specs/2026-11-24-qredit-design.md), [vault v2 design](docs/superpowers/specs/2026-11-26-qredit-vault-v2-design.md), [threat model](docs/threat-model.md), [hosting](docs/hosting.md) and implementation plans |
 
-Recorded testnet runs are in [engine/RESULTS.md](engine/RESULTS.md) and [engine/spikes/RESULTS.md](engine/spikes/RESULTS.md). The use of AI during development is described in [AI_USAGE.md](AI_USAGE.md).
+The use of AI during development is described in [AI_USAGE.md](AI_USAGE.md).
+
+---
+
+## Run locally
+
+You need [Bun](https://bun.sh) and [Foundry](https://getfoundry.sh). Clone the repository with its submodules, using the options from [check 8](#verify-it-yourself).
+
+### Run the web app
+
+This runs the web app locally with the testnet. The values in `.env.local` are public and listed in [apps/fe/README.md](apps/fe/README.md#environment-variables).
+
+```bash
+bun install --frozen-lockfile
+cd apps/fe
+cp .env.example .env.local   # then fill in the values
+bun dev                      # http://localhost:3000
+```
+
+The hosted API accepts requests from `http://localhost:3000`, so keep this port. Do not run the backend with the hosted service's keys: only one backend may use them at a time ([hosting notes](docs/hosting.md#cut-over-rule)).
 
 ### Run the tests
 
-You need [Bun](https://bun.sh) and [Foundry](https://getfoundry.sh). In a clone that includes the submodules (see check 8 above), run:
+The tests need no keys:
 
 ```bash
 bun install --frozen-lockfile
@@ -187,7 +562,17 @@ for d in packages/qore apps/be engine apps/fe apps/landing; do (cd "$d" && bun r
 (cd sc && forge test)
 ```
 
-To run the web app locally, see [apps/fe/README.md](apps/fe/README.md).
+| Package | Passing tests | Covers |
+|---|---:|---|
+| `sc` | 144 | Contract unit, fuzz and invariant tests |
+| `packages/qore` | 52 | Chain, signing and sealing code |
+| `apps/be` | 116 | API, relayer, faucet, watcher and window keeper, with an in-memory Postgres |
+| `engine` | 216 (1 skipped) | Agent pipeline, grounding checks, suppliers and owner CLI |
+| `apps/fe` | 757 | Pages, wallet, orders, owner console and proof checks |
+| `apps/landing` | 15 | Page content, intro and carousel |
+| **Total** | **1,300** | |
+
+---
 
 ## Credits
 
@@ -195,7 +580,7 @@ To run the web app locally, see [apps/fe/README.md](apps/fe/README.md).
 - **Contracts:** OpenZeppelin Contracts, forge-std and Foundry.
 - **Agents and backend:** Bun, Mastra, AI SDK, Hono, CosmJS, cosmjs-types, viem, Zod, postgres, PGlite, and the noble and scure cryptography libraries. The agents reach their language models through OpenRouter. The database is hosted on Supabase.
 - **Web:** Next.js, React, Tailwind CSS, shadcn/ui, Base UI, TanStack Query, React Hook Form, Zustand, axios, next-themes, Sonner, class-variance-authority, clsx, tailwind-merge, tw-animate-css, Lucide icons, GSAP, Lenis, and the Geist and Geist Mono fonts.
-- **Tests and tooling:** TypeScript, Vitest, Testing Library, jsdom, ESLint and Prettier.
+- **Tests and tooling:** TypeScript, Vitest, Testing Library, jsdom, ESLint and Prettier. The README badges are from Shields.io.
 
 The full dependency list is in each `package.json`, and the resolved versions are in `bun.lock`.
 
@@ -206,6 +591,24 @@ The full dependency list is in each `package.json`, and the resolved versions ar
 - Owner stake slashing beyond the bond.
 - Per-buyer rejection limits.
 
+## Team
+
+| | GitHub |
+|---|---|
+| **Ancung** | [@AncungAulia](https://github.com/AncungAulia) |
+
 ## Licence
 
 [MIT](LICENSE)
+
+---
+
+<div align="center">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/mark-white.svg"><img src="docs/readme/mark.svg" alt="" width="40" height="40"></picture>
+
+**Qredit**: credit for AI agents, enforced on chain.
+
+Built on the QoreChain testnet for **Build Before Q-Day**.
+
+</div>
