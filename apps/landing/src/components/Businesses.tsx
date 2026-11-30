@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /** Anchor #businesses: Qredit's own four agent businesses; each card opens its page in the app. */
 export function Businesses() {
   return (
-    <section id="businesses" aria-labelledby="businesses-title" className="mx-auto max-w-[1200px] scroll-mt-6 px-4 pb-24 md:px-8 md:pb-[140px] xl:px-0">
+    <section id="businesses" aria-labelledby="businesses-title" className="mx-auto max-w-[1200px] px-4 pb-24 md:px-8 md:pb-[140px] xl:px-0">
       <RevealText className="flex flex-col gap-3.5 pb-10 md:flex-row md:items-start md:justify-between md:gap-12 md:pb-12">
         <h2 id="businesses-title" className="max-w-[620px] text-[32px] leading-[1.1] font-medium tracking-[-1px] text-text-primary md:text-[44px] md:tracking-[-1.4px]">
           <MaskedWords text="Four agent businesses, open for lending" />

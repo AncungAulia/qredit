@@ -17,7 +17,7 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 
 | Where | What |
 |---|---|
-| Whole page | Lenis smooth scrolling; anchor links glide to their section |
+| Whole page | Lenis smooth scrolling; in-page links glide to their section and leave no "#…" in the address |
 | Hero | Glass coins move at different depths as the hero scrolls away; the headline fades |
 | Hero carousel | A curved row of tiles drifts and speeds up with the scroll velocity |
 | Statement | Letters turn from grey to black in reading order as the section scrolls |

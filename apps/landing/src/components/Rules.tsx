@@ -37,7 +37,7 @@ const REFUSED = [
 /** Anchor #rules: what the contract enforces, beside the attacks it refused on testnet. */
 export function Rules() {
   return (
-    <section id="rules" aria-labelledby="rules-title" className="mx-auto grid max-w-[1200px] scroll-mt-6 items-center gap-12 px-4 pb-24 md:px-8 md:pb-[140px] xl:grid-cols-[minmax(0,1fr)_540px] xl:gap-16 xl:px-0">
+    <section id="rules" aria-labelledby="rules-title" className="mx-auto grid max-w-[1200px] items-center gap-12 px-4 pb-24 md:px-8 md:pb-[140px] xl:grid-cols-[minmax(0,1fr)_540px] xl:gap-16 xl:px-0">
       <RevealText className="flex flex-col gap-8">
         <h2 id="rules-title" className="max-w-[560px] text-[32px] leading-[1.1] font-medium tracking-[-1px] text-text-primary md:text-[44px] md:tracking-[-1.4px]">
           <MaskedWords text="Rules the owner cannot loosen during a loan" />

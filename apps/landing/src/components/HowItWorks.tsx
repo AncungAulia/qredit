@@ -23,7 +23,7 @@ const STEPS = [
 /** Anchor #how: the four steps of one loan, image and text alternating sides. */
 export function HowItWorks() {
   return (
-    <section id="how" aria-labelledby="how-title" className="mx-auto max-w-[1200px] scroll-mt-6 px-4 pb-24 md:px-8 md:pb-[140px] xl:px-0">
+    <section id="how" aria-labelledby="how-title" className="mx-auto max-w-[1200px] px-4 pb-24 md:px-8 md:pb-[140px] xl:px-0">
       <RevealText className="mx-auto flex max-w-[720px] flex-col items-center gap-3.5 pb-12 text-center">
         <h2 id="how-title" className="text-[32px] leading-[1.1] font-medium tracking-[-1px] text-text-primary md:text-[44px] md:tracking-[-1.4px]">
           <MaskedWords text="One loan, four rules the chain keeps" />
