@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Business, Order } from "@/lib/schemas";
 import { inboxKeys } from "@/modules/inbox/api/inbox.keys";
@@ -19,6 +19,7 @@ import {
   type Delivery,
 } from "@/modules/inbox/api/inbox.api";
 import { checkReportSignature } from "@/modules/inbox/api/reportSignature";
+import { createDecisionGuard } from "@/modules/inbox/lib/decisionGuard";
 import { marketKeys } from "@/modules/market";
 import { walletKeys } from "@/modules/wallet/api/useWalletStatus";
 import { useWallet } from "@/modules/wallet/WalletProvider";
@@ -122,10 +123,28 @@ async function catchUp(client: QueryClient, vault: Hex, orderId: string): Promis
   }
 }
 
-/** Accept, reject and reclaim for the current wallet. After a confirmed transaction the page follows the order until its new status is listed. */
+// One guard per query client, which lives as long as the tab: it outlasts every page, and tests and server requests do not share it.
+const guards = new WeakMap<QueryClient, ReturnType<typeof createDecisionGuard>>();
+const orderKey = (vault: Hex, orderId: string) => `${vault.toLowerCase()}:${orderId}`;
+function guardOf(client: QueryClient) {
+  const guard = guards.get(client) ?? createDecisionGuard();
+  guards.set(client, guard);
+  return guard;
+}
+
+/**
+ * Accept, reject and reclaim for the current wallet. After a confirmed transaction the page follows the order until its
+ * new status is listed. Accept and reject go through the decision guard, also when the page is opened again.
+ */
 export function useInboxActions() {
   const session = useWallet((s) => s.session);
   const client = useQueryClient();
+  const onPage = useRef(false);
+  useEffect(() => {
+    onPage.current = true;
+    return () => void (onPage.current = false);
+  }, []);
+  const isShown = useCallback(() => onPage.current, []);
   return useMemo(() => {
     const followed = (action: typeof accept) => async (vault: Hex, orderId: string) => {
       const hash = await action(session, vault, orderId);
@@ -133,6 +152,11 @@ export function useInboxActions() {
       void catchUp(client, vault, orderId);
       return hash;
     };
-    return { accept: followed(accept), reject: followed(reject), reclaim: followed(reclaim) };
-  }, [session, client]);
+    const send = { accept: followed(accept), reject: followed(reject) };
+    return {
+      accept: (vault: Hex, orderId: string) => guardOf(client)(orderKey(vault, orderId), "accept", isShown, () => send.accept(vault, orderId)),
+      reject: (vault: Hex, orderId: string) => guardOf(client)(orderKey(vault, orderId), "reject", isShown, () => send.reject(vault, orderId)),
+      reclaim: followed(reclaim),
+    };
+  }, [session, client, isShown]);
 }
