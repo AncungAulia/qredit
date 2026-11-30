@@ -23,6 +23,7 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 | Statement | Letters turn from grey to black in reading order as the section scrolls |
 | Sections | Content fades in with a small rise the first time it enters the viewport |
 | Finale | The sky drifts slowly against the scroll |
+| Scrollbar | The native bar is hidden (its gutter shows white beside the sky); a thin thumb floats over the page, shows while scrolling and can be dragged |
 
 The carousel tiles in `public/tiles` are exported from `CarouselSource` in the design file; re-export them when a
 tile changes.

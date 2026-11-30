@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
+import { ScrollThumb } from "@/components/ScrollThumb";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import "./globals.css";
 
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={GeistSans.variable}>
       <body className="font-sans antialiased">
         <SmoothScroll />
+        <ScrollThumb />
         {children}
       </body>
     </html>

@@ -70,15 +70,11 @@ html.lenis body {
   pointer-events: none;
 }
 
-/* Quiet scrollbars, as in the web app. */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* The native page scrollbar sits in a white gutter beside the sky, so it is hidden; ScrollThumb draws a thin
+   thumb over the content instead. Scrolling itself is unchanged. */
+html {
+  scrollbar-width: none;
 }
-::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--text-primary) 22%, transparent);
-}
-::-webkit-scrollbar-track {
-  background: transparent;
+html::-webkit-scrollbar {
+  display: none;
 }
