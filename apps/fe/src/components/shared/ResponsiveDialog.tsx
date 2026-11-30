@@ -27,6 +27,8 @@ type Props = {
   className?: string;
   /** "alertdialog" for a confirmation that interrupts the user. */
   role?: "dialog" | "alertdialog";
+  /** Where the focus goes when it closes; null keeps the default, the element that opened it. */
+  finalFocus?: () => HTMLElement | null;
 };
 
 /**
@@ -42,6 +44,7 @@ export function ResponsiveDialog({
   dismissible = true,
   className,
   role = "dialog",
+  finalFocus,
 }: Props) {
   const wide = useMediaQuery(TABLET_UP);
   const change = (next: boolean) => {
@@ -53,6 +56,7 @@ export function ResponsiveDialog({
       <Dialog open={open} onOpenChange={change} disablePointerDismissal={!dismissible}>
         <DialogContent
           role={role}
+          finalFocus={finalFocus}
           showCloseButton={dismissible && role === "dialog"}
           className={cn(
             "max-h-[calc(100dvh-4rem)] gap-5 overflow-y-auto rounded-[24px] bg-surface p-7 shadow-[0_24px_64px_var(--shadow)] ring-1 ring-border transition-opacity data-[nested-dialog-open]:opacity-0 sm:max-w-[440px]",
@@ -75,7 +79,7 @@ export function ResponsiveDialog({
 
   return (
     <Drawer open={open} onOpenChange={change} showSwipeHandle={dismissible} disablePointerDismissal={!dismissible}>
-      <DrawerContent role={role} className="rounded-t-[24px] bg-surface">
+      <DrawerContent role={role} finalFocus={finalFocus} className="rounded-t-[24px] bg-surface">
         <DrawerHeader className="gap-1 px-5 pt-4 text-left group-data-[swipe-axis=y]/drawer-popup:text-left">
           <DrawerTitle className="text-xl leading-snug font-medium">{title}</DrawerTitle>
           {description && (

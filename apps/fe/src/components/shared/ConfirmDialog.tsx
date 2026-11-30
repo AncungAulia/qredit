@@ -33,6 +33,8 @@ type Props = {
   actions?: ReactNode;
   /** False while an action is in flight: the dialog cannot be closed. */
   dismissible?: boolean;
+  /** Where the focus goes when the dialog closes; null keeps the default, the button that opened it. */
+  finalFocus?: () => HTMLElement | null;
 };
 
 /**
@@ -52,6 +54,7 @@ export function ConfirmDialog({
   status,
   actions,
   dismissible = true,
+  finalFocus,
 }: Props) {
   const wide = useMediaQuery(TABLET_UP);
   const buttons = actions ?? (
@@ -72,7 +75,7 @@ export function ConfirmDialog({
 
   if (!wide) {
     return (
-      <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} role="alertdialog" dismissible={dismissible}>
+      <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} role="alertdialog" dismissible={dismissible} finalFocus={finalFocus}>
         <p className="text-[15px] leading-normal text-text-secondary">{body}</p>
         {children}
         {status}
@@ -83,7 +86,7 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => (dismissible || next) && onOpenChange(next)}>
-      <AlertDialogContent className="gap-5 rounded-[24px] bg-surface p-7 shadow-[0_24px_64px_var(--shadow)] ring-1 ring-border data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
+      <AlertDialogContent finalFocus={finalFocus} className="gap-5 rounded-[24px] bg-surface p-7 shadow-[0_24px_64px_var(--shadow)] ring-1 ring-border data-[size=default]:max-w-[440px] data-[size=default]:sm:max-w-[440px]">
         <AlertDialogTitle className="text-xl leading-snug font-medium">{title}</AlertDialogTitle>
         <AlertDialogDescription className="text-[15px] leading-normal text-text-secondary md:text-[15px]">
           {body}

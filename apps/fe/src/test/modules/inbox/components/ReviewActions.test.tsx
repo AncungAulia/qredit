@@ -120,9 +120,9 @@ test("Accept and Reject wait until the report has been opened", () => {
 const acceptButton = () => screen.getByRole("button", { name: "Accept report" });
 const rejectButton = () => screen.getByRole("button", { name: "Reject" });
 
-test("while the signature is checked, Accept is blocked and Reject is available", () => {
+test("while there is no signature result, Accept is blocked and Reject is available", () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="checking" order={order} business={business} now={NOW} />);
+  render(<ReviewActions report="opened" order={order} business={business} now={NOW} />);
   expect(acceptButton()).toBeDisabled();
   expect(rejectButton()).toBeEnabled();
 });
@@ -160,7 +160,7 @@ test.each(["readable", "hidden"] as const)("a refund that could not be read can 
   expect(refetchRefund).toHaveBeenCalledTimes(1);
 });
 
-test.each(["sealed", "checking", "hidden"] as const)("neither the mouse nor the keyboard opens Accept for a %s report", async (report) => {
+test.each(["sealed", "opened", "hidden"] as const)("neither the mouse nor the keyboard opens Accept for a %s report", async (report) => {
   refund.mockReturnValue(200_000n);
   render(<ReviewActions report={report} order={order} business={business} now={NOW} />);
   await userEvent.click(acceptButton());
@@ -170,7 +170,7 @@ test.each(["sealed", "checking", "hidden"] as const)("neither the mouse nor the 
   expect(accept).not.toHaveBeenCalled();
 });
 
-test.each(["checking", "hidden"] as const)("an open Accept dialog closes when the report becomes %s, and does not come back on its own", async (report) => {
+test.each(["opened", "hidden"] as const)("an open Accept dialog closes when the report becomes %s, and does not come back on its own", async (report) => {
   refund.mockReturnValue(200_000n);
   const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(acceptButton());
@@ -194,6 +194,38 @@ test("a refused Accept is not offered again once the report is hidden", async ()
   expect(accept).toHaveBeenCalledTimes(1);
 });
 
+test.each(["opened", "hidden"] as const)("when the Accept dialog closes by itself because the report becomes %s, focus goes to the page's target", async (report) => {
+  refund.mockReturnValue(200_000n);
+  const view = (r: "readable" | "opened" | "hidden") => (
+    <>
+      <h2 id="target" tabIndex={-1}>
+        Target
+      </h2>
+      <ReviewActions report={r} order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
+    </>
+  );
+  const { rerender } = render(view("readable"));
+  await userEvent.click(acceptButton());
+  await screen.findByRole("alertdialog");
+  rerender(view(report));
+  await vi.waitFor(() => expect(screen.getByText("Target")).toHaveFocus());
+});
+
+test("when the buyer closes the Accept dialog, focus goes back to the Accept button as before", async () => {
+  refund.mockReturnValue(200_000n);
+  render(
+    <>
+      <h2 id="target" tabIndex={-1}>
+        Target
+      </h2>
+      <ReviewActions report="readable" order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
+    </>,
+  );
+  await userEvent.click(acceptButton());
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Keep reviewing" }));
+  await vi.waitFor(() => expect(acceptButton()).toHaveFocus());
+});
+
 test("an Accept that has already started keeps its dialog until it ends", async () => {
   refund.mockReturnValue(200_000n);
   let finish!: (hash: string) => void;
@@ -202,7 +234,7 @@ test("an Accept that has already started keeps its dialog until it ends", async 
   const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} onDecided={onDecided} />);
   await userEvent.click(acceptButton());
   await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
-  rerender(<ReviewActions report="checking" order={order} business={business} now={NOW} onDecided={onDecided} />);
+  rerender(<ReviewActions report="opened" order={order} business={business} now={NOW} onDecided={onDecided} />);
   expect(screen.getByRole("alertdialog")).toHaveTextContent("Accepting the report");
   finish(`0x${"ab".repeat(32)}`);
   await vi.waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));

@@ -21,12 +21,12 @@ import { ReviewActions } from "@/modules/inbox/components/ReviewActions";
 
 const NOW = Date.parse("2026-11-26T12:00:00Z");
 const order = { vault: "0x1" as const, orderId: "7", price: 250_000n, reviewEnds: new Date(NOW + 3_600_000) };
-const show = (report: "sealed" | "checking" | "readable" | "hidden", now = NOW) =>
+const show = (report: "sealed" | "opened" | "readable" | "hidden", now = NOW) =>
   render(<ReviewActions report={report} order={order} business={{ name: "Counterparty Check" }} now={now} />);
 
 beforeEach(() => vi.clearAllMocks());
 
-test.each(["sealed", "checking", "hidden"] as const)("the accept action itself refuses to run for a %s report; reject still runs", async (report) => {
+test.each(["sealed", "opened", "hidden"] as const)("the accept action itself refuses to run for a %s report; reject still runs", async (report) => {
   show(report);
   await expect((async () => dialogs.run["Accept report"]!())()).rejects.toThrow();
   expect(accept).not.toHaveBeenCalled();

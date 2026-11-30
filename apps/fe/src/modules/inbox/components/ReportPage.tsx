@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, Box, Check, Hash, KeyRound, Lock, LoaderCircle, Mail, MailCheck, MailOpen, MailX, Minus, ShieldAlert, Signature, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/shared/PageStates";
@@ -8,6 +8,7 @@ import { Notice } from "@/components/shared/Notice";
 import { TxLink } from "@/components/shared/TxLink";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFocusHandoff } from "@/hooks/useFocusHandoff";
 import { useNow } from "@/hooks/useNow";
 import { ApiError } from "@/lib/apiClient";
 import { formatCount, formatDateTime, formatFusd, shortHash } from "@/lib/format";
@@ -51,9 +52,11 @@ type CheckCardProps = {
   busy?: string;
   /** A button at the right of the card. */
   action?: ReactNode;
+  /** The text of the card, when the focus may be moved to it. */
+  textRef?: Ref<HTMLSpanElement>;
 };
 
-function CheckCard({ icon: Icon, tone, title, detail, live, busy, action }: CheckCardProps) {
+function CheckCard({ icon: Icon, tone, title, detail, live, busy, action, textRef }: CheckCardProps) {
   const dot = DOT[tone];
   return (
     <li className="flex min-w-0 items-center gap-3 rounded-2xl bg-surface p-4">
@@ -63,7 +66,7 @@ function CheckCard({ icon: Icon, tone, title, detail, live, busy, action }: Chec
           <dot.Icon className={cn("size-2.5", tone === "working" && "animate-spin motion-reduce:animate-none")} aria-hidden />
         </span>
       </span>
-      <span role={live ? "status" : undefined} className="min-w-0 flex-1">
+      <span ref={textRef} tabIndex={textRef ? -1 : undefined} role={live ? "status" : undefined} className={cn("min-w-0 flex-1 rounded-md", focusRing)}>
         {busy && <span className="sr-only">{busy}</span>}
         {/* The key adds the text again when the work ends, so an unchanged result is announced too. */}
         <span key={busy ? "busy" : "result"} aria-hidden={busy ? true : undefined} className="flex flex-col gap-0.5">
@@ -99,22 +102,26 @@ const SIGNATURE_RESULTS = {
   unchecked: { tone: "warning", title: "Signature not checked", detail: "The chain did not respond" },
 } as const;
 
+type SignatureCardProps = { phase: ReportPhase; onRetry: () => void; textRef: Ref<HTMLSpanElement>; retryRef: RefCallback<HTMLElement> };
+
 /** The signature check of an order whose envelope matches. Only an unchecked report offers Try again. */
-function SignatureCard({ phase, onRetry }: { phase: ReportPhase; onRetry: () => void }) {
-  if (phase.kind === "hidden") return <CheckCard icon={Signature} live {...SIGNATURE_INVALID} />;
-  if (phase.kind !== "shown") return <CheckCard icon={Signature} live {...SIGNATURE_WAITING} />;
+function SignatureCard({ phase, onRetry, textRef, retryRef }: SignatureCardProps) {
+  if (phase.kind === "hidden") return <CheckCard icon={Signature} live textRef={textRef} {...SIGNATURE_INVALID} />;
+  if (phase.kind !== "shown") return <CheckCard icon={Signature} live textRef={textRef} {...SIGNATURE_WAITING} />;
   const { signature, rechecking } = phase;
   const look = SIGNATURE_RESULTS[signature];
   return (
     <CheckCard
       icon={Signature}
       live
+      textRef={textRef}
       {...look}
       tone={rechecking ? "working" : look.tone}
       busy={rechecking ? "Checking the signature" : undefined}
       action={
         signature === "unchecked" && (
           <Button
+            ref={retryRef}
             type="button"
             variant="outline"
             size="lg"
@@ -161,13 +168,15 @@ function Head({ title, description, icon: Icon, tone, action }: { title: string;
 }
 
 /** The card under the checks: a seal, a title, a sentence and the one thing to do next. */
-function StateCard({ icon: Icon, tone = "accent", title, children, role }: { icon: LucideIcon; tone?: "accent" | "danger"; title: string; children: ReactNode; role?: "alert" }) {
+function StateCard({ icon: Icon, tone = "accent", title, children, role, headingRef }: { icon: LucideIcon; tone?: "accent" | "danger"; title: string; children: ReactNode; role?: "alert"; headingRef?: Ref<HTMLHeadingElement> }) {
   return (
     <section role={role} className="flex flex-col items-center gap-4 rounded-3xl bg-surface px-5 py-10 text-center md:px-10 md:py-16">
       <span className={cn("grid size-[88px] place-items-center rounded-full", tone === "danger" ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent-strong")}>
         <Icon className="size-9" aria-hidden />
       </span>
-      <h2 className="text-xl font-medium text-text-primary">{title}</h2>
+      <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={cn("rounded-md text-xl font-medium text-text-primary", focusRing)}>
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -253,7 +262,7 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
 }
 
 /** The review of a v2 delivery: the sticky bar until its end, then a note on how the sale ended. */
-function ReviewPanel({ order, business, now, canAct, report, onDecided }: Loaded & { now: number; canAct: boolean; report: ReviewedReport; onDecided: () => void }) {
+function ReviewPanel({ order, business, now, canAct, report, onDecided, focusTarget }: Loaded & { now: number; canAct: boolean; report: ReviewedReport; onDecided: () => void; focusTarget: () => HTMLElement | null }) {
   const ended = order.status === "settled" || order.status === "rejected";
   const endTx = useReviewEndTxQuery(order.vault, order.orderId, order.status === "rejected" ? "rejected" : "settled", order.placedBlock, ended);
   const tx = endTx.data ? <TxLink hash={endTx.data} /> : null;
@@ -283,26 +292,29 @@ function ReviewPanel({ order, business, now, canAct, report, onDecided }: Loaded
   }
   if (!canAct) return null;
   // The key keeps the dialogs and the decision of one order from carrying over to the next.
-  return <ReviewActions key={`${order.vault}:${order.orderId}`} order={{ ...order, reviewEnds: order.reviewEnds }} business={business} now={now} report={report} onDecided={onDecided} />;
+  return <ReviewActions key={`${order.vault}:${order.orderId}`} order={{ ...order, reviewEnds: order.reviewEnds }} business={business} now={now} report={report} onDecided={onDecided} focusTarget={focusTarget} />;
 }
 
 /** What stands in place of a report whose signature does not match. It advises to reject only while that is possible. */
-function HiddenReport({ order, canReject }: { order: Order; canReject: boolean }) {
+function HiddenReport({ order, canReject, headingRef }: { order: Order; canReject: boolean; headingRef: Ref<HTMLHeadingElement> }) {
   const refund = useRejectRefundQuery(order.vault, order.orderId, order.price, canReject).data;
   const advice = canReject ? ` Reject it before the review ends to receive your ${refund === undefined ? "" : `${formatFusd(refund)} `}refund.` : "";
   return (
-    <StateCard icon={ShieldAlert} tone="danger" title="This report is hidden" role="alert">
+    <StateCard icon={ShieldAlert} tone="danger" title="This report is hidden" role="alert" headingRef={headingRef}>
       <p className={lead}>{`The signature does not match the business's on-chain key, so the report cannot be trusted.${advice}`}</p>
       <BackToInbox />
     </StateCard>
   );
 }
 
-/** What the buyer may decide on in each phase. Accept needs a shown report whose check is not running. */
-function reviewedReport(phase: ReportPhase): ReviewedReport {
-  if (phase.kind === "checking" || phase.kind === "hidden") return phase.kind;
-  if (phase.kind === "shown") return phase.rechecking ? "checking" : "readable";
-  return "sealed";
+/**
+ * What the buyer may decide on. Accept needs a shown report whose check is not running. Reject needs only that the
+ * report was unsealed, so a later failure never takes it away.
+ */
+function reviewedReport(phase: ReportPhase, unsealed: boolean): ReviewedReport {
+  if (phase.kind === "hidden") return "hidden";
+  if (phase.kind === "shown" && !phase.rechecking) return "readable";
+  return unsealed ? "opened" : "sealed";
 }
 
 function OpenedHeadAction({ opened, vault, orderId }: { opened: { report: unknown } | null; vault: Hex; orderId: string }) {
@@ -327,10 +339,15 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const delivered = order ? hasReport(order.status) : false;
   const delivery = useDeliveryQuery(vault, orderId, order?.placedBlock ?? 0, order?.deadline ?? new Date(0), Boolean(delivered), loaded?.business.version ?? 2);
   const ready = delivery.data as Delivery | undefined;
-  const { phase, wallet, openReport, recheck } = useReportSession(vault, orderId, ready);
+  const { phase, unsealed, wallet, openReport, recheck } = useReportSession(vault, orderId, ready);
   const kind = useWallet((s) => s.session.kind);
   const now = useNow();
   const readiness = useWalletReadiness();
+  // Where the focus goes when what had it disappears: the panel of a hidden report, else the signature card.
+  const hiddenHeading = useRef<HTMLHeadingElement>(null);
+  const signatureText = useRef<HTMLSpanElement>(null);
+  const focusTarget = () => hiddenHeading.current ?? signatureText.current;
+  const watchRetry = useFocusHandoff(focusTarget);
   // The order the buyer has just decided on: the backend lists the decision a few seconds later.
   const [decidedOrder, setDecidedOrder] = useState<string | null>(null);
   const orderKey = `${vault}:${orderId}`;
@@ -431,7 +448,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
             delivered: <CheckCard icon={Box} tone="working" title="Checking the delivery" detail="Reading the chain" />,
             envelope: <CheckCard icon={Hash} tone="idle" title="Envelope not checked yet" detail="Waiting for the chain" />,
             opened: <CheckCard icon={KeyRound} tone="idle" title="Not opened yet" detail="Opens in this browser only" />,
-            signature: <SignatureCard phase={phase} onRetry={recheck} />,
+            signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
           }}
         />
         <Skeleton className="h-64 w-full rounded-3xl" />
@@ -460,13 +477,13 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
 
   let card: ReactNode;
   if (hidden) {
-    card = <HiddenReport order={order} canReject={isBuyer && reviewing && decidedOrder !== orderKey} />;
+    card = <HiddenReport order={order} canReject={isBuyer && reviewing && decidedOrder !== orderKey} headingRef={hiddenHeading} />;
   } else if (shown) {
     card = shown.parsed ? (
       <ReportView parsed={shown.parsed} />
     ) : (
       <StateCard icon={MailOpen} title="This report has a format this page cannot show.">
-        <p className={lead}>The report was opened with your key and checked, but its layout is not one this page knows. Download it to read it elsewhere.</p>
+        <p className={lead}>The report was opened with your key and matches the delivery recorded on chain, but its layout is not one this page knows. Download it to read it elsewhere.</p>
       </StateCard>
     );
   } else if (unreadable) {
@@ -514,10 +531,10 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
           delivered: <CheckCard icon={Box} tone="ok" title="Delivered on chain" detail={`Block ${formatCount(d.blockNumber)}`} />,
           envelope: <CheckCard icon={Hash} tone="ok" title="Envelope matches the delivery" detail={`Hash ${shortHash(d.envelopeHash)}`} />,
           opened: keyCheck,
-          signature: <SignatureCard phase={phase} onRetry={recheck} />,
+          signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
         }}
       />
-      <ReviewPanel order={order} business={business} now={now} canAct={canAct} report={reviewedReport(phase)} onDecided={() => setDecidedOrder(orderKey)} />
+      <ReviewPanel order={order} business={business} now={now} canAct={canAct} report={reviewedReport(phase, unsealed)} onDecided={() => setDecidedOrder(orderKey)} focusTarget={focusTarget} />
       {card}
     </div>
   );

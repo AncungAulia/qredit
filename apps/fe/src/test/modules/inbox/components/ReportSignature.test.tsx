@@ -34,6 +34,14 @@ vi.mock("@/modules/inbox/api/useInbox", () => ({
   useRejectRefundQuery: () => ({ ...data.refund, isFetching: false, refetch: api.refetchRefund }),
 }));
 
+// The real parser, unless a test replaces it.
+const parser = vi.hoisted(() => ({ replace: null as null | (() => never) }));
+vi.mock("@/modules/inbox/schemas/report.schema", async (orig) => {
+  const real = await orig<typeof import("@/modules/inbox/schemas/report.schema")>();
+  return { ...real, parseReport: (raw: unknown) => (parser.replace ? parser.replace() : real.parseReport(raw)) };
+});
+
+import { ReportUnreadable } from "@qredit/qore/seal-shared";
 import { ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { ReportPage } from "@/modules/inbox/components/ReportPage";
 
@@ -108,6 +116,7 @@ beforeEach(() => {
   api.check.mockReset();
   api.open.mockReset().mockImplementation(async (_v: string, id: string) => ({ report: reportOf(id === "5" ? "five" : "six"), envelopeHash: hashOf(Number(id)), deliveredTx: TX }));
   useDesktopViewport();
+  parser.replace = null;
   document.title = "";
   wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
   data.orders = {};
@@ -284,6 +293,65 @@ describe("while the first check runs", () => {
     expect(acceptButton()).toBeDisabled();
     expect(button("Open report")).toBeEnabled();
   });
+
+  test("after that failure the report was still unsealed: Reject works, also while it is opened again, and Accept stays blocked", async () => {
+    api.reject.mockResolvedValue(TX);
+    const check = nextCheck();
+    render(page());
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalled());
+    await check.fail();
+    expect(rejectButton()).toBeEnabled();
+    expect(acceptButton()).toBeDisabled();
+    expect(screen.queryByText(/Open the report below to accept or reject it/)).not.toBeInTheDocument();
+
+    // Opening again is slow: what is known about this report does not change.
+    let reopen!: (v: unknown) => void;
+    api.open.mockReturnValueOnce(new Promise((resolve) => (reopen = resolve)));
+    await openReport();
+    await waitFor(() => expect(api.open).toHaveBeenCalledTimes(2));
+    expect(rejectButton()).toBeEnabled();
+    expect(acceptButton()).toBeDisabled();
+    api.check.mockResolvedValueOnce("valid");
+    await act(async () => reopen({ report: reportOf("five"), envelopeHash: hashOf(5), deliveredTx: TX }));
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(acceptButton()).toBeEnabled();
+    await userEvent.click(rejectButton());
+    await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
+    await waitFor(() => expect(api.reject).toHaveBeenCalledWith(VAULT, "5"));
+  });
+
+  test.each([
+    ["another order", () => ["6"]],
+    ["another wallet", () => ((wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} }), ["5"])],
+  ] as [string, () => Parameters<typeof page>][])("a report unsealed for one does not enable Reject for %s", async (_name, change) => {
+    setOrder("6");
+    deliver("6");
+    const check = nextCheck();
+    const { rerender } = render(page());
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalled());
+    await check.fail();
+    rerender(page(...change()));
+    expect(rejectButton()).toBeDisabled();
+    api.open.mockReturnValueOnce(new Promise(() => {}));
+    await openReport();
+    await waitFor(() => expect(api.open).toHaveBeenCalledTimes(2));
+    expect(rejectButton()).toBeDisabled();
+  });
+
+  test.each([
+    ["cannot be opened with this wallet", () => new ReportUnreadable("no")],
+    ["fails to unseal", () => new Error("no")],
+  ])("a report that %s keeps both decisions blocked", async (_name, error) => {
+    api.open.mockRejectedValueOnce(error());
+    render(page());
+    await openReport();
+    await screen.findByText(/cannot be opened with this wallet|could not be opened/);
+    expect(acceptButton()).toBeDisabled();
+    expect(rejectButton()).toBeDisabled();
+    expect(api.check).not.toHaveBeenCalled();
+  });
 });
 
 describe("Try again", () => {
@@ -360,6 +428,73 @@ describe("Try again", () => {
   });
 });
 
+describe("where the keyboard focus goes", () => {
+  const focusRetry = async () => {
+    const check = nextCheck();
+    retry().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(button("Checking the signature")).toHaveFocus();
+    return check;
+  };
+
+  test.each([
+    ["valid", "Signed by the business"],
+    ["missing", "Not signed"],
+  ] as [Result, string][])("Try again had focus and ends as %s: the text of the card gets it", async (result, title) => {
+    await openWith("unchecked");
+    const check = await focusRetry();
+    await check.end(result);
+    expect(document.activeElement).toHaveAttribute("role", "status");
+    expect(document.activeElement).toHaveTextContent(title);
+  });
+
+  test("Try again had focus and the report becomes hidden: the heading of the panel gets it", async () => {
+    await openWith("unchecked");
+    const check = await focusRetry();
+    await check.end("invalid");
+    expect(screen.getByRole("heading", { name: "This report is hidden" })).toHaveFocus();
+  });
+
+  test("Try again had focus and the report stays unchecked, or the check fails: the button keeps it", async () => {
+    await openWith("unchecked");
+    await (await focusRetry()).end("unchecked");
+    expect(retry()).toHaveFocus();
+    await (await focusRetry()).fail();
+    expect(retry()).toHaveFocus();
+  });
+
+  test.each(["valid", "missing", "invalid", "unchecked"] as Result[])("focus elsewhere stays where it is when the check ends as %s", async (result) => {
+    await openWith("unchecked");
+    const check = await focusRetry();
+    const elsewhere = screen.getByRole("link", { name: "Inbox" });
+    elsewhere.focus();
+    await check.end(result);
+    expect(elsewhere).toHaveFocus();
+  });
+
+  test("the first result never moves the focus", async () => {
+    const check = nextCheck();
+    render(page());
+    await openReport();
+    await waitFor(() => expect(api.check).toHaveBeenCalled());
+    const elsewhere = screen.getByRole("link", { name: "Inbox" });
+    elsewhere.focus();
+    await check.end("invalid");
+    expect(elsewhere).toHaveFocus();
+  });
+
+  test("the review ends while the Accept dialog is open: focus goes to the signature card, not to the body", async () => {
+    const { rerender } = await openWith("valid");
+    await userEvent.click(acceptButton());
+    await screen.findByRole("alertdialog");
+    setOrder("5", { status: "settled" });
+    rerender(page());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toHaveTextContent("Signed by the business"));
+    expect(document.activeElement).toHaveAttribute("role", "status");
+  });
+});
+
 describe("a result belongs to one vault, order, envelope and wallet", () => {
   beforeEach(() => {
     setOrder("6");
@@ -417,6 +552,21 @@ describe("a result belongs to one vault, order, envelope and wallet", () => {
     expect(everything()).not.toMatch(/-five/);
   });
 
+  test("a repeat that is still running for one order does not block Try again for another", async () => {
+    const { rerender } = await openWith("unchecked");
+    nextCheck();
+    await userEvent.click(retry());
+    rerender(page("6"));
+    api.check.mockResolvedValueOnce("unchecked");
+    await openReport();
+    await screen.findByText("summary-six");
+    const second = nextCheck();
+    await userEvent.click(retry());
+    expect(api.check).toHaveBeenCalledTimes(4);
+    await second.end("valid");
+    expect(screen.getByText("Signed by the business")).toBeInTheDocument();
+  });
+
   test("a decision on one order does not hide the review bar of another", async () => {
     api.accept.mockResolvedValue(TX);
     const { rerender } = await openWith("valid");
@@ -438,6 +588,11 @@ describe("a report in a format this page cannot show", () => {
     await openWith(result);
     expect(api.check.mock.calls[0]![0].report).toBe(value);
     expect(screen.getByText(CANNOT)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The report was opened with your key and matches the delivery recorded on chain, but its layout is not one this page knows. Download it to read it elsewhere.",
+      ),
+    ).toBeInTheDocument();
     expect(button("Download report")).toBeEnabled();
     expect(acceptButton()).toBeEnabled();
     expect(rejectButton()).toBeEnabled();
@@ -471,4 +626,78 @@ test("a report with a value of 20,000 levels is shown without an error, and a do
   await userEvent.click(button("Download report"));
   expect(toastError).toHaveBeenCalledWith("The report could not be downloaded.");
   expect(screen.getByText("summary-five")).toBeInTheDocument();
+});
+
+describe("a report made to break the page", () => {
+  const opens = (report: unknown) => api.open.mockResolvedValueOnce({ report, envelopeHash: hashOf(5), deliveredTx: TX });
+
+  test.each(["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"])("business %s: the check still runs, and an invalid report is hidden and can be rejected", async (name) => {
+    api.reject.mockResolvedValue(TX);
+    const report = reportOf("five", { business: name });
+    opens(report);
+    await openWith("invalid");
+    expect(api.check).toHaveBeenCalledWith({ vault: VAULT, orderId: "5", report, deliveredTx: TX });
+    expect(screen.getByText("This report is hidden")).toBeInTheDocument();
+    expectNoContent();
+    expect(acceptButton()).toBeDisabled();
+    await userEvent.click(rejectButton());
+    await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
+    await waitFor(() => expect(api.reject).toHaveBeenCalledWith(VAULT, "5"));
+  });
+
+  test("business constructor and not signed: the normal rules apply", async () => {
+    opens(reportOf("five", { business: "constructor", auth: undefined }));
+    await openWith("missing");
+    expect(screen.getByText("Not signed")).toBeInTheDocument();
+    expect(screen.getByText("summary-five")).toBeInTheDocument();
+    expect(acceptButton()).toBeEnabled();
+    expect(rejectButton()).toBeEnabled();
+  });
+
+  test.each(["valid", "invalid"] as Result[])("an error in the parser counts as an unknown format, and the signature is still checked (%s)", async (result) => {
+    parser.replace = () => {
+      throw new Error("parser bug");
+    };
+    await openWith(result);
+    expect(api.check).toHaveBeenCalledTimes(1);
+    expect(rejectButton()).toBeEnabled();
+    if (result === "invalid") {
+      expect(screen.getByText("This report is hidden")).toBeInTheDocument();
+      expect(acceptButton()).toBeDisabled();
+    } else {
+      expect(screen.getByText("This report has a format this page cannot show.")).toBeInTheDocument();
+      expect(acceptButton()).toBeEnabled();
+    }
+  });
+
+  const odd = "<img src=x onerror=1>\u0000\ud800\u202e" + "x".repeat(20_000);
+  test.each([
+    ["summary", { summary: odd }],
+    ["empty summary", { summary: "" }],
+    ["findings", { findings: [odd, "", "__proto__"] }],
+    ["notes", { notes: [odd, "constructor"] }],
+    ["notice", { notice: odd }],
+    ["subject", { subject: odd }],
+    ["subject that is an address", { subject: `0x${"fF".repeat(20)}` }],
+    ["writer", { generatedBy: odd }],
+    ["verdict", { verdict: { label: odd, rule: odd } }],
+    ["a grade that is not one letter", { verdict: { label: "A\n", rule: "r" } }],
+    ["suppliers", { suppliers: [{ role: odd, amount: "not a number" }, { role: "", amount: "-1e999" }] }],
+    ["first date", { createdAt: "0000-01-01T00:00:00Z" }],
+    ["last date", { createdAt: `9999-12-31T23:59:59.${"9".repeat(400)}Z` }],
+    ["business", { business: odd }],
+    ["vault and order id", { vault: "../../x", orderId: "constructor" }],
+    ["facts with inherited names", { facts: JSON.parse('{"__proto__":{"toString":1},"constructor":{"prototype":null},"toString":"x","":1,"hasOwnProperty":false}') }],
+    ["facts with extreme numbers", { facts: JSON.parse('{"big":1e999,"small":-0,"huge":1e308,"tiny":5e-324}') }],
+    ["facts of another shape", { facts: { address: null, txSent: 1e308, listed: "yes", list: [] } }],
+    ["top-level inherited names", JSON.parse('{"__proto__":{"v":2},"constructor":1,"toString":[null],"valueOf":{}}')],
+  ] as [string, object][])("hostile %s is shown as text and does not stop the buyer", async (_name, over) => {
+    opens({ ...reportOf("five", { auth: undefined }), ...over });
+    await openWith("missing");
+    expect(screen.getByText("All facts")).toBeInTheDocument();
+    expect(document.querySelector("img[src=x]")).toBeNull();
+    expect(acceptButton()).toBeEnabled();
+    expect(rejectButton()).toBeEnabled();
+    expect(button("Download report")).toBeEnabled();
+  });
 });

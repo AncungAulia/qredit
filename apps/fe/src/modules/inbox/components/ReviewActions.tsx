@@ -1,20 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Hourglass } from "lucide-react";
 import { ChainAction } from "@/components/shared/ChainAction";
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
+import { useFocusHandoff } from "@/hooks/useFocusHandoff";
 import { formatFusd, formatTimeLeft } from "@/lib/format";
 import type { Business, Order } from "@/lib/schemas";
-import { cn } from "@/lib/utils";
+import { cn, focusRing } from "@/lib/utils";
 import { useInboxActions, useRejectRefundQuery } from "@/modules/inbox/api/useInbox";
 
 /**
- * What the buyer may decide on: `sealed` (nothing yet), `checking` (opened, its signature is being checked), `readable`,
- * or `hidden` (its signature does not match). Reject needs an opened report; Accept needs a readable one.
+ * What the buyer may decide on: `sealed` (nothing yet), `opened` (unsealed, with no signature result: the check runs,
+ * runs again or failed), `readable`, or `hidden` (its signature does not match). Reject needs an unsealed report;
+ * Accept needs a readable one.
  */
-export type ReviewedReport = "sealed" | "checking" | "readable" | "hidden";
+export type ReviewedReport = "sealed" | "opened" | "readable" | "hidden";
 
 type Props = {
   order: Pick<Order, "vault" | "orderId" | "price"> & { reviewEnds: Date };
@@ -24,6 +26,8 @@ type Props = {
   report: ReviewedReport;
   /** Called once the decision is confirmed on chain, before the backend lists it. */
   onDecided?: () => void;
+  /** Where the focus goes when the Accept dialog closes and the Accept button cannot take it back. */
+  focusTarget?: () => HTMLElement | null;
 };
 
 const NEXT = { text: "Check your inbox before trying again.", label: "Open the inbox", href: "/inbox" };
@@ -63,7 +67,7 @@ function BarText({ report, refund, kept, keeper }: { report: ReviewedReport; ref
  * The sticky review bar of a delivered v2 report (glass pill from tablet up, glass card on a phone) with Accept and
  * Reject. Both ask first through ChainAction; Reject shows the refund read from the vault before anything is sent.
  */
-export function ReviewActions({ order, business, now, report, onDecided }: Props) {
+export function ReviewActions({ order, business, now, report, onDecided, focusTarget }: Props) {
   const [open, setOpen] = useState<"accept" | "reject" | null>(null);
   // The backend lists the Settled or Rejected event a few seconds after the transaction, so the order still reads
   // as in review for a moment; once the buyer has decided, the bar goes away at once.
@@ -98,6 +102,16 @@ export function ReviewActions({ order, business, now, report, onDecided }: Props
     setDecided(true);
     onDecided?.();
   };
+  const acceptButton = useRef<HTMLButtonElement>(null);
+  // Null lets the dialog return the focus to its button, as usual.
+  const afterAccept = () => {
+    const usable = acceptButton.current?.isConnected && !acceptButton.current.disabled;
+    return usable ? null : (focusTarget?.() ?? null);
+  };
+  // A repeat of a failed first read is "pending" again, so the notice stays until the refund is known.
+  const refundFailed = refund.isError || (live === undefined && refund.errorUpdateCount > 0);
+  const barText = useRef<HTMLDivElement>(null);
+  const watchRefundRetry = useFocusHandoff(() => barText.current);
   const toggle = (which: "accept" | "reject") => (next: boolean) => setOpen(next ? which : null);
   return (
     <>
@@ -110,7 +124,7 @@ export function ReviewActions({ order, business, now, report, onDecided }: Props
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-strong">
             <Hourglass className="size-[18px]" aria-hidden />
           </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
+          <div ref={barText} tabIndex={-1} className={cn("flex min-w-0 flex-col gap-0.5 rounded-md", focusRing)}>
             <p className="text-[15px] font-medium text-text-primary tabular-nums">{`${title} · ${formatTimeLeft(order.reviewEnds, now)}`}</p>
             <p className="text-[13px] leading-snug text-text-secondary">
               <BarText report={report} refund={back === undefined ? null : formatFusd(back)} kept={kept} keeper={keeper} />
@@ -125,18 +139,29 @@ export function ReviewActions({ order, business, now, report, onDecided }: Props
             disabled={report === "sealed" || live === undefined || ended}>
             Reject
           </Button>
-          <Button type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!canAccept}>
+          <Button ref={acceptButton} type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!canAccept}>
             Accept report
           </Button>
         </div>
       </section>
       )}
       {decided && <Notice tone="info">Your decision is confirmed on chain. This page updates in a few seconds.</Notice>}
-      {!decided && refund.isError && (
+      {!decided && refundFailed && (
         <Notice tone="danger">
           <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <span>The refund could not be read, so rejecting is not offered right now. Nothing was sent. Please try again shortly.</span>
-            <Button type="button" size="lg" variant="secondary" className="h-11" aria-label="Try again to read the refund" disabled={refund.isFetching} onClick={() => void refund.refetch()}>
+            <Button
+              ref={watchRefundRetry}
+              type="button"
+              size="lg"
+              variant="secondary"
+              className="h-11 data-disabled:opacity-50"
+              aria-label="Try again to read the refund"
+              disabled={refund.isFetching}
+              // Keeps the keyboard focus on the button while the refund is read.
+              focusableWhenDisabled
+              onClick={() => void refund.refetch()}
+            >
               Try again
             </Button>
           </span>
@@ -155,6 +180,7 @@ export function ReviewActions({ order, business, now, report, onDecided }: Props
         nextStep={NEXT}
         onDone={done}
         run={runAccept}
+        finalFocus={afterAccept}
       />
       {back !== undefined && kept !== null && (
         <ChainAction
