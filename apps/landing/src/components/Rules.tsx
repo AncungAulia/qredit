@@ -1,6 +1,7 @@
 import { ExternalLink, KeyRound, ListChecks, Lock, MailCheck, ShieldCheck, type LucideIcon } from "lucide-react";
 import { PROOF_URL } from "@/config/site";
 import { Reveal } from "@/components/Reveal";
+import { linkTarget } from "@/lib/links";
 import { MaskedWords, RevealText } from "@/components/motion";
 
 const RULES: { icon: LucideIcon; title: string; body: string }[] = [
@@ -84,6 +85,7 @@ export function Rules() {
             </ul>
             <a
               href={PROOF_URL}
+              {...linkTarget(PROOF_URL)}
               className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-[15px] font-medium text-on-primary transition-[background-color,transform] duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary-hover"
             >
               See the transactions

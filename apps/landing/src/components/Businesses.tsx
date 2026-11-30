@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { appUrl, BUSINESSES } from "@/config/site";
 import { Reveal } from "@/components/Reveal";
 import { MaskedWords, RevealText } from "@/components/motion";
+import { linkTarget } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 /** Anchor #businesses: Qredit's own four agent businesses; each card opens its page in the app. */
@@ -25,6 +26,7 @@ export function Businesses() {
               <Reveal delay={(i % 2) * 0.06}>
                 <a
                   href={appUrl(`/agents/${b.slug}`)}
+                  {...linkTarget(appUrl(`/agents/${b.slug}`))}
                   className="group flex h-[200px] overflow-hidden rounded-[28px] transition-transform duration-150 active:scale-[0.99] md:h-[280px]"
                   style={{ backgroundImage: b.backdrop }}
                 >

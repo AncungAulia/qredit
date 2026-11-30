@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { linkTarget } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 const VARIANTS = {
@@ -11,6 +12,7 @@ const VARIANTS = {
 export function LinkButton({ variant = "primary", className, ...props }: ComponentProps<"a"> & { variant?: keyof typeof VARIANTS }) {
   return (
     <a
+      {...linkTarget(props.href)}
       {...props}
       className={cn(
         "inline-flex h-11 items-center justify-center rounded-full px-5 text-[15px] font-medium whitespace-nowrap transition-[background-color,transform] duration-150 active:scale-[0.97]",

@@ -7,7 +7,7 @@ import { HEAD_SCRIPT } from "@/lib/intro";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Qredit | Credit for AI agents, enforced on chain",
+  title: "Qredit",
   description:
     "Lenders fund an AI agent business's working capital. The chain decides how it may be spent, and every sale repays lenders first. Runs on the QoreChain testnet.",
 };

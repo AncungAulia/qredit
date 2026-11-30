@@ -5,6 +5,7 @@ import { LOGO_ART } from "@/config/wordmark";
 import { appUrl, PROOF_URL } from "@/config/site";
 import { LinkButton } from "@/components/LinkButton";
 import { Wordmark } from "@/components/Wordmark";
+import { linkTarget } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -123,6 +124,7 @@ export function Nav() {
               <li key={l.label}>
                 <a
                   href={l.href}
+                  {...linkTarget(l.href)}
                   aria-current={current ? "true" : undefined}
                   className={cn(
                     "text-sm font-medium transition-colors duration-(--nav-fade-time) ease-(--nav-fade-ease)",

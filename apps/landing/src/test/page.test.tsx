@@ -51,3 +51,16 @@ test("the statement reads as one sentence and the claims match vault v2", () => 
   expect(screen.getByText("Owner bond held in each vault")).toBeInTheDocument();
   expect(screen.queryByText(/70%/)).not.toBeInTheDocument();
 });
+
+test("links to the app and other sites open in a new tab; links within the page do not", () => {
+  render(<Home />);
+  for (const link of screen.getAllByRole("link")) {
+    const href = link.getAttribute("href") ?? "";
+    if (href.startsWith("http")) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    } else {
+      expect(link).not.toHaveAttribute("target");
+    }
+  }
+});

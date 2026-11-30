@@ -7,6 +7,7 @@ import { LinkButton } from "@/components/LinkButton";
 import { MaskedWords, RevealText } from "@/components/motion";
 import { Wordmark } from "@/components/Wordmark";
 import { gsap, MOTION_OK } from "@/lib/gsap";
+import { linkTarget } from "@/lib/links";
 
 const COLUMNS = [
   {
@@ -89,7 +90,7 @@ export function Finale() {
                 <ul className="flex flex-col gap-3">
                   {col.links.map((l) => (
                     <li key={l.label}>
-                      <a href={l.href} className="text-sm text-white/85 transition-colors hover:text-white">
+                      <a href={l.href} {...linkTarget(l.href)} className="text-sm text-white/85 transition-colors hover:text-white">
                         {l.label}
                       </a>
                     </li>
