@@ -74,7 +74,7 @@ type Props = {
  * the agent preparing the report, then the delivery. A rare moment, so it enters with a small spring.
  */
 export function OrderPlaced({ business, placed, priceText, onAnother }: Props) {
-  const ctx = useReportContextQuery(business.vault, placed.orderId);
+  const ctx = useReportContextQuery(business.vault, placed.orderId, true);
   const status = ctx.data?.order.status;
   const delivered = status ? hasReport(status) : false;
   const stopped = status === "declined" || status === "reclaimed";
@@ -118,11 +118,7 @@ export function OrderPlaced({ business, placed, priceText, onAnother }: Props) {
             index={0}
             state="done"
             title="Payment held in escrow"
-            detail={
-              <span className="inline-flex items-center gap-1.5">
-                Payment <TxLink hash={placed.buyTx} />
-              </span>
-            }
+            detail={<TxLink hash={placed.buyTx} />}
           />
           <Step
             index={1}

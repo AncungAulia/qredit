@@ -44,13 +44,21 @@ export const useOrderTimesQuery = (blocks: number[]) =>
     staleTime: Infinity,
   });
 
-/** One order and its business for the report page. */
-export const useReportContextQuery = (vault: Hex, orderId: string) =>
+/**
+ * One order and its business for the report page. With `follow`, a just-placed order is read every few seconds,
+ * also while the tab is in the background, until its report is delivered.
+ */
+export const useReportContextQuery = (vault: Hex, orderId: string, follow = false) =>
   useQuery({
     queryKey: inboxKeys.context(vault, orderId),
     queryFn: () => readReportContext(vault, orderId),
     // A just-placed order shows up in the backend within seconds, so it is asked for again sooner.
-    refetchInterval: (q) => (q.state.error instanceof OrderNotListedYet ? PENDING_REFRESH_MS : REFRESH_MS),
+    refetchInterval: (q) => {
+      if (q.state.error instanceof OrderNotListedYet) return PENDING_REFRESH_MS;
+      const status = q.state.data?.order.status;
+      return follow && (status === undefined || status === "open" || status === "claimed") ? PENDING_REFRESH_MS : REFRESH_MS;
+    },
+    refetchIntervalInBackground: follow,
   });
 
 /**
