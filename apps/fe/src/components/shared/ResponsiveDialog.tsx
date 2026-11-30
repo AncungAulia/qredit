@@ -29,7 +29,10 @@ type Props = {
   role?: "dialog" | "alertdialog";
 };
 
-/** Dialog on tablet and desktop, bottom sheet on a phone (design components ConnectDialog and ConnectSheet). */
+/**
+ * Dialog on tablet and desktop, bottom sheet on a phone (design components ConnectDialog and ConnectSheet).
+ * While another dialog is open on top, this one is fully hidden: a see-through panel would show the page behind it.
+ */
 export function ResponsiveDialog({
   open,
   onOpenChange,
@@ -52,7 +55,7 @@ export function ResponsiveDialog({
           role={role}
           showCloseButton={dismissible && role === "dialog"}
           className={cn(
-            "max-h-[calc(100dvh-4rem)] gap-5 overflow-y-auto rounded-[24px] bg-surface p-7 shadow-[0_24px_64px_var(--shadow)] ring-1 ring-border transition-opacity data-[nested-dialog-open]:opacity-40 sm:max-w-[440px]",
+            "max-h-[calc(100dvh-4rem)] gap-5 overflow-y-auto rounded-[24px] bg-surface p-7 shadow-[0_24px_64px_var(--shadow)] ring-1 ring-border transition-opacity data-[nested-dialog-open]:opacity-0 sm:max-w-[440px]",
             className,
           )}
         >
