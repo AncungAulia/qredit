@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { parseReport } from "@/modules/inbox/schemas/report.schema";
 
 const ADDRESS = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
@@ -204,4 +204,25 @@ test("the limit is far above what a normal report holds: 32 levels are shown, 33
   const extra = (levels: number) => parseReport(base("future", { label: "ok", rule: "r" }, { value: nested(levels, (v) => [v]) }))!.extras[0]!.value;
   expect(extra(32)).toBe("end");
   expect(extra(33)).toBe(TOO_DEEP);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test.each(["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"])("a business named %s is one this app does not know, not an inherited name", (name) => {
+  const parsed = parseReport(base(name, { label: "A", rule: "r" }, { someFlag: true }))!;
+  expect(parsed.grade).toBeNull();
+  expect(parsed.facts).toEqual([]);
+  expect(parsed.keyFacts).toEqual([]);
+  expect(parsed.extras).toEqual([{ label: "Some flag", value: "Yes" }]);
+});
+
+test("a time this browser cannot read makes the report unreadable, instead of a date that cannot be formatted", () => {
+  // A fraction of more than three digits is valid for the schema, and its meaning is up to the browser.
+  const RealDate = Date;
+  vi.stubGlobal("Date", class extends RealDate {
+    constructor() {
+      super(NaN);
+    }
+  });
+  expect(parseReport(base("other", { label: "ok", rule: "r" }, {}, { createdAt: "2026-11-25T14:32:00.1234567Z" }))).toBeNull();
 });

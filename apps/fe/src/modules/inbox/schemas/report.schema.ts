@@ -23,7 +23,11 @@ export const reportSchema = z.object({
   notice: z.string().optional(),
   generatedBy: z.string(),
   suppliers: z.array(z.object({ role: z.string(), amount: z.string() })).default([]),
-  createdAt: z.iso.datetime().transform((s) => new Date(s)),
+  createdAt: z.iso
+    .datetime()
+    .transform((s) => new Date(s))
+    // How a browser reads more than three decimals is its own choice, and an invalid date cannot be formatted.
+    .refine((d) => !Number.isNaN(d.getTime())),
 });
 export type Report = z.infer<typeof reportSchema>;
 
@@ -209,7 +213,8 @@ export function parseReport(raw: unknown): ParsedReport | null {
   const base = reportSchema.safeParse(raw);
   if (!base.success) return null;
   const report = base.data;
-  const known = SERVICES[report.business];
+  // The name comes from the report: only an own key counts, never an inherited one such as "constructor".
+  const known = Object.hasOwn(SERVICES, report.business) ? SERVICES[report.business] : undefined;
   const facts = known ? known.schema.safeParse(report.facts) : null;
   const understood = known && facts?.success ? { known, data: facts.data } : null;
 
