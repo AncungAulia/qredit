@@ -146,10 +146,12 @@ export function Intro() {
       setRight(second);
       setRightQ(START - second);
       const swept = angle.a >= 180;
-      leftWindow.style.visibility = swept ? "hidden" : "visible";
-      leftDone.style.visibility = swept ? "visible" : "hidden";
+      // Inside the sweep, a part that is on show takes "inherit", never "visible": a child set to visible would show
+      // even while the whole sweep is hidden (it did, as a hairline on the centre line before the curtain).
+      leftWindow.style.visibility = swept ? "hidden" : "inherit";
+      leftDone.style.visibility = swept ? "inherit" : "hidden";
       // The right half reaches half a pixel past the centre line, so it stays hidden until its own sweep begins.
-      rightHalf.style.visibility = second > 0.01 ? "visible" : "hidden";
+      rightHalf.style.visibility = second > 0.01 ? "inherit" : "hidden";
       // This is the only place that shows or hides the sweep. A sweep narrower than a few degrees is not drawn at all:
       // it would read as a dark hairline (on a phone the Q is only 84 px wide), and at rest the windows' edges lie on
       // the centre line.
