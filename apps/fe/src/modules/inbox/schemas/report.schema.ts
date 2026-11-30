@@ -166,7 +166,15 @@ function humanize(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Any value as plain text: no braces, quotes or brackets. */
+/** How many levels of lists and objects a value may have to be shown. Reports hold two or three. */
+const MAX_LEVELS = 32;
+const TOO_DEEP = "This value has too many levels to show.";
+
+/** Whether a value has more levels than `left`. It never goes deeper than that, so it cannot overflow the stack. */
+const isDeeper = (v: unknown, left: number): boolean =>
+  typeof v === "object" && v !== null && (left === 0 || Object.values(v).some((x) => isDeeper(x, left - 1)));
+
+/** Any value as plain text: no braces, quotes or brackets. Recursive: callers check the levels first. */
 function describeValue(v: unknown): string {
   if (v === null || v === undefined) return "None";
   if (typeof v === "boolean") return yesNo(v);
@@ -183,7 +191,7 @@ function describeValue(v: unknown): string {
 const plainRows = (values: Record<string, unknown>, skip: ReadonlySet<string>): FactRow[] =>
   Object.entries(values)
     .filter(([k]) => !skip.has(k))
-    .map(([k, v]) => row(humanize(k), describeValue(v)));
+    .map(([k, v]) => row(humanize(k), isDeeper(v, MAX_LEVELS) ? TOO_DEEP : describeValue(v)));
 
 export type ParsedReport = {
   report: Report;
@@ -206,7 +214,8 @@ export function parseReport(raw: unknown): ParsedReport | null {
   const understood = known && facts?.success ? { known, data: facts.data } : null;
 
   const factKeys = new Set(understood ? Object.keys(known!.schema.shape) : []);
-  const topKeys = new Set(Object.keys(reportSchema.shape));
+  // The signature has its own check on the page and is never shown as a field; it is left out of the parsed report.
+  const topKeys = new Set([...Object.keys(reportSchema.shape), "auth"]);
   const extras = [
     ...plainRows(report.facts, factKeys),
     ...plainRows(raw as Record<string, unknown>, topKeys),

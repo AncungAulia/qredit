@@ -47,7 +47,12 @@ test("no file imports the @qredit/qore barrel as a value", () => {
 });
 
 test("no file imports a heavy @qredit/qore subpath or a post-quantum package statically as a value", () => {
-  const heavy = /^@qredit\/qore\/(tx|buyer|seal|keys|erc20|relayed)$|^@qorechain\/(sdk|qoreseal|evm)(\/.*)?$/;
+  const heavy = /^@qredit\/qore\/(tx|buyer|seal|signed|keys|erc20|relayed)$|^@qorechain\/(sdk|qoreseal|qoresign|evm)(\/.*)?$/;
   const offenders = FILES.flatMap((f) => valueImports(readFileSync(f, "utf8")).filter((s) => heavy.test(s)).map((s) => `${f}: ${s}`));
   expect(offenders).toEqual([]);
+});
+
+test("the signature check loads the signing code only when it runs", () => {
+  const text = readFileSync(join(__dirname, "../../../modules/inbox/api/reportSignature.ts"), "utf8");
+  expect(text).toMatch(/await import\("@qredit\/qore\/signed"\)/);
 });

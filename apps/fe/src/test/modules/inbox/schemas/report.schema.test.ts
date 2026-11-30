@@ -168,3 +168,40 @@ test("the report carries its model name and time only as readable values", () =>
   expect(parsed.report.generatedBy).toBe("facts-only");
   expect(parsed.report.createdAt.toISOString()).toBe("2026-11-25T14:32:00.000Z");
 });
+
+test("auth is a known field: neither it nor its contents appear anywhere in the parsed report", () => {
+  const auth = { scheme: "ml-dsa-87", signer: ADDRESS, signature: "SIGNATURETEXT" };
+  const parsed = parseReport(base("counterparty-check", { label: "A", rule: "otherwise" }, counterpartyFacts, { auth }))!;
+  expect(parsed.extras).toEqual([]);
+  expect(JSON.stringify(parsed)).not.toMatch(/SIGNATURETEXT|"auth"/);
+  // A malformed auth is judged by the signature check, not by the parser.
+  expect(parseReport(base("counterparty-check", { label: "A", rule: "otherwise" }, counterpartyFacts, { auth: 5 }))!.extras).toEqual([]);
+});
+
+const TOO_DEEP = "This value has too many levels to show.";
+const nested = (levels: number, wrap: (v: unknown) => unknown) => {
+  let value: unknown = "end";
+  for (let i = 0; i < levels; i++) value = wrap(value);
+  return value;
+};
+
+test.each([
+  ["objects", (v: unknown) => ({ a: v })],
+  ["lists", (v: unknown) => [v]],
+])("a value of 20,000 nested %s says it is too deep, and the rest of the report stays readable", (_name, wrap) => {
+  const value = nested(20_000, wrap);
+  const parsed = parseReport(base("counterparty-check", { label: "A", rule: "otherwise" }, { ...counterpartyFacts, deepFact: value, flatFact: "kept" }, { deepField: value }))!;
+  expect(parsed.grade).toBe("A");
+  expect(parsed.facts.length).toBeGreaterThan(5);
+  expect(parsed.extras).toEqual([
+    { label: "Deep fact", value: TOO_DEEP },
+    { label: "Flat fact", value: "kept" },
+    { label: "Deep field", value: TOO_DEEP },
+  ]);
+});
+
+test("the limit is far above what a normal report holds: 32 levels are shown, 33 are not", () => {
+  const extra = (levels: number) => parseReport(base("future", { label: "ok", rule: "r" }, { value: nested(levels, (v) => [v]) }))!.extras[0]!.value;
+  expect(extra(32)).toBe("end");
+  expect(extra(33)).toBe(TOO_DEEP);
+});
