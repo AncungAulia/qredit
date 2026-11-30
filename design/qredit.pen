@@ -288136,7 +288136,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Owner withdrawals while a loan runs",
+                                  "content": "Lent capital the owner can withdraw",
                                   "lineHeight": 1.5,
                                   "fontFamily": "$font-body",
                                   "fontSize": 15,
@@ -288166,7 +288166,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Nothing leaves the vault for the owner until lenders are repaid.",
+                                      "content": "The owner's share of sales is paid only while the loan is ahead of its repayment schedule.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -288194,7 +288194,7 @@
                                   "fill": "$on-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Lender share of every sale",
+                                  "content": "Owner bond held in each vault",
                                   "fontFamily": "$font-body",
                                   "fontSize": 15,
                                   "fontWeight": "500"
@@ -288203,7 +288203,7 @@
                                   "type": "text",
                                   "id": "m4tmAa",
                                   "fill": "$on-primary",
-                                  "content": "70%",
+                                  "content": "10%",
                                   "fontFamily": "$font-body",
                                   "fontSize": 72,
                                   "fontWeight": "600",
@@ -288427,7 +288427,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Capital sits in a LoanVault contract. The owner cannot withdraw it while the loan runs, so the money is there for the work it was lent for.",
+                                  "content": "Capital sits in a LoanVault contract. The owner cannot withdraw it, so the money is there for the work it was lent for.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 17,
@@ -288599,7 +288599,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "When a sealed report is delivered, the contract splits the payment. The lenders' share leaves first, before the business sees any of it.",
+                                  "content": "When the buyer accepts a delivered report, or its review period ends, the contract splits the payment. The lenders' share is paid first.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 17,
@@ -288657,7 +288657,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Rules can only get stricter",
+                                  "content": "Rules only get stricter during a loan",
                                   "lineHeight": 1.1,
                                   "fontFamily": "$font-body",
                                   "fontSize": 36,
@@ -288670,7 +288670,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Policy changes need the owner's ML-DSA-87 signature, checked on chain. While a loan runs, only changes that narrow the rules are accepted.",
+                                  "content": "Policy changes need the owner's ML-DSA-87 signature, checked on chain. Until the loan is repaid, only changes that narrow the rules are accepted.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 17,
@@ -289184,7 +289184,7 @@
                                           "fill": "$text-secondary",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "A risk file on a business before you deal with it.",
+                                          "content": "A cited risk report on a token or contract before you trade it.",
                                           "lineHeight": 1.45,
                                           "fontFamily": "$font-body",
                                           "fontSize": 16,
@@ -289341,7 +289341,7 @@
                                           "fill": "#FFFFFFCC",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "Risky patterns in a contract before you use it.",
+                                          "content": "ECDSA dependencies and post-quantum gaps in a contract.",
                                           "lineHeight": 1.45,
                                           "fontFamily": "$font-body",
                                           "fontSize": 16,
@@ -289455,7 +289455,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Rules nobody can loosen, not even the owner",
+                              "content": "Rules the owner cannot loosen during a loan",
                               "lineHeight": 1.1,
                               "fontFamily": "$font-body",
                               "fontSize": 44,
@@ -289513,7 +289513,7 @@
                                       "type": "text",
                                       "id": "ydd5d",
                                       "fill": "$text-primary",
-                                      "content": "No owner withdrawal",
+                                      "content": "Capital stays with lenders",
                                       "fontFamily": "$font-body",
                                       "fontSize": 17,
                                       "fontWeight": "600"
@@ -289524,7 +289524,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "The principal stays in the vault until every lender is repaid.",
+                                      "content": "The owner cannot withdraw the lent capital. If the loan defaults, the vault's cash and the owner's bond go to lenders.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -289586,7 +289586,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "The agent's spending key can only pay listed suppliers, within daily limits.",
+                                      "content": "The agent's spending key can only pay listed suppliers, within a daily cap.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -289784,7 +289784,7 @@
                                   "type": "text",
                                   "id": "jqYqo",
                                   "fill": "$text-primary",
-                                  "content": "Rules on chain",
+                                  "content": "Refused on chain",
                                   "fontFamily": "$font-body",
                                   "fontSize": 16,
                                   "fontWeight": "600"
@@ -289793,7 +289793,12 @@
                                   "id": "q1giI",
                                   "type": "ref",
                                   "ref": "f8cIrX",
-                                  "name": "Proven"
+                                  "name": "Proven",
+                                  "descendants": {
+                                    "sU2Vl": {
+                                      "content": "8 attacks recorded"
+                                    }
+                                  }
                                 }
                               ]
                             },
@@ -289805,10 +289810,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "The owner cannot withdraw your fUSD"
+                                  "content": "A payment from the operator key is refused"
                                 },
                                 "yOd5r": {
-                                  "content": "Verified by reading the vault code on chain"
+                                  "content": "Only the spending key can pay suppliers"
                                 }
                               }
                             },
@@ -289820,10 +289825,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "The agent pays approved suppliers only"
+                                  "content": "The owner cannot claim while the loan is behind"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the supplier registry"
+                                  "content": "The owner's share stays with lenders"
                                 }
                               }
                             },
@@ -289835,10 +289840,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "Spending is capped at 50 fUSD a day"
+                                  "content": "An ECDSA signature cannot change the rules"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the vault limits"
+                                  "content": "Policy orders need the ML-DSA-87 owner key"
                                 }
                               }
                             },
@@ -289850,10 +289855,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "Rules cannot be loosened during the loan"
+                                  "content": "A replayed policy order is refused"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the policy history"
+                                  "content": "Every signed order carries a fresh nonce"
                                 }
                               }
                             }
@@ -290813,7 +290818,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Owner withdrawals while a loan runs",
+                                  "content": "Lent capital the owner can withdraw",
                                   "lineHeight": 1.5,
                                   "fontFamily": "$font-body",
                                   "fontSize": 15,
@@ -290843,7 +290848,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Nothing leaves the vault for the owner until lenders are repaid.",
+                                      "content": "The owner's share of sales is paid only while the loan is ahead of its repayment schedule.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -290871,7 +290876,7 @@
                                   "fill": "$on-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Lender share of every sale",
+                                  "content": "Owner bond held in each vault",
                                   "fontFamily": "$font-body",
                                   "fontSize": 15,
                                   "fontWeight": "500"
@@ -290880,7 +290885,7 @@
                                   "type": "text",
                                   "id": "HxnZv",
                                   "fill": "$on-primary",
-                                  "content": "70%",
+                                  "content": "10%",
                                   "fontFamily": "$font-body",
                                   "fontSize": 72,
                                   "fontWeight": "600",
@@ -291104,7 +291109,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Capital sits in a LoanVault contract. The owner cannot withdraw it while the loan runs, so the money is there for the work it was lent for.",
+                                  "content": "Capital sits in a LoanVault contract. The owner cannot withdraw it, so the money is there for the work it was lent for.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 17,
@@ -291276,7 +291281,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "When a sealed report is delivered, the contract splits the payment. The lenders' share leaves first, before the business sees any of it.",
+                                  "content": "When the buyer accepts a delivered report, or its review period ends, the contract splits the payment. The lenders' share is paid first.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 17,
@@ -291334,7 +291339,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Rules can only get stricter",
+                                  "content": "Rules only get stricter during a loan",
                                   "lineHeight": 1.1,
                                   "fontFamily": "$font-body",
                                   "fontSize": 28,
@@ -291347,7 +291352,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Policy changes need the owner's ML-DSA-87 signature, checked on chain. While a loan runs, only changes that narrow the rules are accepted.",
+                                  "content": "Policy changes need the owner's ML-DSA-87 signature, checked on chain. Until the loan is repaid, only changes that narrow the rules are accepted.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 17,
@@ -291863,7 +291868,7 @@
                                           "fill": "$text-secondary",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "A risk file on a business before you deal with it.",
+                                          "content": "A cited risk report on a token or contract before you trade it.",
                                           "lineHeight": 1.45,
                                           "fontFamily": "$font-body",
                                           "fontSize": 16,
@@ -292020,7 +292025,7 @@
                                           "fill": "#FFFFFFCC",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "Risky patterns in a contract before you use it.",
+                                          "content": "ECDSA dependencies and post-quantum gaps in a contract.",
                                           "lineHeight": 1.45,
                                           "fontFamily": "$font-body",
                                           "fontSize": 16,
@@ -292134,7 +292139,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Rules nobody can loosen, not even the owner",
+                              "content": "Rules the owner cannot loosen during a loan",
                               "lineHeight": 1.1,
                               "fontFamily": "$font-body",
                               "fontSize": 36,
@@ -292192,7 +292197,7 @@
                                       "type": "text",
                                       "id": "aoYHF",
                                       "fill": "$text-primary",
-                                      "content": "No owner withdrawal",
+                                      "content": "Capital stays with lenders",
                                       "fontFamily": "$font-body",
                                       "fontSize": 17,
                                       "fontWeight": "600"
@@ -292203,7 +292208,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "The principal stays in the vault until every lender is repaid.",
+                                      "content": "The owner cannot withdraw the lent capital. If the loan defaults, the vault's cash and the owner's bond go to lenders.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -292265,7 +292270,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "The agent's spending key can only pay listed suppliers, within daily limits.",
+                                      "content": "The agent's spending key can only pay listed suppliers, within a daily cap.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -292463,7 +292468,7 @@
                                   "type": "text",
                                   "id": "XlNTd",
                                   "fill": "$text-primary",
-                                  "content": "Rules on chain",
+                                  "content": "Refused on chain",
                                   "fontFamily": "$font-body",
                                   "fontSize": 16,
                                   "fontWeight": "600"
@@ -292472,7 +292477,12 @@
                                   "id": "YYZ93",
                                   "type": "ref",
                                   "ref": "f8cIrX",
-                                  "name": "Proven"
+                                  "name": "Proven",
+                                  "descendants": {
+                                    "sU2Vl": {
+                                      "content": "8 attacks recorded"
+                                    }
+                                  }
                                 }
                               ]
                             },
@@ -292484,10 +292494,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "The owner cannot withdraw your fUSD"
+                                  "content": "A payment from the operator key is refused"
                                 },
                                 "yOd5r": {
-                                  "content": "Verified by reading the vault code on chain"
+                                  "content": "Only the spending key can pay suppliers"
                                 }
                               }
                             },
@@ -292499,10 +292509,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "The agent pays approved suppliers only"
+                                  "content": "The owner cannot claim while the loan is behind"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the supplier registry"
+                                  "content": "The owner's share stays with lenders"
                                 }
                               }
                             },
@@ -292514,10 +292524,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "Spending is capped at 50 fUSD a day"
+                                  "content": "An ECDSA signature cannot change the rules"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the vault limits"
+                                  "content": "Policy orders need the ML-DSA-87 owner key"
                                 }
                               }
                             },
@@ -292529,10 +292539,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "Rules cannot be loosened during the loan"
+                                  "content": "A replayed policy order is refused"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the policy history"
+                                  "content": "Every signed order carries a fresh nonce"
                                 }
                               }
                             }
@@ -293486,7 +293496,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Owner withdrawals while a loan runs",
+                                  "content": "Lent capital the owner can withdraw",
                                   "lineHeight": 1.5,
                                   "fontFamily": "$font-body",
                                   "fontSize": 15,
@@ -293516,7 +293526,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Nothing leaves the vault for the owner until lenders are repaid.",
+                                      "content": "The owner's share of sales is paid only while the loan is ahead of its repayment schedule.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -293544,7 +293554,7 @@
                                   "fill": "$on-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Lender share of every sale",
+                                  "content": "Owner bond held in each vault",
                                   "fontFamily": "$font-body",
                                   "fontSize": 15,
                                   "fontWeight": "500"
@@ -293553,7 +293563,7 @@
                                   "type": "text",
                                   "id": "jkn3d",
                                   "fill": "$on-primary",
-                                  "content": "70%",
+                                  "content": "10%",
                                   "fontFamily": "$font-body",
                                   "fontSize": 44,
                                   "fontWeight": "600",
@@ -293779,7 +293789,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Capital sits in a LoanVault contract. The owner cannot withdraw it while the loan runs, so the money is there for the work it was lent for.",
+                                  "content": "Capital sits in a LoanVault contract. The owner cannot withdraw it, so the money is there for the work it was lent for.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 16,
@@ -293951,7 +293961,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "When a sealed report is delivered, the contract splits the payment. The lenders' share leaves first, before the business sees any of it.",
+                                  "content": "When the buyer accepts a delivered report, or its review period ends, the contract splits the payment. The lenders' share is paid first.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 16,
@@ -294024,7 +294034,7 @@
                                   "fill": "$text-primary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Rules can only get stricter",
+                                  "content": "Rules only get stricter during a loan",
                                   "lineHeight": 1.1,
                                   "fontFamily": "$font-body",
                                   "fontSize": 26,
@@ -294037,7 +294047,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Policy changes need the owner's ML-DSA-87 signature, checked on chain. While a loan runs, only changes that narrow the rules are accepted.",
+                                  "content": "Policy changes need the owner's ML-DSA-87 signature, checked on chain. Until the loan is repaid, only changes that narrow the rules are accepted.",
                                   "lineHeight": 1.55,
                                   "fontFamily": "$font-body",
                                   "fontSize": 16,
@@ -294538,7 +294548,7 @@
                                           "fill": "$text-secondary",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "A risk file on a business before you deal with it.",
+                                          "content": "A cited risk report on a token or contract before you trade it.",
                                           "lineHeight": 1.45,
                                           "fontFamily": "$font-body",
                                           "fontSize": 14,
@@ -294695,7 +294705,7 @@
                                           "fill": "#FFFFFFCC",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "Risky patterns in a contract before you use it.",
+                                          "content": "ECDSA dependencies and post-quantum gaps in a contract.",
                                           "lineHeight": 1.45,
                                           "fontFamily": "$font-body",
                                           "fontSize": 14,
@@ -294809,7 +294819,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Rules nobody can loosen, not even the owner",
+                              "content": "Rules the owner cannot loosen during a loan",
                               "lineHeight": 1.1,
                               "fontFamily": "$font-body",
                               "fontSize": 30,
@@ -294867,7 +294877,7 @@
                                       "type": "text",
                                       "id": "wH0aC",
                                       "fill": "$text-primary",
-                                      "content": "No owner withdrawal",
+                                      "content": "Capital stays with lenders",
                                       "fontFamily": "$font-body",
                                       "fontSize": 17,
                                       "fontWeight": "600"
@@ -294878,7 +294888,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "The principal stays in the vault until every lender is repaid.",
+                                      "content": "The owner cannot withdraw the lent capital. If the loan defaults, the vault's cash and the owner's bond go to lenders.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -294940,7 +294950,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "The agent's spending key can only pay listed suppliers, within daily limits.",
+                                      "content": "The agent's spending key can only pay listed suppliers, within a daily cap.",
                                       "lineHeight": 1.5,
                                       "fontFamily": "$font-body",
                                       "fontSize": 15,
@@ -295140,7 +295150,7 @@
                                   "type": "text",
                                   "id": "ECkRX",
                                   "fill": "$text-primary",
-                                  "content": "Rules on chain",
+                                  "content": "Refused on chain",
                                   "fontFamily": "$font-body",
                                   "fontSize": 16,
                                   "fontWeight": "600"
@@ -295149,7 +295159,12 @@
                                   "id": "a7fmZp",
                                   "type": "ref",
                                   "ref": "f8cIrX",
-                                  "name": "Proven"
+                                  "name": "Proven",
+                                  "descendants": {
+                                    "sU2Vl": {
+                                      "content": "8 attacks recorded"
+                                    }
+                                  }
                                 }
                               ]
                             },
@@ -295161,10 +295176,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "The owner cannot withdraw your fUSD"
+                                  "content": "A payment from the operator key is refused"
                                 },
                                 "yOd5r": {
-                                  "content": "Verified by reading the vault code on chain"
+                                  "content": "Only the spending key can pay suppliers"
                                 }
                               }
                             },
@@ -295176,10 +295191,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "The agent pays approved suppliers only"
+                                  "content": "The owner cannot claim while the loan is behind"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the supplier registry"
+                                  "content": "The owner's share stays with lenders"
                                 }
                               }
                             },
@@ -295191,10 +295206,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "Spending is capped at 50 fUSD a day"
+                                  "content": "An ECDSA signature cannot change the rules"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the vault limits"
+                                  "content": "Policy orders need the ML-DSA-87 owner key"
                                 }
                               }
                             },
@@ -295206,10 +295221,10 @@
                               "width": "fill_container",
                               "descendants": {
                                 "rfPF8": {
-                                  "content": "Rules cannot be loosened during the loan"
+                                  "content": "A replayed policy order is refused"
                                 },
                                 "yOd5r": {
-                                  "content": "Read from the policy history"
+                                  "content": "Every signed order carries a fresh nonce"
                                 }
                               }
                             }
@@ -296024,7 +296039,9 @@
                   "type": "text",
                   "id": "ecCB1",
                   "fill": "$text-secondary",
-                  "content": "Repaid to lenders",
+                  "textGrowth": "fixed-width",
+                  "width": 120,
+                  "content": "Owner bond in every vault",
                   "fontFamily": "$font-body",
                   "fontSize": 13,
                   "fontWeight": "normal"
@@ -296041,7 +296058,7 @@
                       "type": "text",
                       "id": "B5bog",
                       "fill": "$text-primary",
-                      "content": "9,280",
+                      "content": "10%",
                       "fontFamily": "$font-body",
                       "fontSize": 48,
                       "fontWeight": "600",
@@ -296053,7 +296070,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "fUSD across four businesses",
+                      "content": "of the loan target, paid to lenders on default",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
@@ -296062,7 +296079,12 @@
                       "id": "AwLNl",
                       "type": "ref",
                       "ref": "kO07H",
-                      "name": "State"
+                      "name": "State",
+                      "descendants": {
+                        "oLNap": {
+                          "content": "Held until repaid"
+                        }
+                      }
                     }
                   ]
                 },
@@ -296070,15 +296092,15 @@
                   "type": "frame",
                   "id": "q7qCs",
                   "layoutPosition": "absolute",
-                  "x": 140,
-                  "y": -10,
+                  "x": 156,
+                  "y": 18,
                   "name": "Coin",
-                  "width": 130,
-                  "height": 130,
+                  "width": 84,
+                  "height": 84,
                   "fill": {
                     "type": "image",
                     "enabled": true,
-                    "url": "landing/coins/coin-4.png",
+                    "url": "landing/coins/coin-1.png",
                     "mode": "contain"
                   }
                 }
@@ -296218,6 +296240,12 @@
                       "name": "LoanBar",
                       "width": "fill_container",
                       "descendants": {
+                        "c4NU3Q": {
+                          "content": "100"
+                        },
+                        "mqxzn": {
+                          "content": "fUSD target, open for lending"
+                        },
                         "oBMnR": {
                           "enabled": false
                         }
@@ -296372,7 +296400,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Sealed with ML-KEM-1024 to the buyer's key. 0.18 fUSD went to lenders.",
+                      "content": "Sealed with ML-KEM-1024 to the buyer's key. Lenders are paid first.",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
@@ -296551,7 +296579,7 @@
                   "fill": "$accent-strong",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Lender share of every sale",
+                  "content": "Lender share of a Sanctions Screen sale",
                   "fontFamily": "$font-body",
                   "fontSize": 13,
                   "fontWeight": "normal"
@@ -296560,7 +296588,7 @@
                   "type": "text",
                   "id": "GtNvf",
                   "fill": "$accent-strong",
-                  "content": "70%",
+                  "content": "80%",
                   "fontFamily": "$font-body",
                   "fontSize": 64,
                   "fontWeight": "600",
@@ -296683,7 +296711,7 @@
                   "type": "text",
                   "id": "qsLqG",
                   "fill": "$text-secondary",
-                  "content": "Rules on chain",
+                  "content": "Refused on chain",
                   "fontFamily": "$font-body",
                   "fontSize": 13,
                   "fontWeight": "normal"
@@ -296713,7 +296741,7 @@
                       "type": "text",
                       "id": "ESuzx",
                       "fill": "$text-primary",
-                      "content": "6 of 6",
+                      "content": "8 of 8",
                       "fontFamily": "$font-body",
                       "fontSize": 48,
                       "fontWeight": "600",
@@ -296725,7 +296753,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "rules proven against the deployed contract",
+                      "content": "attacks refused on the live vault",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
@@ -296734,7 +296762,12 @@
                       "id": "ZzK1B",
                       "type": "ref",
                       "ref": "f8cIrX",
-                      "name": "Proven"
+                      "name": "Proven",
+                      "descendants": {
+                        "sU2Vl": {
+                          "content": "Recorded on testnet"
+                        }
+                      }
                     }
                   ]
                 }
