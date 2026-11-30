@@ -91,13 +91,30 @@ const sealedRequest = (text: string): unknown =>
     ),
   );
 
-const spies: { mockRestore(): void; mock: { calls: unknown[] } }[] = [];
+const spies: { mockRestore(): void; mock: { calls: unknown[][] } }[] = [];
+// Everything that could leave the order besides the network: progress values and the web storage.
+const progressSeen: unknown[] = [];
+const onProgress = (p: unknown) => void progressSeen.push(p);
+const storage = { local: new Map<string, string>(), session: new Map<string, string>() };
+const fakeStorage = (m: Map<string, string>) => ({
+  getItem: (k: string) => m.get(k) ?? null,
+  setItem: (k: string, v: string) => void m.set(k, String(v)),
+  removeItem: (k: string) => void m.delete(k),
+  clear: () => m.clear(),
+});
 beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
   chain = { [hexToQor(BUYER.toLowerCase())]: registered(buyerKey) };
   vi.stubGlobal("fetch", fetchFake);
-  spies.push(vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error"), vi.spyOn(console, "info"));
+  for (const method of ["log", "info", "warn", "error", "debug", "trace", "dir", "table"] as const) {
+    spies.push(vi.spyOn(console, method).mockImplementation(() => undefined));
+  }
+  progressSeen.length = 0;
+  storage.local.clear();
+  storage.session.clear();
+  vi.stubGlobal("localStorage", fakeStorage(storage.local));
+  vi.stubGlobal("sessionStorage", fakeStorage(storage.session));
   signerFor.mockReset();
   signerFor.mockReturnValue({ address: BUYER, send, sendForReceipt });
   readVault.mockImplementation(async (_v: string, fn: string) => (fn === "servicePrice" ? PRICE : 3600n));
@@ -147,7 +164,7 @@ async function startWithFakeTimeouts(): Promise<{ result: Promise<unknown> }> {
   expect(fetchFake).toHaveBeenCalledTimes(1);
   return { result };
 }
-const place = (s: WalletSession = session) => placeOrder(s, business, 0, INPUT, () => {});
+const place = (s: WalletSession = session) => placeOrder(s, business, 0, INPUT, onProgress);
 const nothingSentOrPaid = () => {
   expect(post).not.toHaveBeenCalled();
   expect(ensureWindowFor).not.toHaveBeenCalled();
@@ -208,7 +225,7 @@ test("the signing code loads when an order is placed, not when the order code is
   });
   const fresh = await import("@/modules/orders/api/orders.api");
   expect(loaded).toBe(0);
-  await fresh.placeOrder(session, business, 0, INPUT, () => {});
+  await fresh.placeOrder(session, business, 0, INPUT, onProgress);
   expect(loaded).toBe(1);
 });
 
@@ -250,7 +267,7 @@ describe("a request that cannot be signed and checked stops before anything is s
       throw new Error("chunk failed to load");
     });
     const fresh = await import("@/modules/orders/api/orders.api");
-    await expect(fresh.placeOrder(session, business, 0, INPUT, () => {})).rejects.toMatchObject(OTHER);
+    await expect(fresh.placeOrder(session, business, 0, INPUT, onProgress)).rejects.toMatchObject(OTHER);
     nothingSentOrPaid();
     expect(fetchFake).not.toHaveBeenCalled();
   });
@@ -338,7 +355,7 @@ describe("code that never loads", () => {
   async function freshOrder(): Promise<(s?: WalletSession) => Promise<unknown>> {
     vi.resetModules();
     const fresh = await import("@/modules/orders/api/orders.api");
-    return (s = session) => fresh.placeOrder(s, business, 0, INPUT, () => {});
+    return (s = session) => fresh.placeOrder(s, business, 0, INPUT, onProgress);
   }
 
   test("a signing code that never loads ends the order after the load limit", async () => {
@@ -380,7 +397,7 @@ describe("code that never loads", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const first = fresh.placeOrder(session, business, 0, INPUT, () => {}).then(() => "paid", (e: unknown) => e);
+    const first = fresh.placeOrder(session, business, 0, INPUT, onProgress).then(() => "paid", (e: unknown) => e);
     await untilCalled(factory);
     await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
     expect(await first).toMatchObject({ reason: NOT_PAID_SENTENCE });
@@ -389,7 +406,7 @@ describe("code that never loads", () => {
     release(specifier.endsWith("/seal") ? { ...actual, createRecipientResolver: () => (a: string) => resolve(a) } : actual);
     for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
     nothingSentOrPaid();
-    expect((await fresh.placeOrder(session, business, 0, INPUT, () => {}))).toEqual({ orderId: "7", buyTx: "0xbuy" });
+    expect((await fresh.placeOrder(session, business, 0, INPUT, onProgress))).toEqual({ orderId: "7", buyTx: "0xbuy" });
     expect(post).toHaveBeenCalledTimes(1);
     expect(sendForReceipt).toHaveBeenCalledTimes(1);
     process.off("unhandledRejection", unhandled);
@@ -406,7 +423,7 @@ describe("code that never loads", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const first = fresh.placeOrder(session, business, 0, INPUT, () => {}).then(() => "paid", (e: unknown) => e);
+    const first = fresh.placeOrder(session, business, 0, INPUT, onProgress).then(() => "paid", (e: unknown) => e);
     await untilCalled(factory);
     await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
     expect(await first).toMatchObject({ reason: NOT_PAID_SENTENCE });
@@ -430,12 +447,120 @@ describe("code that never loads", () => {
   });
 });
 
+const waitForCall = async (fn: { mock: { calls: unknown[] } }) => {
+  for (let i = 0; i < 1000 && fn.mock.calls.length === 0; i++) await new Promise((r) => setImmediate(r));
+};
+const flush = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r));
+};
+
+// The bundler keeps one request per chunk until it ends or fails, so a second attempt during a stall shares the
+// stalled load (proven with the production runtime in headless Chrome). The order must still end by its limit, say that
+// nothing was paid, and place nothing when the shared load finally ends.
+describe("a second attempt while the first load is still pending", () => {
+  test.each([
+    ["signing", "@qredit/qore/signed"],
+    ["sealing", "@qredit/qore/seal"],
+  ])("%s code: both attempts end by their limit, a late load places no order, and the next attempt places exactly one", async (_n, specifier) => {
+    let release!: (m: unknown) => void;
+    const shared = new Promise((r) => (release = r));
+    const actual = await vi.importActual<Record<string, unknown>>(specifier);
+    vi.resetModules();
+    const factory = vi.fn(() => shared); // one pending load, shared by every attempt
+    vi.doMock(specifier, factory);
+    const fresh = await import("@/modules/orders/api/orders.api");
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const attempt = () => fresh.placeOrder(session, business, 0, INPUT, onProgress).then(() => "paid", (e: unknown) => e);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const first = attempt();
+    await waitForCall(factory);
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    expect(await first).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    const second = attempt(); // the first load is still pending
+    await flush();
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    expect(await second).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    nothingSentOrPaid();
+    vi.useRealTimers();
+    release(specifier.endsWith("/seal") ? { ...actual, createRecipientResolver: () => (a: string) => resolve(a) } : actual);
+    await flush();
+    nothingSentOrPaid(); // the shared load ended; nothing was placed by itself
+    expect(await fresh.placeOrder(session, business, 0, INPUT, onProgress)).toEqual({ orderId: "7", buyTx: "0xbuy" });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sendForReceipt).toHaveBeenCalledTimes(1);
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
+describe("the recipient lookup and the limits", () => {
+  test("the limits have exact values", () => {
+    expect(RECIPIENT_LIMIT_MS).toBe(30_000);
+    expect(LOAD_LIMIT_MS).toBe(15_000);
+    expect(KEY_READ_LIMIT_MS).toBe(10_000);
+  });
+
+  const stalledLookup = () => {
+    let settle!: { ok: (r: unknown) => void; fail: (e: Error) => void };
+    const late = new Promise((ok, fail) => (settle = { ok, fail }));
+    resolve.mockReturnValueOnce(late);
+    return settle;
+  };
+  const stoppedOrder = async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const first = place().then(() => "paid", (e: unknown) => e);
+    await waitForCall(resolve);
+    await vi.advanceTimersByTimeAsync(RECIPIENT_LIMIT_MS - 1);
+    await flush();
+    expect(post).not.toHaveBeenCalled(); // still waiting one millisecond before the limit
+    await vi.advanceTimersByTimeAsync(2);
+    expect(await first).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    vi.useRealTimers();
+  };
+
+  test("a late recipient result starts nothing and leaves no unhandled rejection", async () => {
+    const settle = stalledLookup();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    await stoppedOrder();
+    settle.ok(recipientOf(spenderSeal));
+    await flush();
+    nothingSentOrPaid();
+    expect(fetchFake).not.toHaveBeenCalled();
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  test("a late recipient failure starts nothing and leaves no unhandled rejection", async () => {
+    const settle = stalledLookup();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    await stoppedOrder();
+    settle.fail(new Error("offline"));
+    await flush();
+    nothingSentOrPaid();
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  test("a retry after a recipient timeout places exactly one order", async () => {
+    stalledLookup();
+    await stoppedOrder();
+    nothingSentOrPaid();
+    expect(await place()).toEqual({ orderId: "7", buyTx: "0xbuy" });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sendForReceipt).toHaveBeenCalledTimes(1);
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+  });
+});
+
 // What is signed is exactly what is sealed: the same service and the same input, character for character.
 describe("the signed values are the sealed values", () => {
   const SERVICE = 3;
   // Outer spaces, mixed case, a decomposed accent (e and a combining acute) and an emoji: trimming, lower-casing or normalising would change it.
   const ODD = "  MiXed Caseé \u{1F600} 0xAbC  ";
-  const placeAs = (input: string, serviceId = SERVICE) => placeOrder(session, business, serviceId, input, () => {});
+  const placeAs = (input: string, serviceId = SERVICE) => placeOrder(session, business, serviceId, input, onProgress);
 
   test.each([
     ["an input with outer spaces, mixed case, a decomposed accent and an emoji", ODD],
@@ -477,24 +602,80 @@ describe("sealing", () => {
   });
 });
 
-// A secret key must reach no error (with its cause), no log, no request to the chain and no posted text, on any path.
+// The secret key must reach no console method, no network call (URL or body), no stored value, no progress value, no
+// posted text and no thrown error, on any path. Every value is checked by identity, then deeply and in every encoding.
 describe("nothing secret leaves the wallet", () => {
-  const secretKey = buyerKey.secretKey;
-  const b64 = Buffer.from(secretKey).toString("base64");
-  const hex = Buffer.from(secretKey).toString("hex");
-  // Several parts of the key, not only its start: the first, a middle and the last 32 characters in each encoding.
-  const parts = [b64, hex].flatMap((t) => [t.slice(0, 32), t.slice(Math.floor(t.length / 2), Math.floor(t.length / 2) + 32), t.slice(-32)]);
-  const everything = (e: unknown): string => {
-    const seen: string[] = [];
-    for (let c: unknown = e, i = 0; c !== undefined && c !== null && i < 10; i++, c = (c as { cause?: unknown }).cause) {
-      const o = c as { message?: string; name?: string; stack?: string; reason?: string };
-      seen.push(String(c), o.message ?? "", o.name ?? "", o.stack ?? "", o.reason ?? "", JSON.stringify(c, Object.getOwnPropertyNames(Object(c))));
+  const SECRET = buyerKey.secretKey;
+  const b64 = Buffer.from(SECRET).toString("base64");
+  const b64url = Buffer.from(SECRET).toString("base64url");
+  const hex = Buffer.from(SECRET).toString("hex");
+  const WINDOW = 24;
+  // Windows all along the key: any run of at least 90 bytes (or 80 characters) of it contains one of them.
+  const offsets = [...Array.from({ length: Math.ceil(SECRET.length / 64) }, (_, i) => i * 64), SECRET.length - WINDOW].filter((o) => o + WINDOW <= SECRET.length);
+  // Pieces of the key as bytes, as comma-separated numbers (the way a printed array looks) and as text.
+  const bytePieces = offsets.map((o) => SECRET.slice(o, o + WINDOW));
+  const numberPieces = offsets.flatMap((o) => {
+    const nums = Array.from(SECRET.slice(o, o + WINDOW));
+    return [nums.join(","), nums.join(", "), nums.join(" ")];
+  });
+  const textPieces = [b64, b64url, hex, hex.toUpperCase()].flatMap((t) => {
+    const at = [...Array.from({ length: Math.ceil(t.length / 48) }, (_, i) => i * 48), t.length - 32].filter((o) => o + 32 <= t.length);
+    return at.map((o) => t.slice(o, o + 32));
+  });
+  const hasBytes = (haystack: Uint8Array) =>
+    bytePieces.some((piece) => {
+      for (let i = 0; i + piece.length <= haystack.length; i++) {
+        let j = 0;
+        while (j < piece.length && haystack[i + j] === piece[j]) j++;
+        if (j === piece.length) return true;
+      }
+      return false;
+    });
+
+  /** Whether `value` holds the key, by identity, as bytes, as numbers or as text; cycle-safe and deep. */
+  function leaks(value: unknown, seen = new WeakSet<object>()): boolean {
+    if (value === SECRET) return true;
+    if (typeof value === "string") return textPieces.some((p) => value.includes(p)) || numberPieces.some((p) => value.includes(p));
+    if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
+    const o = value as object;
+    if (seen.has(o)) return false;
+    seen.add(o);
+    if (ArrayBuffer.isView(o)) {
+      if (o.buffer === SECRET.buffer) return true;
+      return hasBytes(new Uint8Array(o.buffer, o.byteOffset, o.byteLength));
     }
-    return seen.join("\n");
-  };
-  const assertNoSecret = (e: unknown) => {
-    const shown = [everything(e), ...spies.flatMap((x) => x.mock.calls.map((c) => JSON.stringify(c))), JSON.stringify(fetchFake.mock.calls), JSON.stringify(post.mock.calls)].join("\n");
-    for (const part of parts) expect(shown).not.toContain(part);
+    if (o instanceof ArrayBuffer) return o === SECRET.buffer || hasBytes(new Uint8Array(o));
+    if (Array.isArray(o) && o.length >= WINDOW && o.every((n) => typeof n === "number") && leaks(o.join(","), seen)) return true;
+    if (o instanceof Map) return [...o].some(([k, v]) => leaks(k, seen) || leaks(v, seen));
+    if (o instanceof Set) return [...o].some((v) => leaks(v, seen));
+    return Reflect.ownKeys(o).some((k) => {
+      const d = Object.getOwnPropertyDescriptor(o, k);
+      return d !== undefined && "value" in d && leaks(d.value, seen);
+    });
+  }
+
+  const consoleCalls = () => spies.flatMap((s) => s.mock.calls);
+  const stored = () => [...storage.local, ...storage.session];
+  /** Everything that left the order: console, network, storage, progress, the posted text and what was thrown. */
+  const everythingSeen = (thrown?: unknown) => [
+    thrown,
+    consoleCalls(),
+    fetchFake.mock.calls,
+    post.mock.calls,
+    get.mock.calls,
+    readVault.mock.calls,
+    readBalance.mock.calls,
+    readAllowance.mock.calls,
+    ensureWindowFor.mock.calls.map(([, targets]) => targets), // the first argument is the wallet session, which holds the key by design
+    send.mock.calls,
+    sendForReceipt.mock.calls,
+    stored(),
+    progressSeen,
+  ];
+  const assertClean = (thrown?: unknown) => {
+    expect(leaks(everythingSeen(thrown))).toBe(false);
+    // Nothing is expected on the console on any path of an order, so any output at all is a failure.
+    expect(consoleCalls()).toEqual([]);
   };
   const qor = hexToQor(BUYER.toLowerCase());
 
@@ -510,7 +691,7 @@ describe("nothing secret leaves the wallet", () => {
           },
         }));
         const fresh = await import("@/modules/orders/api/orders.api");
-        return fresh.placeOrder(session, business, 0, INPUT, () => {}).catch((e: unknown) => e);
+        return fresh.placeOrder(session, business, 0, INPUT, onProgress).catch((e: unknown) => e);
       },
     ],
     [
@@ -521,7 +702,7 @@ describe("nothing secret leaves the wallet", () => {
       },
     ],
     [
-      "a failed key read",
+      "a failed key read (HTTP 500)",
       async () => {
         chain[qor] = reply({}, 500);
         return place().catch((e: unknown) => e);
@@ -544,7 +725,7 @@ describe("nothing secret leaves the wallet", () => {
           throw new Error(`chunk ${b64}`, { cause: hex });
         });
         const fresh = await import("@/modules/orders/api/orders.api");
-        return fresh.placeOrder(session, business, 0, INPUT, () => {}).catch((e: unknown) => e);
+        return fresh.placeOrder(session, business, 0, INPUT, onProgress).catch((e: unknown) => e);
       },
     ],
     [
@@ -555,7 +736,7 @@ describe("nothing secret leaves the wallet", () => {
         vi.doMock("@qredit/qore/signed", factory);
         const fresh = await import("@/modules/orders/api/orders.api");
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-        const result = fresh.placeOrder(session, business, 0, INPUT, () => {}).then(() => "paid", (e: unknown) => e);
+        const result = fresh.placeOrder(session, business, 0, INPUT, onProgress).then(() => "paid", (e: unknown) => e);
         for (let i = 0; i < 1000 && factory.mock.calls.length === 0; i++) await new Promise((r) => setImmediate(r));
         await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
         return result;
@@ -566,21 +747,82 @@ describe("nothing secret leaves the wallet", () => {
   test.each(scenarios)("%s", async (_name, run) => {
     const e = await run();
     expect(e).toMatchObject({ name: "TxFailed" });
-    assertNoSecret(e);
+    assertClean(e);
     nothingSentOrPaid();
   });
 
-  test("a successful order posts neither the key nor the signature", async () => {
-    await place();
-    assertNoSecret(undefined);
+  test("a successful order", async () => {
+    const result = await place();
+    expect(result).toEqual({ orderId: "7", buyTx: "0xbuy" });
+    assertClean(result);
     const body = requestSchema.parse(sealedRequest(lastPosted()));
     expect(lastPosted()).not.toContain(body.auth!.signature);
+    expect(progressSeen).toContain("placed");
   });
 
-  test("the check itself finds a key in an error, its cause and the logs (a guard against a test that cannot fail)", () => {
-    expect(() => assertNoSecret(new Error("x", { cause: new Error(`a ${b64}`) }))).toThrow();
-    expect(() => assertNoSecret(Object.assign(new Error("x"), { reason: hex }))).toThrow();
-    console.log(hex);
-    expect(() => assertNoSecret(undefined)).toThrow();
+  // The check must be able to fail: each way of showing the key is caught, on every console method and in every encoding.
+  describe("the check finds the key", () => {
+    const cyclic: Record<string, unknown> = { name: "outer" };
+    cyclic.self = cyclic;
+    cyclic.inner = { key: SECRET };
+    const shapes: [string, () => unknown][] = [
+      ["the key itself", () => SECRET],
+      ["a copy of the key", () => new Uint8Array(SECRET)],
+      ["a view on the memory of the key", () => new Uint8Array(SECRET.buffer, SECRET.byteOffset, 64)],
+      ["the buffer of the key", () => SECRET.buffer],
+      ["a copy of the buffer", () => SECRET.slice().buffer],
+      ["the key as another typed array", () => new Uint16Array(SECRET.slice().buffer)],
+      ["a Node buffer", () => Buffer.from(SECRET)],
+      ["a plain array of numbers", () => Array.from(SECRET)],
+      ["comma-separated numbers", () => Array.from(SECRET).join(",")],
+      ["numbers separated by a comma and a space", () => `[${Array.from(SECRET).join(", ")}]`],
+      ["base64", () => b64],
+      ["base64url", () => b64url],
+      ["hex", () => hex],
+      ["upper-case hex", () => hex.toUpperCase()],
+      ["part of the base64 inside a longer text", () => `failed with ${b64.slice(1000, 1200)} and more`],
+      ["an object that holds the key", () => ({ key: SECRET })],
+      ["a nested object", () => ({ a: { b: [{ c: new Uint8Array(SECRET) }] } })],
+      ["a cyclic object that holds the key", () => cyclic],
+      ["a Map that holds the key", () => new Map([["k", SECRET]])],
+      ["a Set that holds the key", () => new Set([hex])],
+      ["an error with the key in its cause", () => new Error("x", { cause: new Error("y", { cause: b64 }) })],
+      ["an error with the key in an own property", () => Object.assign(new Error("x"), { reason: hex })],
+    ];
+    test.each(shapes)("%s", (_name, make) => {
+      expect(leaks(make())).toBe(true);
+      expect(() => assertClean(make())).toThrow();
+    });
+    test.each(["log", "info", "warn", "error", "debug", "trace", "dir", "table"] as const)("console.%s with the key", (method) => {
+      // eslint-disable-next-line no-console
+      console[method](SECRET);
+      expect(() => assertClean()).toThrow();
+    });
+    test("console.error with an object that holds the key", () => {
+      console.error({ key: SECRET });
+      expect(() => assertClean()).toThrow();
+    });
+    test("console output without a key still fails the quiet-console rule", () => {
+      console.log("hello");
+      expect(() => assertClean()).toThrow();
+    });
+    test("the key in the URL, the body or the options of a network call", async () => {
+      await fetchFake(`http://x/${hex}`).catch(() => undefined);
+      expect(() => assertClean()).toThrow();
+    });
+    test("the key in a posted text, in storage and in a progress value", () => {
+      post("/v1/envelopes", { kind: "request", body: b64 });
+      expect(() => assertClean()).toThrow();
+      post.mockClear();
+      storage.local.set("k", hex);
+      expect(() => assertClean()).toThrow();
+      storage.local.clear();
+      progressSeen.push({ step: "sealing", detail: Array.from(SECRET) });
+      expect(() => assertClean()).toThrow();
+    });
+    test("something that is not the key passes", () => {
+      expect(leaks([new Uint8Array(SECRET.length), "a".repeat(5000), { a: [1, 2, 3] }, "0,1,2,3,4,5,6,7,8,9"])).toBe(false);
+      expect(() => assertClean()).not.toThrow();
+    });
   });
 });
