@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* The landing is light only (design: Landing, qredit.pen). Tokens are the light values of apps/fe. */
+:root {
+  --bg: #fdfdfc;
+  --surface: #fdfdfc;
+  --surface-muted: #f5f4f0;
+  --border: #e4e2dd;
+  --text-primary: #17171a;
+  --text-secondary: #55544f;
+  --text-tertiary: #8e8d88;
+  --primary: #17171a;
+  --on-primary: #fafaf9;
+  --primary-hover: #2c2c30;
+  --accent: #5cb8f5;
+  --accent-soft: #e3f2fd;
+  --accent-strong: #1a6aae;
+  --focus: #1a6aae;
+  --ink-shadow: #0b2a4a;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-strong: var(--accent-strong);
+  --color-focus: var(--focus);
+  --font-sans: var(--font-geist-sans);
+  --breakpoint-md: 768px;
+  --breakpoint-xl: 1280px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+  }
+  a[href],
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* The intro (components/Intro.tsx): the cover shows only while <html data-intro> is "play" or "lift", and the page
+   does not scroll meanwhile. */
+html[data-intro="play"] [data-intro-cover],
+html[data-intro="lift"] [data-intro-cover] {
+  display: grid;
+}
+html[data-intro="play"],
+html[data-intro="lift"] {
+  overflow: hidden;
+}
+
+/* Lenis smooth scrolling (https://github.com/darkroomengineering/lenis#considerations). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* The native page scrollbar sits in a white gutter beside the sky, so it is hidden; ScrollThumb draws a thin
+   thumb over the content instead. Scrolling itself is unchanged. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}

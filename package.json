@@ -1,7 +1,13 @@
 {
   "name": "qredit",
   "private": true,
-  "workspaces": ["apps/be", "apps/fe", "engine", "packages/*"],
+  "workspaces": [
+    "apps/be",
+    "apps/fe",
+    "apps/landing",
+    "engine",
+    "packages/*"
+  ],
   "scripts": {
     "test": "bun --filter '*' test",
     "typecheck": "bun --filter '*' typecheck"
