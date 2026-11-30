@@ -58,6 +58,17 @@
   }
 }
 
+/* The intro (components/Intro.tsx): the cover shows only while <html data-intro> is "play" or "lift", and the page
+   does not scroll meanwhile. */
+html[data-intro="play"] [data-intro-cover],
+html[data-intro="lift"] [data-intro-cover] {
+  display: grid;
+}
+html[data-intro="play"],
+html[data-intro="lift"] {
+  overflow: hidden;
+}
+
 /* Lenis smooth scrolling (https://github.com/darkroomengineering/lenis#considerations). */
 html.lenis,
 html.lenis body {
