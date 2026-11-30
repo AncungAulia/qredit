@@ -48,6 +48,7 @@ const actions = vi.hoisted(() => ({
   sign: vi.fn(),
   simulate: vi.fn(),
   apply: vi.fn(),
+  claim: vi.fn(),
 }));
 vi.mock("@/modules/owner/api/useOwner", () => ({
   useOwnedVaultsQuery: () => owned,
@@ -81,7 +82,17 @@ beforeEach(() => {
   market.isError = false;
   owned.data = [business("a", "Counterparty Check")];
   owned.isError = false;
-  rules.data = { state: "Active", paused: false, repaid: fusd(29), totalOwed: fusd(100), dailyCap: fusd(50), spentToday: fusd(18) };
+  rules.data = { state: "Active", paused: false, repaid: fusd(29), totalOwed: fusd(100), dailyCap: fusd(50),
+    spentToday: fusd(18),
+    ownerPending: fusd(3),
+    bondHeld: fusd(1200),
+    claimAhead: false,
+    spender: "0x00000000000000000000000000000000000000c1",
+    operator: "0x00000000000000000000000000000000000000c2",
+    vault: "0x00000000000000000000000000000000000000aa",
+    ownerPq: "0x00000000000000000000000000000000000000bb",
+    ownerPayout: "0x00000000000000000000000000000000000000cc",
+  };
   rules.isError = false;
   actions.build.mockResolvedValue(built());
   actions.sign.mockResolvedValue(SIG);
@@ -90,7 +101,7 @@ beforeEach(() => {
 });
 
 async function fillLowerCap(user: ReturnType<typeof userEvent.setup>, value = "40") {
-  await user.click(screen.getByRole("radio", { name: /Lower the daily spending cap/ }));
+  await user.click(screen.getByRole("button", { name: /Lower the daily spending cap/ }));
   await user.type(screen.getByLabelText("New daily cap"), value);
 }
 
@@ -143,30 +154,61 @@ test("the console shows the current rules read from the vault", () => {
   const card = screen.getByRole("region", { name: "Current rules" });
   expect(within(card).getByText("50.00 fUSD")).toBeInTheDocument();
   expect(within(card).getByText("Active")).toBeInTheDocument();
+  expect(within(card).getByText("Claimable when one installment ahead")).toBeInTheDocument();
+  expect(within(card).getByText("1,200.00 fUSD, back when repaid")).toBeInTheDocument();
 });
 
-test("the signing buttons stay off until the order is complete", async () => {
+test("Close is confirmed as irreversible and needs no field; Rotate asks for both keys", async () => {
+  const user = userEvent.setup();
   render(<OwnerPage />);
+  await user.click(screen.getByRole("button", { name: /Close the business/ }));
+  expect(screen.getByText("This cannot be undone")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
+  // Closing the dialog clears the order; another change opens its own dialog.
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByText("This cannot be undone")).not.toBeInTheDocument());
+  await user.click(screen.getByRole("button", { name: /Rotate the agent keys/ }));
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
-  await fillLowerCap(userEvent.setup());
+  await user.click(screen.getByLabelText("New spending key"));
+  await user.paste("0x00000000000000000000000000000000000000c1");
+  await user.click(screen.getByLabelText("New operator key"));
+  await user.paste("0x00000000000000000000000000000000000000c2");
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
 });
 
-test("a widening kind during the loan says it is locked and cannot be signed", async () => {
+test("the claim card shows the owner share and the rule that releases it", () => {
+  render(<OwnerPage />);
+  const card = screen.getByRole("region", { name: "Your share to claim" });
+  expect(within(card).getByText("3.00 fUSD")).toBeInTheDocument();
+  expect(within(card).getByText(/only while the loan is one installment ahead/)).toBeInTheDocument();
+  expect(within(card).queryByRole("button")).toBeNull();
+});
+
+test("the signing buttons stay off until the order is complete", async () => {
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Raise the daily spending cap/ }));
-  await user.type(screen.getByLabelText("New daily cap"), "80");
-  expect(screen.getByText(/refuses this change until then/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Sign with QoreX" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /Lower the daily spending cap/ }));
+  expect(await screen.findByRole("dialog", { name: "Lower the daily spending cap" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Paste a CLI signature" })).toBeDisabled();
+  await user.type(screen.getByLabelText("New daily cap"), "40");
+  expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
+});
+
+test("during the loan the widening changes are shown locked and cannot be opened", () => {
+  render(<OwnerPage />);
+  expect(screen.getByText("Available after the loan is repaid")).toBeInTheDocument();
+  for (const name of [/Raise the daily spending cap/, /Raise a supplier limit/, /Add a supplier/]) {
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  }
+  expect(screen.getByRole("button", { name: /Lower the daily spending cap/ })).toBeEnabled();
 });
 
 test("once the loan is repaid a widening kind carries no lock note and can be signed", async () => {
   rules.data = { ...(rules.data as object), state: "Repaid" };
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Raise the daily spending cap/ }));
+  await user.click(screen.getByRole("button", { name: /Raise the daily spending cap/ }));
   await user.type(screen.getByLabelText("New daily cap"), "80");
   expect(screen.queryByText(/refuses this change until then/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeEnabled();
@@ -176,7 +218,7 @@ test("a change the vault would refuse anyway is stopped before signing, with a p
   rules.data = { ...(rules.data as object), paused: true };
   const user = userEvent.setup();
   render(<OwnerPage />);
-  await user.click(screen.getByRole("radio", { name: /Pause the agent/ }));
+  await user.click(screen.getByRole("button", { name: /Pause the agent/ }));
   expect(screen.getByText("The agent is already paused.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
 });
@@ -249,9 +291,9 @@ test("with a test wallet the owner confirms, the order is applied and the result
   await waitFor(() => expect(actions.apply).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ nonce: 4n }), SIG));
   expect(await screen.findByText("Daily cap lowered to 40.00 fUSD")).toBeInTheDocument();
   expect(toast.success).toHaveBeenCalled();
-  // The form starts over, so the order just applied is not offered again against the new rules.
-  expect(screen.getByRole("radio", { name: /Lower the daily spending cap/ })).toHaveAttribute("aria-checked", "false");
-  expect(screen.queryByLabelText("New daily cap")).not.toBeInTheDocument();
+  // The form starts over and its dialog closes, so the order just applied is not offered again against the new rules.
+  await waitFor(() => expect(screen.queryByLabelText("New daily cap")).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: /Lower the daily spending cap/ })).toBeEnabled();
 });
 
 test("the CLI path shows the text to sign and refuses a signature that cannot be read", async () => {
@@ -304,4 +346,52 @@ test("a send that the chain refuses returns to the form with the reason and offe
   await user.click(within(dialog).getByRole("button", { name: "Close" }));
   expect(await screen.findByText("The vault refused this order")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Back to the form" })).toBeInTheDocument();
+});
+
+test("an ended loan says the share and the bond went to lenders", () => {
+  rules.data = { ...(rules.data as object), state: "Closed" };
+  render(<OwnerPage />);
+  const card = screen.getByRole("region", { name: "Current rules" });
+  expect(within(card).getAllByText("Sent to lenders")).toHaveLength(2);
+  expect(within(card).queryByText(/back when repaid/)).not.toBeInTheDocument();
+  expect(within(card).queryByText(/Claimable when/)).not.toBeInTheDocument();
+  const claim = screen.getByRole("region", { name: "Your share to claim" });
+  expect(within(claim).queryByText(/if the loan ends/)).not.toBeInTheDocument();
+});
+
+test("Rotate refuses a key that is the owner payout address before signing", async () => {
+  const user = userEvent.setup();
+  render(<OwnerPage />);
+  await user.click(screen.getByRole("button", { name: /Rotate the agent keys/ }));
+  await user.click(screen.getByLabelText("New spending key"));
+  await user.paste("0x00000000000000000000000000000000000000cc");
+  await user.click(screen.getByLabelText("New operator key"));
+  await user.paste("0x00000000000000000000000000000000000000c2");
+  expect(screen.getByText("An agent key cannot be an owner address.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sign with QoreX" })).toBeDisabled();
+});
+
+test("Close is applied through a destructive confirmation", async () => {
+  wallet.session = { kind: "qorex", address: "qor1owner", evm: OWNER, testWallet: testWallet };
+  actions.build.mockResolvedValue(built({ order: { kind: 8, target: "0x0000000000000000000000000000000000000000", value: 0n, nonce: 4n, expiry: 1_800_000_000n } }));
+  const user = userEvent.setup();
+  render(<OwnerPage />);
+  await user.click(screen.getByRole("button", { name: /Close the business/ }));
+  await user.click(screen.getByRole("button", { name: "Sign with QoreX" }));
+  await user.click(await screen.findByRole("button", { name: "Apply order" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText(/This cannot be undone/)).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Apply order" }).className).toMatch(/destructive|danger/);
+});
+
+test("the owner claim goes through the claim action when the loan is one installment ahead", async () => {
+  wallet.session = { kind: "qorex", address: "qor1owner", evm: OWNER, testWallet: testWallet };
+  rules.data = { ...(rules.data as object), claimAhead: true };
+  actions.claim.mockResolvedValue("0xdef");
+  const user = userEvent.setup();
+  render(<OwnerPage />);
+  await user.click(screen.getByRole("button", { name: "Claim 3.00 fUSD" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Claim 3.00 fUSD" }));
+  await waitFor(() => expect(actions.claim).toHaveBeenCalledWith(expect.stringMatching(/^0x/)));
 });

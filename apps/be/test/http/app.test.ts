@@ -214,7 +214,13 @@ describe("engine routes", () => {
 
   test("businesses, orders, claims and decisions", async () => {
     expect((await post("/v1/businesses", biz, engine)).status).toBe(204);
-    expect(((await (await app.request("/v1/businesses")).json()) as unknown[]).length).toBe(1);
+    const listed = (await (await app.request("/v1/businesses")).json()) as { version: number; ended: null; stats: { delivered: number; rejected: number; uniqueBuyers: number } }[];
+    expect(listed[0]).toMatchObject({ version: 1, ended: null, stats: { delivered: 0, rejected: 0, uniqueBuyers: 0 } });
+    expect((await post("/v1/businesses", { ...biz, vault: `0x${"9".repeat(40)}`, version: 2 }, engine)).status).toBe(204);
+    expect(((await (await app.request("/v1/businesses/counterparty")).json()) as { version: number }).version).toBe(2);
+    expect((await post("/v1/businesses", { ...biz, vault: `0x${"8".repeat(40)}`, version: 3 }, engine)).status).toBe(400);
+    expect((await app.request(`/v1/orders?vault=${V}&status=in_review`)).status).toBe(200);
+    expect(((await (await app.request("/v1/businesses")).json()) as unknown[]).length).toBe(2);
     expect((await app.request("/v1/businesses/counterparty")).status).toBe(200);
     expect((await app.request("/v1/businesses/none")).status).toBe(404);
 
@@ -227,6 +233,26 @@ describe("engine routes", () => {
     const d = await post("/v1/decisions", { vault: V, orderId: "1", decision: "accepted", reason: "fits budget", suppliers: [], cost: "0" }, engine);
     expect(await d.json()).toEqual({ id: 1 });
     expect(((await (await app.request(`/v1/decisions?vault=${V}`)).json()) as unknown[]).length).toBe(1);
+  });
+
+  test("registering a new v2 vault retires the old one and the json says so", async () => {
+    const [a, b] = [`0x${"5".repeat(40)}`, `0x${"6".repeat(40)}`];
+    expect((await post("/v1/businesses", { ...biz, vault: a, version: 2 }, engine)).status).toBe(204);
+    expect((await post("/v1/businesses", { ...biz, vault: b, version: 2 }, engine)).status).toBe(204);
+    const listed = (await (await app.request("/v1/businesses")).json()) as { vault: string; retired: boolean }[];
+    expect(listed.map((x) => [x.vault, x.retired])).toEqual([[a, true], [b, false]]);
+    expect(((await (await app.request("/v1/businesses/counterparty")).json()) as { vault: string; retired: boolean })).toMatchObject({ vault: b, retired: false });
+  });
+
+  test("a retired vault cannot be registered again", async () => {
+    const [a, b] = [`0x${"5".repeat(40)}`, `0x${"6".repeat(40)}`];
+    await post("/v1/businesses", { ...biz, vault: a, version: 2 }, engine);
+    await post("/v1/businesses", { ...biz, vault: b, version: 2 }, engine);
+    const again = await post("/v1/businesses", { ...biz, vault: a, version: 2 }, engine);
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "this vault was retired" });
+    const listed = (await (await app.request("/v1/businesses")).json()) as { vault: string; retired: boolean }[];
+    expect(listed.map((x) => [x.vault, x.retired])).toEqual([[a, true], [b, false]]);
   });
 
   test("relay maps a rejection to 422", async () => {

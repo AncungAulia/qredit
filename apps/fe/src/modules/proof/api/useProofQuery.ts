@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Business } from "@/lib/schemas";
-import { readFactoryCodeHash, readFactoryVaults, runChecks } from "@/modules/proof/api/proof.api";
+import { readBlockNumber, readFactoryCodeHash, readFactoryVaults, runChecks } from "@/modules/proof/api/proof.api";
 import { proofKeys } from "@/modules/proof/api/proof.keys";
 
 // The factory build never changes, so it is read once and kept for good; the vault list is read once a minute for all businesses.
@@ -35,3 +35,7 @@ export function useProofQueries(businesses: Business[]) {
   const client = useQueryClient();
   return useQueries({ queries: businesses.map((b) => proofQueryOptions(client, b)) });
 }
+
+/** The block the chain is at; refreshed once a minute, like the checks it labels. */
+export const useBlockNumberQuery = () =>
+  useQuery({ queryKey: proofKeys.blockNumber, queryFn: readBlockNumber, staleTime: 60_000 });

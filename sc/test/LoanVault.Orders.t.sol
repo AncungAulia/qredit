@@ -12,7 +12,7 @@ contract LoanVaultOrdersTest is Base {
 
     function test_buyEscrowsPayment() public {
         uint256 id = _buy(1);
-        (address b, uint32 sid, uint64 deadline, LoanVault.OrderStatus st, uint256 price,) = vault.orders(id);
+        (address b, uint32 sid, uint64 deadline, LoanVault.OrderStatus st, uint256 price,,) = vault.orders(id);
         assertEq(b, buyer);
         assertEq(sid, 1);
         assertEq(deadline, block.timestamp + TTL);
@@ -22,7 +22,7 @@ contract LoanVaultOrdersTest is Base {
     }
 
     function test_buyBeforeActivationReverts() public {
-        LoanVault fresh = new LoanVault(_init());
+        LoanVault fresh = _create(_init());
         vm.prank(buyer);
         vm.expectRevert(LoanVault.WrongState.selector);
         fresh.buy(0, bytes32(0));
@@ -32,18 +32,6 @@ contract LoanVaultOrdersTest is Base {
         vm.prank(buyer);
         vm.expectRevert(LoanVault.UnknownService.selector);
         vault.buy(3, bytes32(0));
-    }
-
-    function test_deliverSplitsLendersFirst() public {
-        uint256 id = _buy(1); // 5 fUSD
-        vm.expectEmit(address(vault));
-        emit LoanVault.Delivered(id, keccak256(abi.encode("envelope", id)), 1.5e18, 1e18, 2.5e18);
-        _deliver(id);
-        assertEq(vault.repaid(), 1.5e18);
-        assertEq(vault.lenderPool(), 1.5e18);
-        assertEq(vault.ownerPending(), 1e18);
-        assertEq(vault.opexBalance(), TARGET + 2.5e18);
-        assertEq(vault.escrowTotal(), 0);
     }
 
     function test_onlyOperatorDelivers() public {
@@ -79,7 +67,7 @@ contract LoanVaultOrdersTest is Base {
         vault.decline(id, 2);
         assertEq(fusd.balanceOf(buyer), before);
         assertEq(vault.escrowTotal(), 0);
-        (,,, LoanVault.OrderStatus st,,) = vault.orders(id);
+        (,,, LoanVault.OrderStatus st,,,) = vault.orders(id);
         assertEq(uint8(st), uint8(LoanVault.OrderStatus.Declined));
     }
 
@@ -120,26 +108,25 @@ contract LoanVaultOrdersTest is Base {
         uint256 d = _buy(1);
         vm.prank(operator);
         vault.decline(d, 0);
-        (uint256 e, uint256 l, uint256 o, uint256 x, uint256 h) = vault.books();
-        assertEq(e + l + o + x + h, fusd.balanceOf(address(vault)));
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
     }
 
     function test_deliverAtDeadlineOkAndReclaimRefused() public {
         uint256 id = _buy(1);
-        (,, uint64 deadline,,,) = vault.orders(id);
+        (,, uint64 deadline,,,,) = vault.orders(id);
         uint256 t = deadline;
         vm.warp(t);
         vm.prank(buyer);
         vm.expectRevert(LoanVault.OrderNotExpired.selector);
         vault.reclaim(id);
         _deliver(id);
-        (,,, LoanVault.OrderStatus st,,) = vault.orders(id);
-        assertEq(uint8(st), uint8(LoanVault.OrderStatus.Delivered));
+        (,,, LoanVault.OrderStatus st,,,) = vault.orders(id);
+        assertEq(uint8(st), uint8(LoanVault.OrderStatus.InReview));
     }
 
     function test_reclaimAfterDeadlinePlusOneAndDeliverRefused() public {
         uint256 id = _buy(1);
-        (,, uint64 deadline,,,) = vault.orders(id);
+        (,, uint64 deadline,,,,) = vault.orders(id);
         uint256 t = uint256(deadline) + 1;
         vm.warp(t);
         vm.prank(operator);
@@ -147,7 +134,33 @@ contract LoanVaultOrdersTest is Base {
         vault.deliver(id, bytes32(0));
         vm.prank(buyer);
         vault.reclaim(id);
-        (,,, LoanVault.OrderStatus st,,) = vault.orders(id);
+        (,,, LoanVault.OrderStatus st,,,) = vault.orders(id);
         assertEq(uint8(st), uint8(LoanVault.OrderStatus.Reclaimed));
+    }
+
+    function test_rolesAndSuppliersCannotBuy() public {
+        address[6] memory refused = [ownerPq, ownerPayout, spender, operator, supplierA, supplierB];
+        for (uint256 k; k < refused.length; k++) {
+            fusd.mint(refused[k], PRICE0);
+            vm.startPrank(refused[k]);
+            fusd.approve(address(vault), PRICE0);
+            vm.expectRevert(LoanVault.BuyerNotAllowed.selector);
+            vault.buy(0, bytes32(0));
+            vm.stopPrank();
+        }
+        assertEq(vault.orderCount(), 0);
+    }
+
+    function test_uniqueBuyersCountsFirstPurchasesOnly() public {
+        _buy(0);
+        _buy(1);
+        assertEq(vault.uniqueBuyers(), 1);
+        assertTrue(vault.seenBuyer(buyer));
+        fusd.mint(stranger, PRICE0);
+        vm.startPrank(stranger);
+        fusd.approve(address(vault), PRICE0);
+        vault.buy(0, bytes32(0));
+        vm.stopPrank();
+        assertEq(vault.uniqueBuyers(), 2);
     }
 }

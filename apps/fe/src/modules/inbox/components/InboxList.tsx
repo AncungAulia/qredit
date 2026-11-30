@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, Hourglass, Mail, MailX, Undo2, type LucideIcon } from "lucide-react";
+import { ChevronRight, Clock, Hourglass, Mail, MailX, Undo2, type LucideIcon } from "lucide-react";
 import { OrderStatusBadge } from "@/components/shared/OrderStatusBadge";
-import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/useNow";
 import { formatFusd, formatRelative } from "@/lib/format";
+import { hasReport } from "@/lib/orderStatus";
 import { serviceName } from "@/lib/serviceName";
 import { cn, focusRing } from "@/lib/utils";
 import type { InboxOrder } from "@/modules/inbox/api/inbox.api";
@@ -17,6 +17,9 @@ const COLUMNS = "md:grid-cols-[minmax(0,1fr)_150px_200px_90px_130px] xl:grid-col
 
 const ICONS: Record<InboxOrder["status"], LucideIcon> = {
   delivered: Mail,
+  in_review: Mail,
+  settled: Mail,
+  rejected: MailX,
   open: Hourglass,
   claimed: Hourglass,
   declined: MailX,
@@ -25,8 +28,8 @@ const ICONS: Record<InboxOrder["status"], LucideIcon> = {
 
 const reportHref = (o: InboxOrder) => `/inbox/${o.vault}/${o.orderId}`;
 
-function Status({ order, late }: { order: InboxOrder; late: boolean }) {
-  if (!late) return <OrderStatusBadge status={order.status} />;
+function Status({ order, late, now }: { order: InboxOrder; late: boolean; now: number }) {
+  if (!late) return <OrderStatusBadge status={order.status} reviewEnds={order.reviewEnds} refund={order.refund} now={now} />;
   return (
     <span className="inline-flex items-center rounded-full bg-warning-soft px-2.5 py-1.5 text-[13px] leading-none font-medium text-warning">
       Late, reclaim available
@@ -35,17 +38,11 @@ function Status({ order, late }: { order: InboxOrder; late: boolean }) {
 }
 
 function Action({ order, late, canSend }: { order: InboxOrder; late: boolean; canSend: boolean }) {
-  if (order.status === "delivered") {
-    return (
-      <Button size="sm" variant="secondary" className="max-md:h-11 max-md:w-full" render={<Link href={reportHref(order)} />} nativeButton={false} role="link">
-        Open report
-      </Button>
-    );
-  }
+  // The whole row already opens the order, so a row gets a button only for an action that does something else.
   if (late && canSend) {
-    return <ReclaimButton order={order} business={order.business} className="max-md:h-11 max-md:w-full" />;
+    return <ReclaimButton order={order} business={order.business} className="relative z-10 max-md:h-11 max-md:w-full" />;
   }
-  return null;
+  return <ChevronRight className="size-4 text-text-tertiary max-md:hidden" aria-hidden />;
 }
 
 /**
@@ -72,7 +69,7 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
             <li
               key={`${o.vault}-${o.orderId}`}
               className={cn(
-                "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 rounded-3xl bg-surface p-5 transition-colors duration-[120ms] md:rounded-xl md:bg-transparent md:px-4 md:py-3.5 md:hover:bg-surface-hover",
+                "relative grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3.5 rounded-3xl bg-surface p-5 transition-colors duration-[120ms] md:rounded-xl md:bg-transparent md:px-4 md:py-3.5 md:hover:bg-surface-hover",
                 COLUMNS,
               )}
             >
@@ -80,18 +77,25 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
                 <span
                   className={cn(
                     "grid size-10 shrink-0 place-items-center rounded-xl md:size-9 md:rounded-[10px]",
-                    late ? "bg-warning-soft text-warning" : o.status === "delivered" ? "bg-accent-soft text-accent-strong" : "bg-surface-muted text-text-tertiary",
+                    late ? "bg-warning-soft text-warning" : hasReport(o.status) ? "bg-accent-soft text-accent-strong" : "bg-surface-muted text-text-tertiary",
                   )}
                 >
                   <Icon className="size-4" aria-hidden />
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <Link href={reportHref(o)} className={cn("w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-primary hover:underline", focusRing)}>
+                  {/* The whole row opens the order: the link's ::after covers the row; the action buttons sit above it. */}
+                  <Link
+                    href={reportHref(o)}
+                    className={cn(
+                      "w-fit max-w-full truncate rounded-sm text-[15px] font-medium text-text-primary after:absolute after:inset-0 after:rounded-3xl md:after:rounded-xl after:content-['']",
+                      focusRing,
+                    )}
+                  >
                     {serviceName(o.business, o.serviceId)}
                   </Link>
                   <span className="truncate text-[13px] text-text-tertiary">
                     Order {o.orderId}
-                    {placed ? `, ${formatRelative(placed, now)}` : ""}
+                    {placed ? ` | ${formatRelative(placed, now)}` : ""}
                   </span>
                 </div>
               </div>
@@ -100,9 +104,9 @@ export function InboxList({ orders, times, canSend }: { orders: InboxOrder[]; ti
               </span>
               <span className="truncate text-sm text-text-secondary max-md:order-3 md:col-start-2 md:row-start-1">{o.business.name}</span>
               <span className="justify-self-end max-md:order-3 md:col-start-3 md:row-start-1 md:justify-self-start">
-                <Status order={o} late={late} />
+                <Status order={o} late={late} now={now} />
               </span>
-              <div className="col-span-2 max-md:order-4 empty:hidden md:col-span-1 md:col-start-5 md:row-start-1 md:justify-self-end">
+              <div className="col-span-2 max-md:order-4 empty:hidden max-md:has-[>svg]:hidden md:col-span-1 md:col-start-5 md:row-start-1 md:justify-self-end">
                 <Action order={o} late={late} canSend={canSend} />
               </div>
             </li>

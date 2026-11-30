@@ -23,6 +23,8 @@ const ctx = vi.hoisted(() => ({ data: undefined as unknown, isError: false, erro
 const delivery = vi.hoisted(() => ({ data: undefined as unknown, isError: false, error: null as unknown, refetch: vi.fn() }));
 const deliveryArgs = vi.hoisted(() => vi.fn());
 const openFn = vi.hoisted(() => vi.fn());
+const reviewEnd = vi.hoisted(() => ({ data: undefined as unknown }));
+const reviewEndArgs = vi.hoisted(() => vi.fn());
 const reclaimFn = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/inbox/api/useInbox", () => ({
   useReportContextQuery: () => ctx,
@@ -31,11 +33,19 @@ vi.mock("@/modules/inbox/api/useInbox", () => ({
     return delivery;
   },
   useOpenReport: () => openFn,
+  useReviewEndTxQuery: (...args: unknown[]) => {
+    reviewEndArgs(...args);
+    return reviewEnd;
+  },
   useInboxActions: () => ({ reclaim: reclaimFn }),
 }));
 
+vi.mock("@/modules/inbox/components/ReviewActions", () => ({
+  ReviewActions: ({ order }: { order: { orderId: string } }) => <div>review bar for order {order.orderId}</div>,
+}));
+
 import { ReportUnreadable } from "@qredit/qore";
-import { DeliveryNotFound, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
+import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { ReportPage } from "@/modules/inbox/components/ReportPage";
 
 const ME = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -123,6 +133,12 @@ test("a declined order says the payment came back", () => {
   stateOf("declined");
   render(<ReportPage vault={VAULT} orderId="5" />);
   expect(screen.getByRole("heading", { name: "The agent declined this order" })).toBeInTheDocument();
+});
+
+test("a v2 decline after a supplier payment shows the refund, not the full price", () => {
+  ctx.data = { business, order: { ...orderOf("declined"), refund: 200_000n } };
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.getByText(/0\.20 fUSD was returned/)).toBeInTheDocument();
 });
 
 test("a delivered order is checked against the chain first", () => {
@@ -241,13 +257,13 @@ test("a delivery that cannot be read is a load error with a retry, not a mismatc
 test("the delivery lookup starts at the block the order was placed in and ends by its deadline", () => {
   stateOf("delivered");
   render(<ReportPage vault={VAULT} orderId="5" />);
-  expect(deliveryArgs).toHaveBeenLastCalledWith(VAULT, "5", 100, FUTURE, true);
+  expect(deliveryArgs).toHaveBeenLastCalledWith(VAULT, "5", 100, FUTURE, true, 2);
 });
 
 test("a delivery lookup is not started for an order that is not delivered", () => {
   stateOf("open");
   render(<ReportPage vault={VAULT} orderId="5" />);
-  expect(deliveryArgs).toHaveBeenLastCalledWith(VAULT, "5", 100, FUTURE, false);
+  expect(deliveryArgs).toHaveBeenLastCalledWith(VAULT, "5", 100, FUTURE, false, 2);
 });
 
 test("no delivery record yet has its own sentence, not a service failure", async () => {
@@ -275,10 +291,43 @@ test("an opened report is dropped when the test wallet locks, and not shown to t
   expect(screen.getByText("Your report is sealed")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Download report" })).toBeDisabled();
 
+  // Unlocking on this page opens the report again, with the keys of the wallet that is now unlocked.
   wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
   rerender(<ReportPage vault={VAULT} orderId="5" />);
-  expect(screen.queryByText("A short summary of the account.")).not.toBeInTheDocument();
+  await vi.waitFor(() => expect(openFn).toHaveBeenCalledTimes(2));
+  await screen.findByText("A short summary of the account.");
+});
+
+test("unlocking the wallet on a sealed report opens it without a second press", async () => {
+  stateOf("delivered");
+  delivery.data = DELIVERY;
+  openFn.mockReturnValue({ report: REPORT, envelopeHash: HASH, deliveredTx: TX });
+  wallet.session = { kind: "locked", address: "qor1x" };
+  const { rerender } = render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(openFn).not.toHaveBeenCalled();
+  wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
+  rerender(<ReportPage vault={VAULT} orderId="5" />);
+  await screen.findByText("A short summary of the account.");
+  expect(openFn).toHaveBeenCalledTimes(1);
+});
+
+test("a wallet connected for the first time does not open the report on its own", () => {
+  stateOf("delivered");
+  delivery.data = DELIVERY;
+  wallet.session = { kind: "none" };
+  const { rerender } = render(<ReportPage vault={VAULT} orderId="5" />);
+  wallet.session = { kind: "test", evm: ME, address: "qor1x", sealKeys: {} };
+  rerender(<ReportPage vault={VAULT} orderId="5" />);
+  expect(openFn).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Open report" })).toBeInTheDocument();
+});
+
+test("a just-placed order the backend has not listed yet waits instead of saying it does not exist", () => {
+  ctx.isError = true;
+  ctx.error = new OrderNotListedYet();
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.getByRole("status")).toHaveTextContent("Recording your order");
+  expect(screen.queryByText("This order does not exist.")).not.toBeInTheDocument();
 });
 
 test("the checks stay inside the page and never show a key", async () => {
@@ -287,4 +336,48 @@ test("the checks stay inside the page and never show a key", async () => {
   const { container } = render(<ReportPage vault={VAULT} orderId="5" />);
   await waitFor(() => expect(within(container).getByText("Your report is sealed")).toBeInTheDocument());
   expect(container.textContent).not.toMatch(/sealKeys|secret|mnemonic/i);
+});
+
+const reviewState = (status: Order["status"], reviewEnds: Date | null, refund: bigint | null = null) => {
+  ctx.data = { business, order: { ...orderOf(status), reviewEnds, refund } };
+  delivery.data = DELIVERY;
+};
+
+test("a report in review shows the review bar", () => {
+  reviewState("in_review", new Date(Date.now() + 3_600_000));
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.getByText("review bar for order 5")).toBeInTheDocument();
+});
+
+test("a report whose review has ended shows no bar and says the sale settles", () => {
+  reviewState("in_review", new Date(Date.now() - 1000));
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.queryByText(/review bar/)).not.toBeInTheDocument();
+  expect(screen.getByText(/The review ended without a rejection/)).toBeInTheDocument();
+});
+
+test("a rejected report says what was returned and shows no bar", () => {
+  reviewState("rejected", new Date(Date.now() - 1000), 200_000n);
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.queryByText(/review bar/)).not.toBeInTheDocument();
+  expect(screen.getByText(/You rejected this report, and 0\.20 fUSD was returned to your wallet/)).toBeInTheDocument();
+});
+
+test("a settled report shows no bar, says it was accepted and links the settling transaction", () => {
+  reviewState("settled", new Date(Date.now() + 3_600_000));
+  reviewEnd.data = TX;
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.queryByText(/review bar/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Accepted\. The sale settled and Counterparty Check was paid, lenders first\./)).toBeInTheDocument();
+  expect(screen.getByTitle(TX)).toBeInTheDocument();
+  expect(reviewEndArgs).toHaveBeenCalledWith(VAULT, "5", "settled", expect.any(Number), true);
+  reviewEnd.data = undefined;
+});
+
+test("a wallet that did not place the order sees no review bar", () => {
+  reviewState("in_review", new Date(Date.now() + 3_600_000));
+  wallet.session = { kind: "test", evm: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc", address: "qor1y", sealKeys: {} };
+  render(<ReportPage vault={VAULT} orderId="5" />);
+  expect(screen.queryByText(/review bar/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Accept|Reject/ })).not.toBeInTheDocument();
 });

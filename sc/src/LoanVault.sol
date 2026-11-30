@@ -5,10 +5,10 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IQorePQC} from "./interfaces/IQorePQC.sol";
 
-/// @title LoanVault
-/// @notice Working capital for one AI agent business. Lenders fund it in fUSD; the agent's
-/// spender may pay only listed suppliers under caps; buyers' payments sit in escrow until the
-/// agent's operator delivers a sealed report, then the contract splits them, lenders first.
+/// @title LoanVault (v2)
+/// @notice Working capital for one AI agent business. Lenders fund it in fUSD; the owner's bond sits beside the
+/// principal; the agent's spender may pay only listed suppliers under caps; buyers' payments sit in escrow until the
+/// agent's operator delivers a sealed report and the buyer's review ends, then the contract splits them, lenders first.
 /// Policy changes need the owner's ML-DSA-87 signature (checked by the pqcVerify precompile),
 /// and while the loan runs only changes that narrow the rules are accepted.
 contract LoanVault {
@@ -21,10 +21,15 @@ contract LoanVault {
     // 1e36 keeps per-delivery truncation below 1 wei; toLenders * 1e36 and deposits * accPerShare stay far below 2^256.
     uint256 internal constant ACC = 1e36;
     bytes32 internal constant POLICY_TAG = keccak256("qredit-policy-v1");
+    /// The owner's bond in basis points of the loan target; the factory pulls it from the creator.
+    uint256 public constant BOND_BPS = 1000;
+    /// How long the buyer may reject a delivered report; afterwards anyone settles the sale.
+    uint64 public constant REVIEW_WINDOW = 24 hours;
 
-    enum State { Raising, Active, Trapped, Repaid, Refunded }
-    enum OrderStatus { None, Open, Delivered, Declined, Reclaimed }
-    enum Kind { RemoveSupplier, LowerSupplierCap, LowerDailyCap, Pause, Unpause, AddSupplier, RaiseSupplierCap, RaiseDailyCap }
+    enum State { Raising, Active, Trapped, Repaid, Refunded, Defaulted, Closed }
+    enum EndKind { None, Defaulted, Closed }
+    enum OrderStatus { None, Open, InReview, Settled, Rejected, Declined, Reclaimed }
+    enum Kind { RemoveSupplier, LowerSupplierCap, LowerDailyCap, Pause, Unpause, AddSupplier, RaiseSupplierCap, RaiseDailyCap, Close, RotateAgent }
 
     struct LoanTerms {
         uint256 target;
@@ -33,10 +38,12 @@ contract LoanVault {
         uint64 period;
         uint64 grace;
         uint256 installment;
+        uint64 maturity;
+        uint64 maturityGrace;
+        uint16 defaultAfterMissed;
     }
 
     struct Init {
-        IERC20 token;
         address spender;
         address operator;
         address ownerPq;
@@ -64,6 +71,8 @@ contract LoanVault {
         OrderStatus status;
         uint256 price;
         bytes32 requestRef;
+        /// Set by deliver: until then the buyer may reject; after it anyone may settle.
+        uint64 reviewEnds;
     }
 
     struct PolicyOrder {
@@ -76,8 +85,9 @@ contract LoanVault {
 
     // Roles and fixed terms
     IERC20 public immutable token;
-    address public immutable spender;
-    address public immutable operator;
+    /// The agent keys; the owner may rotate them with a signed RotateAgent order.
+    address public spender;
+    address public operator;
     address public immutable ownerPq;
     address public immutable ownerPayout;
     uint16 public immutable lenderBps;
@@ -101,24 +111,36 @@ contract LoanVault {
     uint256 public repaid;
     mapping(address => uint256) public deposits;
     uint256 public accPerShare;
+    uint256 public swept; // total moved to lenders outside the schedule
     mapping(address => uint256) public lenderClaimed;
 
-    // Books: balance == escrowTotal + lenderPool + ownerPending + opexBalance + raisedHeld
+    // Books: balance == escrowTotal + lenderPool + ownerPending + opexBalance + raisedHeld + bondHeld
     uint256 public escrowTotal;
     uint256 public lenderPool;
     uint256 public ownerPending;
     uint256 public opexBalance;
     uint256 public raisedHeld;
+    uint256 public bondHeld;
+
+    /// Set once, by a default or a Close order; it freezes the vault (state() returns it).
+    EndKind public ended;
 
     // Orders
     uint256 public orderCount;
     mapping(uint256 => Order) public orders;
+    /// What the spender paid suppliers for each order; never above the order's price.
+    mapping(uint256 => uint256) public supplierCost;
+    /// Buyers counted once each; the owner's own roles and the suppliers cannot buy.
+    uint256 public uniqueBuyers;
+    mapping(address => bool) public seenBuyer;
 
     event Deposited(address indexed lender, uint256 amount);
     event Activated(uint256 at);
     event Refunded(address indexed lender, uint256 amount);
     event OrderPlaced(uint256 indexed orderId, address indexed buyer, uint256 serviceId, uint256 price, bytes32 requestRef, uint256 deadline);
-    event Delivered(uint256 indexed orderId, bytes32 envelopeHash, uint256 toLenders, uint256 toOwner, uint256 toOpex);
+    event Delivered(uint256 indexed orderId, bytes32 envelopeHash, uint256 reviewEnds);
+    event Settled(uint256 indexed orderId, uint256 toLenders, uint256 toOwner, uint256 toOpex);
+    event Rejected(uint256 indexed orderId, uint256 refund, uint256 cost);
     event Declined(uint256 indexed orderId, uint8 reasonCode);
     event Reclaimed(uint256 indexed orderId);
     event SupplierPaid(address indexed supplier, uint256 amount, uint256 indexed orderId);
@@ -126,6 +148,10 @@ contract LoanVault {
     event OwnerClaimed(uint256 amount);
     event PolicyApplied(uint64 indexed nonce, uint8 kind, address target, uint256 value);
     event RemainderWithdrawn(uint256 amount);
+    event BondReturned(uint256 amount);
+    event LoanEnded(uint8 kind);
+    event AgentRotated(address spender, address operator);
+    event AgentPaused(address indexed by);
 
     error BadConfig();
     error WrongState();
@@ -144,7 +170,9 @@ contract LoanVault {
     error OverSupplierCap();
     error OverDailyCap();
     error InsufficientOpex();
-    error TrappedNoOwnerClaim();
+    error Ended();
+    error OwnerClaimNotAhead();
+    error NotDefaultable();
     error OwnerKeyNotRegistered();
     error OwnerKeyNotProven();
     error BadNonce();
@@ -154,10 +182,16 @@ contract LoanVault {
     error WideningLocked();
     error NotNarrowing();
     error BadOrder();
+    error OverOrderPrice();
+    error BuyerNotAllowed();
+    error NotInReview();
+    error ReviewOpen();
+    error ReviewOver();
+    error NotAgent();
 
-    constructor(Init memory init) {
+    constructor(IERC20 token_, Init memory init) {
         if (
-            address(init.token) == address(0) || init.spender == address(0) || init.operator == address(0)
+            address(token_) == address(0) || init.spender == address(0) || init.operator == address(0)
                 || init.ownerPq == address(0) || init.ownerPayout == address(0)
         ) revert BadConfig();
         if (uint256(init.lenderBps) + init.ownerBps > BPS) revert BadConfig();
@@ -167,8 +201,14 @@ contract LoanVault {
             l.target == 0 || l.totalOwed < l.target || l.period == 0 || l.installment == 0
                 || l.raiseDeadline <= block.timestamp || init.orderTtl == 0 || bytes(init.cosmosChainId).length == 0
         ) revert BadConfig();
+        // The schedule must be able to reach the debt by maturity (checked after period != 0).
+        if (l.maturity == 0 || l.defaultAfterMissed == 0 || l.installment * (l.maturity / l.period) < l.totalOwed) {
+            revert BadConfig();
+        }
+        uint256 bond = l.target * BOND_BPS / BPS;
+        if (bond == 0) revert BadConfig();
 
-        token = init.token;
+        token = token_;
         spender = init.spender;
         operator = init.operator;
         ownerPq = init.ownerPq;
@@ -179,6 +219,7 @@ contract LoanVault {
         cosmosChainId = bytes(init.cosmosChainId);
         loan = l;
         dailyCap = init.dailyCap;
+        bondHeld = bond;
         for (uint256 i; i < init.suppliers.length; i++) {
             address sup = init.suppliers[i];
             if (sup == address(0) || init.supplierCaps[i] == 0) revert BadConfig();
@@ -194,6 +235,8 @@ contract LoanVault {
     // ---------------------------------------------------------------- views
 
     function state() public view returns (State) {
+        if (ended == EndKind.Defaulted) return State.Defaulted;
+        if (ended == EndKind.Closed) return State.Closed;
         if (activatedAt == 0) return block.timestamp > loan.raiseDeadline ? State.Refunded : State.Raising;
         if (repaid >= loan.totalOwed) return State.Repaid;
         return repaid < expectedRepaid(block.timestamp) ? State.Trapped : State.Active;
@@ -219,13 +262,18 @@ contract LoanVault {
         return deposits[lender] * accPerShare / ACC - lenderClaimed[lender];
     }
 
-    function books() external view returns (uint256 escrow, uint256 lenders, uint256 ownerOwed, uint256 opex, uint256 held) {
-        return (escrowTotal, lenderPool, ownerPending, opexBalance, raisedHeld);
+    function books()
+        external
+        view
+        returns (uint256 escrow, uint256 lenders, uint256 ownerOwed, uint256 opex, uint256 held, uint256 bond)
+    {
+        return (escrowTotal, lenderPool, ownerPending, opexBalance, raisedHeld, bondHeld);
     }
 
     // -------------------------------------------------------------- lenders
 
     function deposit(uint256 amount) external {
+        _notEnded();
         if (state() != State.Raising) revert WrongState();
         if (amount == 0) revert ZeroAmount();
         if (raised + amount > loan.target) revert OverTarget();
@@ -264,37 +312,97 @@ contract LoanVault {
     // --------------------------------------------------------------- orders
 
     function buy(uint256 serviceId, bytes32 requestRef) external returns (uint256 id) {
+        _notEnded();
         if (activatedAt == 0) revert WrongState();
         if (paused) revert Paused();
         if (serviceId >= servicePrices.length) revert UnknownService();
+        if (_isRole(msg.sender, spender, operator, ownerPq, ownerPayout) || suppliers[msg.sender].allowed) {
+            revert BuyerNotAllowed();
+        }
+        if (!seenBuyer[msg.sender]) {
+            seenBuyer[msg.sender] = true;
+            uniqueBuyers++;
+        }
         uint256 price = servicePrices[serviceId];
         token.safeTransferFrom(msg.sender, address(this), price);
         id = ++orderCount;
         uint64 deadline = uint64(block.timestamp) + orderTtl;
-        orders[id] = Order(msg.sender, uint32(serviceId), deadline, OrderStatus.Open, price, requestRef);
+        orders[id] = Order(msg.sender, uint32(serviceId), deadline, OrderStatus.Open, price, requestRef, 0);
         escrowTotal += price;
         emit OrderPlaced(id, msg.sender, serviceId, price, requestRef, deadline);
     }
 
+    /// The operator hands over the sealed report. The payment stays in escrow while the buyer reviews it.
     function deliver(uint256 id, bytes32 envelopeHash) external {
         if (msg.sender != operator) revert NotOperator();
         Order storage o = orders[id];
         if (o.status != OrderStatus.Open) revert OrderNotOpen();
         if (block.timestamp > o.deadline) revert OrderExpired();
-        o.status = OrderStatus.Delivered;
-        escrowTotal -= o.price;
-        (uint256 toLenders, uint256 toOwner, uint256 toOpex) = _split(o.price);
-        emit Delivered(id, envelopeHash, toLenders, toOwner, toOpex);
+        uint64 ends = uint64(block.timestamp) + REVIEW_WINDOW;
+        o.status = OrderStatus.InReview;
+        o.reviewEnds = ends;
+        emit Delivered(id, envelopeHash, ends);
     }
 
+    /// The buyer accepts the report: the sale settles at once.
+    function accept(uint256 id) external {
+        Order storage o = orders[id];
+        if (msg.sender != o.buyer) revert NotBuyer();
+        if (o.status != OrderStatus.InReview) revert NotInReview();
+        _settle(id, o);
+    }
+
+    /// Anyone settles a delivered order once its review has ended without a rejection.
+    function settle(uint256 id) external {
+        Order storage o = orders[id];
+        if (o.status != OrderStatus.InReview) revert NotInReview();
+        if (block.timestamp <= o.reviewEnds) revert ReviewOpen();
+        _settle(id, o);
+    }
+
+    /// The buyer rejects the report during the review: the price comes back less what the agent already spent on it.
+    function reject(uint256 id) external {
+        Order storage o = orders[id];
+        if (msg.sender != o.buyer) revert NotBuyer();
+        if (o.status != OrderStatus.InReview) revert NotInReview();
+        if (block.timestamp > o.reviewEnds) revert ReviewOver();
+        o.status = OrderStatus.Rejected;
+        (uint256 refund, uint256 cost) = _refundKeepingCost(id, o);
+        emit Rejected(id, refund, cost);
+    }
+
+    /// The operator refuses an open order: the buyer gets the price back less what the agent spent before declining.
     function decline(uint256 id, uint8 reasonCode) external {
         if (msg.sender != operator) revert NotOperator();
         Order storage o = orders[id];
         if (o.status != OrderStatus.Open) revert OrderNotOpen();
         o.status = OrderStatus.Declined;
-        escrowTotal -= o.price;
-        token.safeTransfer(o.buyer, o.price);
+        _refundKeepingCost(id, o);
         emit Declined(id, reasonCode);
+    }
+
+    function _settle(uint256 id, Order storage o) internal {
+        o.status = OrderStatus.Settled;
+        escrowTotal -= o.price;
+        if (ended != EndKind.None) {
+            // After the end the whole price goes to the lenders.
+            _toLenders(o.price);
+            emit Settled(id, o.price, 0, 0);
+            return;
+        }
+        (uint256 toLenders, uint256 toOwner, uint256 toOpex) = _split(o.price);
+        emit Settled(id, toLenders, toOwner, toOpex);
+    }
+
+    /// Releases an order's escrow: the supplier cost spent on it stays in the vault, the rest goes back to the buyer.
+    function _refundKeepingCost(uint256 id, Order storage o) internal returns (uint256 refund, uint256 cost) {
+        uint256 spent = supplierCost[id];
+        cost = spent < o.price ? spent : o.price;
+        refund = o.price - cost;
+        escrowTotal -= o.price;
+        if (ended != EndKind.None) _toLenders(cost);
+        else opexBalance += cost;
+        if (refund > 0) token.safeTransfer(o.buyer, refund);
     }
 
     function reclaim(uint256 id) external {
@@ -327,14 +435,21 @@ contract LoanVault {
 
     // ------------------------------------------------------------ suppliers
 
+    /// Pays a listed supplier for one open order. The spend on an order never exceeds its price, so moving principal
+    /// to a supplier needs real buyer money of at least the same amount.
     function paySupplier(address supplier, uint256 amount, uint256 orderId) external {
         if (msg.sender != spender) revert NotSpender();
+        _notEnded();
         if (activatedAt == 0) revert WrongState();
         if (paused) revert Paused();
         Supplier memory s = suppliers[supplier];
         if (!s.allowed) revert SupplierNotAllowed();
         if (amount == 0) revert ZeroAmount();
         if (amount > s.perTxCap) revert OverSupplierCap();
+        Order storage o = orders[orderId];
+        if (o.status != OrderStatus.Open) revert OrderNotOpen();
+        uint256 cost = supplierCost[orderId] + amount;
+        if (cost > o.price) revert OverOrderPrice();
         uint64 today = uint64(block.timestamp / 1 days);
         if (today != dayIndex) {
             dayIndex = today;
@@ -342,6 +457,7 @@ contract LoanVault {
         }
         if (spentToday + amount > dailyCap) revert OverDailyCap();
         if (amount > opexBalance) revert InsufficientOpex();
+        supplierCost[orderId] = cost;
         spentToday += amount;
         opexBalance -= amount;
         token.safeTransfer(supplier, amount);
@@ -350,8 +466,12 @@ contract LoanVault {
 
     // ---------------------------------------------------------------- owner
 
+    /// The owner's share is paid only while the loan is one installment ahead of schedule, or once it is repaid.
     function claimOwner() external {
-        if (state() == State.Trapped) revert TrappedNoOwnerClaim();
+        _notEnded();
+        State s = state();
+        bool ahead = s == State.Active && repaid >= expectedRepaid(block.timestamp + loan.period);
+        if (s != State.Repaid && !ahead) revert OwnerClaimNotAhead();
         uint256 amount = ownerPending;
         if (amount == 0) revert ZeroAmount();
         ownerPending = 0;
@@ -359,14 +479,69 @@ contract LoanVault {
         emit OwnerClaimed(amount);
     }
 
+    /// True when anyone may end the loan as Defaulted now: it runs (Active or Trapped) and is either
+    /// `defaultAfterMissed` installments behind the schedule or past maturity plus its grace.
+    function defaultable() public view returns (bool) {
+        if (ended != EndKind.None) return false;
+        State s = state();
+        if (s != State.Active && s != State.Trapped) return false;
+        uint256 due = expectedRepaid(block.timestamp);
+        if (due > repaid && due - repaid >= uint256(loan.defaultAfterMissed) * loan.installment) return true;
+        return block.timestamp > uint256(activatedAt) + loan.maturity + loan.maturityGrace;
+    }
+
+    function triggerDefault() external {
+        _notEnded();
+        if (!defaultable()) revert NotDefaultable();
+        _end(EndKind.Defaulted);
+    }
+
+    function _notEnded() internal view {
+        if (ended != EndKind.None) revert Ended();
+    }
+
+    /// Freezes the vault and moves what the owner side still holds (opex, owner share, bond) to the lenders.
+    function _end(EndKind kind) internal {
+        ended = kind;
+        uint256 sweep = opexBalance + ownerPending + bondHeld;
+        opexBalance = 0;
+        ownerPending = 0;
+        bondHeld = 0;
+        _toLenders(sweep);
+        emit LoanEnded(uint8(kind));
+    }
+
+    /// Adds money to the lender pool outside the schedule: claimable pro rata, never counted in `repaid`.
+    function _toLenders(uint256 amount) internal {
+        if (amount == 0) return;
+        swept += amount;
+        lenderPool += amount;
+        accPerShare += amount * ACC / raised;
+    }
+
+    /// Repaid: the owner takes the operating funds and the bond back.
     function withdrawRemainder() external {
         if (msg.sender != ownerPq) revert NotOwner();
         if (state() != State.Repaid) revert WrongState();
-        uint256 amount = opexBalance;
-        if (amount == 0) revert ZeroAmount();
+        uint256 opex = opexBalance;
+        uint256 bond = bondHeld;
+        if (opex + bond == 0) revert ZeroAmount();
         opexBalance = 0;
+        bondHeld = 0;
+        token.safeTransfer(ownerPayout, opex + bond);
+        if (opex > 0) emit RemainderWithdrawn(opex);
+        if (bond > 0) emit BondReturned(bond);
+    }
+
+    /// Refunded: the raise failed, so the bond goes back to the owner.
+    function withdrawBond() external {
+        if (msg.sender != ownerPq) revert NotOwner();
+        if (state() != State.Refunded) revert WrongState();
+        uint256 amount = bondHeld;
+        if (amount == 0) revert ZeroAmount();
+        bondHeld = 0;
         token.safeTransfer(ownerPayout, amount);
-        emit RemainderWithdrawn(amount);
+        emit BondReturned(amount);
     }
 
     // ------------------------------------------------------- policy orders
@@ -386,17 +561,22 @@ contract LoanVault {
     }
 
     function applyOrder(PolicyOrder calldata o, bytes calldata sig) external {
-        if (o.kind > uint8(Kind.RaiseDailyCap)) revert UnknownKind();
+        _notEnded();
+        if (o.kind > uint8(Kind.RotateAgent)) revert UnknownKind();
         (bool registered,, bytes memory pubkey, bool proven) = PQC_KEYS.pqcKeyStatus(ownerPq);
         if (!registered || pubkey.length == 0) revert OwnerKeyNotRegistered();
         if (!proven) revert OwnerKeyNotProven();
         if (o.nonce != policyNonce) revert BadNonce();
         if (block.timestamp > o.expiry) revert OrderExpiredSig();
         if (!PQC_VERIFY.pqcVerify(pubkey, sig, signedBytes(o))) revert BadPqcSignature();
-        if (o.kind >= uint8(Kind.AddSupplier) && state() != State.Repaid) revert WideningLocked();
+        if (_widens(Kind(o.kind)) && state() != State.Repaid) revert WideningLocked();
         policyNonce = o.nonce + 1;
         _apply(Kind(o.kind), o.target, o.value);
         emit PolicyApplied(o.nonce, o.kind, o.target, o.value);
+    }
+
+    function _widens(Kind k) internal pure returns (bool) {
+        return k == Kind.AddSupplier || k == Kind.RaiseSupplierCap || k == Kind.RaiseDailyCap;
     }
 
     function _apply(Kind k, address target, uint256 value) internal {
@@ -426,10 +606,36 @@ contract LoanVault {
             if (!s.allowed) revert SupplierNotAllowed();
             if (value <= s.perTxCap) revert BadOrder();
             s.perTxCap = value;
-        } else {
+        } else if (k == Kind.RaiseDailyCap) {
             if (value <= dailyCap) revert BadOrder();
             dailyCap = value;
+        } else if (k == Kind.Close) {
+            // Only a running loan (Active or Trapped); Raising, Refunded and Repaid refuse.
+            State s = state();
+            if (s != State.Active && s != State.Trapped) revert WrongState();
+            _end(EndKind.Closed);
+        } else {
+            // RotateAgent: target = new spender, value = new operator as uint256(uint160(addr)).
+            address newOperator = address(uint160(value));
+            if (value >> 160 != 0 || target == address(0) || newOperator == address(0)) revert BadOrder();
+            if (!_canBeAgent(target) || !_canBeAgent(newOperator)) revert BadOrder();
+            spender = target;
+            operator = newOperator;
+            emit AgentRotated(target, newOperator);
         }
+    }
+
+    /// The agent may stop its own vault (a leaked key is noticed first by the agent); only the owner resumes it.
+    function selfPause() external {
+        if (msg.sender != spender && msg.sender != operator) revert NotAgent();
+        if (paused) revert Paused();
+        paused = true;
+        emit AgentPaused(msg.sender);
+    }
+
+    /// An agent key may not be a supplier or an owner address, so no role can pay itself.
+    function _canBeAgent(address a) internal view returns (bool) {
+        return !suppliers[a].allowed && a != ownerPq && a != ownerPayout && a != address(this);
     }
 
     /// True when a supplier address would let a role pay itself through the supplier path.

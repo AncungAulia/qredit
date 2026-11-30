@@ -30,7 +30,34 @@ describe("businesses.json", () => {
     expect(init.supplierCaps).toEqual([200_000n, 1_000_000n, 2_000_000n]);
     expect(init.servicePrices).toEqual([3_000_000n]);
     expect(init.loan.raiseDeadline).toBe(1_000_000n + 1_209_600n);
-    expect(init.loan.period).toBe(3600n);
+    expect(init.loan.period).toBe(604_800n);
     expect(init.orderTtl).toBe(3600n);
+    expect("token" in init).toBe(false);
+    expect(init.loan.maturity).toBe(6_652_800n);
+    expect(init.loan.maturityGrace).toBe(604_800n);
+    expect(init.loan.defaultAfterMissed).toBe(3);
+  });
+  test("every business has a schedule that reaches its debt by maturity", () => {
+    for (const b of loadBusinesses()) {
+      const periods = BigInt(Math.floor(b.loan.maturitySeconds / b.loan.periodSeconds));
+      expect(BigInt(b.loan.installmentUnits) * periods >= BigInt(b.loan.totalOwedUnits)).toBe(true);
+      expect(b.loan.defaultAfterMissed).toBe(3);
+    }
+  });
+
+  test("every loan is weekly: 11 installments rounded up, the fewest weeks that reach the debt, a week of grace", () => {
+    const WEEK = 604_800;
+    for (const b of loadBusinesses()) {
+      const owed = BigInt(b.loan.totalOwedUnits);
+      const installment = BigInt(b.loan.installmentUnits);
+      expect(installment).toBe((owed + 10n) / 11n);
+      expect(b.loan.periodSeconds).toBe(WEEK);
+      expect(b.loan.graceSeconds).toBe(WEEK);
+      expect(b.loan.maturityGraceSeconds).toBe(WEEK);
+      const periods = BigInt(b.loan.maturitySeconds / WEEK);
+      expect(b.loan.maturitySeconds % WEEK).toBe(0);
+      expect(installment * periods >= owed).toBe(true);
+      expect(installment * (periods - 1n) < owed).toBe(true); // one week fewer would fall short
+    }
   });
 });

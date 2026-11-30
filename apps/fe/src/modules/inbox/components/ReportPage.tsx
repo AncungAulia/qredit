@@ -1,25 +1,28 @@
 ﻿"use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Box, Check, Hash, KeyRound, Lock, LoaderCircle, Mail, MailCheck, MailOpen, MailX, ShieldAlert, X, type LucideIcon } from "lucide-react";
 import { ReportUnreadable } from "@qredit/qore/seal-shared";
 import { EmptyState, ErrorState } from "@/components/shared/PageStates";
 import { Notice } from "@/components/shared/Notice";
+import { TxLink } from "@/components/shared/TxLink";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/useNow";
 import { ApiError } from "@/lib/apiClient";
 import { formatCount, formatDateTime, formatFusd, shortHash } from "@/lib/format";
+import { hasReport } from "@/lib/orderStatus";
 import type { Business, Order } from "@/lib/schemas";
 import { serviceName } from "@/lib/serviceName";
 import { cn, focusRing } from "@/lib/utils";
-import { DeliveryNotFound, ReportDoesNotMatch, type Delivery, type OpenedReport } from "@/modules/inbox/api/inbox.api";
-import { useDeliveryQuery, useOpenReport, useReportContextQuery } from "@/modules/inbox/api/useInbox";
+import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch, type Delivery, type OpenedReport } from "@/modules/inbox/api/inbox.api";
+import { useDeliveryQuery, useOpenReport, useReportContextQuery, useReviewEndTxQuery } from "@/modules/inbox/api/useInbox";
 import { ReclaimButton } from "@/modules/inbox/components/ReclaimButton";
+import { ReviewActions } from "@/modules/inbox/components/ReviewActions";
 import { ReportView } from "@/modules/inbox/components/ReportView";
 import { downloadReport } from "@/modules/inbox/lib/download";
-import { isLate } from "@/modules/inbox/lib/inboxOrders";
+import { inReview, isLate } from "@/modules/inbox/lib/inboxOrders";
 import { parseReport } from "@/modules/inbox/schemas/report.schema";
 import { ConnectPrompt } from "@/modules/wallet/components/ConnectPrompt";
 import { useWalletReadiness } from "@/modules/wallet/components/RequireReadyWallet";
@@ -117,10 +120,10 @@ function BackToInbox() {
   );
 }
 
-function ReportSkeleton() {
+function ReportSkeleton({ label }: { label?: string }) {
   return (
     <div role="status" aria-busy="true" className={FRAME}>
-      <span className="sr-only">Loading</span>
+      {label ? <p className="text-sm text-text-secondary">{label}</p> : <span className="sr-only">Loading</span>}
       <Skeleton className="h-5 w-20 rounded-lg" />
       <Skeleton className="h-14 w-full max-w-md rounded-2xl" />
       <div className="flex flex-col gap-3 md:flex-row">
@@ -157,7 +160,7 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
   const late = isLate(order, useNow());
   const base = { business, order };
   let card: ReactNode;
-  if (order.status === "delivered") card = null;
+  if (hasReport(order.status)) card = null;
   else if (late) {
     card = (
       <EmptyState
@@ -178,19 +181,52 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
       />
     );
   } else if (order.status === "declined") {
-    card = <EmptyState art="search" layout="section" title="The agent declined this order" message={`The business did not take order ${order.orderId}, and ${formatFusd(order.price)} was returned to your wallet.`} />;
+    card = <EmptyState art="search" layout="section" title="The agent declined this order" message={`The business did not take order ${order.orderId}, and ${formatFusd(order.refund ?? order.price)} was returned to your wallet.`} />;
   } else {
     card = <EmptyState art="lending" layout="section" title="You reclaimed this order" message={`${formatFusd(order.price)} was returned to your wallet.`} />;
   }
   return <>{card}</>;
 }
 
+/** The review of a v2 delivery: the sticky bar until its end, then a note on how the sale ended. */
+function ReviewPanel({ order, business, now, canAct, opened }: Loaded & { now: number; canAct: boolean; opened: boolean }) {
+  const ended = order.status === "settled" || order.status === "rejected";
+  const endTx = useReviewEndTxQuery(order.vault, order.orderId, order.status === "rejected" ? "rejected" : "settled", order.placedBlock, ended);
+  const tx = endTx.data ? <TxLink hash={endTx.data} /> : null;
+  if (order.status === "rejected") {
+    return (
+      <Notice tone="info">
+        <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <span>You rejected this report{order.refund !== null ? `, and ${formatFusd(order.refund)} was returned to your wallet` : ""}.</span>
+          {tx}
+        </span>
+      </Notice>
+    );
+  }
+  if (order.status === "settled") {
+    return (
+      <Notice tone="success">
+        <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <span>Accepted. The sale settled and {business.name} was paid, lenders first.</span>
+          {tx}
+        </span>
+      </Notice>
+    );
+  }
+  if (order.status !== "in_review" || order.reviewEnds === null) return null;
+  if (!inReview(order, now)) {
+    return <Notice tone="info">The review ended without a rejection, so the sale settles and {business.name} is paid.</Notice>;
+  }
+  if (!canAct) return null;
+  return <ReviewActions order={{ ...order, reviewEnds: order.reviewEnds }} business={business} now={now} opened={opened} />;
+}
+
 function OpenedHeadAction({ opened, vault, orderId }: { opened: OpenedReport | null; vault: Hex; orderId: string }) {
   return (
     <Button
       variant="secondary"
-      size="sm"
-      className="max-md:h-11 max-md:w-full"
+      size="lg"
+      className="h-11 max-md:w-full"
       disabled={!opened}
       onClick={() => opened && downloadReport(opened.report, `qredit-report-${vault.slice(0, 8)}-${orderId}.json`)}
     >
@@ -204,17 +240,46 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const ctx = useReportContextQuery(vault, orderId);
   const loaded = ctx.data as Loaded | undefined;
   const order = loaded?.order;
-  const delivered = order?.status === "delivered";
-  const delivery = useDeliveryQuery(vault, orderId, order?.placedBlock ?? 0, order?.deadline ?? new Date(0), Boolean(delivered));
+  const delivered = order ? hasReport(order.status) : false;
+  const delivery = useDeliveryQuery(vault, orderId, order?.placedBlock ?? 0, order?.deadline ?? new Date(0), Boolean(delivered), loaded?.business.version ?? 2);
   const open = useOpenReport();
   const wallet = useWallet((s) => testWalletOf(s.session));
   const kind = useWallet((s) => s.session.kind);
+  const now = useNow();
+  const readiness = useWalletReadiness();
   // The opened report belongs to the wallet that opened it: when the test wallet locks, is forgotten or changes, it is dropped.
   const [held, setHeld] = useState<{ phase: Phase; owner: typeof wallet }>({ phase: { kind: "sealed" }, owner: null });
   const phase: Phase = held.owner === wallet ? held.phase : { kind: "sealed" };
   const setPhase = (next: Phase) => setHeld({ phase: next, owner: wallet });
+  // Unlocking the wallet from this page is a request to open the report, so it opens without a second press.
+  const [lastKind, setLastKind] = useState(kind);
+  const [openAfterUnlock, setOpenAfterUnlock] = useState(false);
+  if (kind !== lastKind) {
+    setLastKind(kind);
+    if (lastKind === "locked" && kind !== "locked" && kind !== "none") setOpenAfterUnlock(true);
+  }
+  const openWith = async (d: Delivery) => {
+    setPhase({ kind: "opening" });
+    // Let the opening state paint before the keys do their work.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    try {
+      setPhase({ kind: "opened", opened: await open(vault, orderId, d) });
+    } catch (e) {
+      setPhase(e instanceof ReportUnreadable ? { kind: "unreadable" } : { kind: "failed" });
+    }
+  };
+  const ready = delivery.data as Delivery | undefined;
+  useEffect(() => {
+    if (!openAfterUnlock || !wallet || !ready || phase.kind !== "sealed") return;
+    void Promise.resolve().then(() => {
+      setOpenAfterUnlock(false);
+      return openWith(ready);
+    });
+  });
 
   if (!loaded || !order) {
+    // A just-placed order: it is on chain and reaches the backend within seconds, so the page waits for it.
+    if (ctx.isError && ctx.error instanceof OrderNotListedYet) return <ReportSkeleton label="Recording your order. This takes a few seconds." />;
     if (ctx.isError) {
       return ctx.error instanceof ApiError && ctx.error.kind === "notFound" ? (
         <EmptyState art="notfound" title="This order does not exist." titleAs="h1" />
@@ -314,16 +379,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
     <CheckCard icon={KeyRound} tone="idle" title="Not opened yet" detail="Opens in this browser only" />
   );
 
-  const onOpen = async () => {
-    setPhase({ kind: "opening" });
-    // Let the opening state paint before the keys do their work.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    try {
-      setPhase({ kind: "opened", opened: await open(vault, orderId, d) });
-    } catch (e) {
-      setPhase(e instanceof ReportUnreadable ? { kind: "unreadable" } : { kind: "failed" });
-    }
-  };
+  const onOpen = () => openWith(d);
 
   let card: ReactNode;
   if (opened) {
@@ -368,8 +424,12 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
     );
   }
 
+  // Only the buyer who placed the order may accept or reject it; order.buyer is an EVM address, like the session's.
+  const isBuyer = wallet !== null && wallet.evm.toLowerCase() === order.buyer.toLowerCase();
+  const canAct = readiness.state === "ready" && isBuyer;
+  const barShown = canAct && order.status === "in_review" && inReview(order, now);
   return (
-    <div className={FRAME}>
+    <div className={cn(FRAME, barShown && "pb-40 md:pb-28")}>
       <Breadcrumb />
       <Head title={title} description={description} icon={opened ? MailOpen : Mail} tone="accent" action={<OpenedHeadAction opened={opened} vault={vault} orderId={orderId} />} />
       <Checks
@@ -379,6 +439,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
           opened: keyCheck,
         }}
       />
+      <ReviewPanel order={order} business={business} now={now} canAct={canAct} opened={opened !== null} />
       {card}
     </div>
   );

@@ -98,6 +98,18 @@ test("import validates the phrase and starts setup", async () => {
   expect(readStored(storage)).not.toBeNull();
 }, 60_000);
 
+test("the recovery phrase is masked until the user asks to see it", async () => {
+  const user = userEvent.setup();
+  renderWithWallet(<ConnectDialog open onOpenChange={vi.fn()} />, { storage: memoryStorage() });
+  await user.click(screen.getByRole("button", { name: /Test wallet in this browser/ }));
+  await user.click(screen.getByRole("button", { name: "Import a recovery phrase" }));
+  const field = screen.getByLabelText("Recovery phrase");
+  expect(field.className).toContain("[-webkit-text-security:disc]");
+  await user.click(screen.getByRole("button", { name: "Show recovery phrase" }));
+  expect(field.className).not.toContain("[-webkit-text-security:disc]");
+  expect(screen.getByRole("button", { name: "Hide recovery phrase" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("a wrong password shows the error under the field and keeps the wallet locked", async () => {
   const user = userEvent.setup();
   const storage = memoryStorage();

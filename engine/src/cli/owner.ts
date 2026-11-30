@@ -7,9 +7,9 @@ import { keystore } from "../keystore.ts";
 import { accountNames, agentKey, ensureAccounts, fundedFirst, loadAccount, SUPPLIER_ACCOUNTS } from "../setup/accounts.ts";
 import { loadSealKeys } from "../agent/seal.ts";
 import { loadBusinesses, vaultInit } from "../setup/businesses.ts";
-import { convertFusd, createVault, ensureWindow, findExistingVault, lend, linkAgent, openWindow, registerBusiness, registerKey, sendQor, TREASURY_WINDOW } from "../setup/chain.ts";
+import { agentLinkIsLive, convertFusd, createVault, ensureWindow, findExistingVault, lend, linkAgent, openWindow, registerBusiness, registerKey, sendQor, TREASURY_WINDOW } from "../setup/chain.ts";
 import { ensureSealSeed, publishCard, registerSealKey } from "../setup/seal.ts";
-import { readDeployments, writeDeployment } from "../setup/deployments.ts";
+import { parseBusinessArgs, readDeployments, readDeploymentsV1, replaceDeployment, vaultsToSkip, writeDeployment } from "../setup/deployments.ts";
 import { RUNTIME_KEY_FIELDS, SUPPLIERS_PATH } from "../runtime-keys.ts";
 import { upsertEnv } from "../setup/env.ts";
 import { initDemoBuyer, placeDemoOrder, readDemoReport } from "../setup/demo-buyer.ts";
@@ -76,8 +76,8 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
     const vaults = Object.values(readDeployments()).map((d) => d.vault);
     console.log("treasury window:", await openWindow(treasury, [FACTORY_ADDRESS, FUSD_ADDRESS, ...vaults], TREASURY_WINDOW));
   },
-  async "business"([sub, which]) {
-    if (sub !== "create" || !which) throw new Error("usage: business create <slug>|all");
+  async "business"(args) {
+    const { which, replace } = parseBusinessArgs(args);
     const cfg = loadEngineConfig();
     if (!cfg.ENGINE_TOKEN) throw new Error("ENGINE_TOKEN is required in engine/.env");
     const treasury = await loadAccount(ks, "treasury");
@@ -89,11 +89,12 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
       const operator = await loadAccount(ks, `${b.slug}-operator`);
       const agent = agentKey(ks, b.slug);
       let d = readDeployments()[b.slug];
-      if (!d) {
+      if (!d || replace) {
         const spenderHex = spender.evm.toLowerCase();
         const ownerPq = cfg.OWNER_ADDRESS.toLowerCase();
         const base = { slug: b.slug, spender: spenderHex, operator: operator.evm.toLowerCase(), agentPubkey: Buffer.from(agent.publicKey).toString("hex"), linkTx: "", windowTx: "" };
-        const existing = await findExistingVault(ownerPq, spenderHex);
+        // Never adopt a retired vault; a replacement also skips the vault it retires, so only a new vault left by an interrupted run counts.
+        const existing = await findExistingVault(ownerPq, spenderHex, undefined, vaultsToSkip(replace, d?.vault));
         let v;
         if (existing) {
           v = existing;
@@ -104,13 +105,16 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
           if (w) console.log(`${b.slug}: treasury window ${w}`);
           const init = vaultInit(b, { spender: spenderHex as `0x${string}`, operator: base.operator as `0x${string}`, ownerPq: ownerPq as `0x${string}`, suppliers }, Math.floor(Date.now() / 1000));
           v = await createVault(treasury, init);
+          if (v.approveTx) console.log(`${b.slug}: bond approval ${v.approveTx}`);
         }
         d = { ...base, vault: v.vault, startBlock: v.startBlock, createTx: v.tx };
-        writeDeployment(d);
+        if (replace) replaceDeployment(d);
+        else writeDeployment(d);
+        if (replace) console.log(`${b.slug}: the previous vault moved to deployments.v2-retired.json`);
         console.log(`${b.slug}: vault ${d.vault} (block ${d.startBlock})`);
       }
       if (!d.linkTx) {
-        d = { ...d, linkTx: await linkAgent(spender, agent, d.vault) };
+        d = { ...d, linkTx: await linkAgent(spender, agent, d.vault, (replace || Boolean(readDeploymentsV1()[b.slug]?.linkTx)) && await agentLinkIsLive(spender.cosmos, agent.publicKey)) };
         writeDeployment(d);
         console.log(`${b.slug}: agent key linked ${d.linkTx}`);
       }
@@ -122,7 +126,7 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
       }
       await registerBusiness(cfg.API_URL, cfg.ENGINE_TOKEN, {
         slug: b.slug, vault: d.vault, name: b.name, tagline: b.tagline, services: b.services,
-        operator: d.operator, spender: d.spender, startBlock: d.startBlock,
+        operator: d.operator, spender: d.spender, startBlock: d.startBlock, version: 2,
       });
       console.log(`${b.slug}: registered with the API`);
     }
@@ -199,7 +203,7 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
 const [cmd, ...args] = process.argv.slice(2);
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.log("usage: owner accounts init|show|register | fund <from> <qor> <fusd> <name...> | convert <name> <fusd> | be-env | suppliers-json | runtime-keys check | business create <slug>|all | lend <slug> <fusd> | windows | seal-keys <slug>|all | demo-buyer init | demo-order <slug> <input> | demo-report <slug> <orderId>");
+  console.log("usage: owner accounts init|show|register | fund <from> <qor> <fusd> <name...> | convert <name> <fusd> | be-env | suppliers-json | runtime-keys check | business create <slug>|all [--replace] | lend <slug> <fusd> | windows | seal-keys <slug>|all | demo-buyer init | demo-order <slug> <input> | demo-report <slug> <orderId>");
   process.exit(1);
 }
 run(args).catch((e) => {

@@ -46,16 +46,17 @@ contract LoanVaultClaimsTest is Base {
     function test_trappedRedirectsOwnerShareToLenders() public {
         vm.warp(block.timestamp + GRACE + PERIOD);
         uint256 id = _buy(1);
-        vm.expectEmit(address(vault));
-        emit LoanVault.Delivered(id, keccak256(abi.encode("envelope", id)), 2.5e18, 0, 2.5e18);
         _deliver(id);
+        vm.expectEmit(address(vault));
+        emit LoanVault.Settled(id, 2.5e18, 0, 2.5e18);
+        _accept(id);
         assertEq(vault.ownerPending(), 0);
     }
 
     function test_ownerCannotClaimWhileTrapped() public {
         _sell(1, 1); // owner earns 1 fUSD while Active
         vm.warp(block.timestamp + GRACE + PERIOD);
-        vm.expectRevert(LoanVault.TrappedNoOwnerClaim.selector);
+        vm.expectRevert(LoanVault.OwnerClaimNotAhead.selector);
         vault.claimOwner();
     }
 
@@ -70,9 +71,10 @@ contract LoanVaultClaimsTest is Base {
         _sell(2, 3); // 3 × 30 = 90
         assertEq(vault.repaid(), 90e18);
         uint256 id = _buy(2);
-        vm.expectEmit(address(vault));
-        emit LoanVault.Delivered(id, keccak256(abi.encode("envelope", id)), 20e18, 20e18, 60e18);
         _deliver(id);
+        vm.expectEmit(address(vault));
+        emit LoanVault.Settled(id, 20e18, 20e18, 60e18);
+        _accept(id);
         assertEq(vault.repaid(), OWED);
         assertEq(uint8(vault.state()), uint8(LoanVault.State.Repaid));
         _sell(2, 1); // after repayment lenders get nothing more
@@ -85,9 +87,9 @@ contract LoanVaultClaimsTest is Base {
         uint256 pool = vault.lenderPool();
         uint256 repaidBefore = vault.repaid();
         uint256 id = _buy(0);
-        _deliver(id);
-        (,,, LoanVault.OrderStatus st,,) = vault.orders(id);
-        assertEq(uint8(st), uint8(LoanVault.OrderStatus.Delivered));
+        _settleNow(id);
+        (,,, LoanVault.OrderStatus st,,,) = vault.orders(id);
+        assertEq(uint8(st), uint8(LoanVault.OrderStatus.Settled));
         assertEq(vault.lenderPool(), pool, "lender part must be 0");
         assertEq(vault.repaid(), repaidBefore);
     }
@@ -103,7 +105,8 @@ contract LoanVaultClaimsTest is Base {
         uint256 opex = vault.opexBalance();
         vm.prank(ownerPq);
         vault.withdrawRemainder();
-        assertEq(fusd.balanceOf(ownerPayout), opex);
+        assertEq(fusd.balanceOf(ownerPayout), opex + BOND, "opex and bond go back");
+        assertEq(vault.bondHeld(), 0);
     }
 
     function test_sumOfLenderClaimsNeverExceedsPool() public {
@@ -112,8 +115,7 @@ contract LoanVaultClaimsTest is Base {
         vault.claimLender();
         vm.prank(lenderB);
         vault.claimLender();
-        (uint256 e, uint256 l, uint256 o, uint256 x, uint256 h) = vault.books();
-        assertEq(e + l + o + x + h, fusd.balanceOf(address(vault)));
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
     }
 
     function test_oddDepositsAndPricesRoundDownSafely() public {
@@ -123,7 +125,7 @@ contract LoanVaultClaimsTest is Base {
         prices[2] = 1_000_000_000_000_000_001;
         _fresh(prices, 33e18, 67e18);
         for (uint256 k; k < 9; k++) {
-            _deliver(_buy(k % 3));
+            _settleNow(_buy(k % 3));
         }
         uint256 delivered = vault.repaid();
         assertGt(delivered, 0);
@@ -135,8 +137,7 @@ contract LoanVaultClaimsTest is Base {
         assertLe(claimed, delivered, "claims exceed lender part");
         assertLe(delivered - claimed, 2, "dust must not exceed the number of lenders");
         assertEq(vault.lenderPool(), delivered - claimed);
-        (uint256 e, uint256 l, uint256 o, uint256 x, uint256 h) = vault.books();
-        assertEq(e + l + o + x + h, fusd.balanceOf(address(vault)));
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
     }
 
     function test_oddDepositsAndPricesAtSixDecimalScale() public {
@@ -155,7 +156,7 @@ contract LoanVaultClaimsTest is Base {
         _freshWith(i, 33e6, 67e6);
         // buyer's 18-decimal balance is plenty for these small prices
         for (uint256 k; k < 30; k++) {
-            _deliver(_buy(k % 3));
+            _settleNow(_buy(k % 3));
         }
         uint256 delivered = vault.repaid();
         assertGt(delivered, 0);
@@ -166,8 +167,7 @@ contract LoanVaultClaimsTest is Base {
         uint256 claimed = vault.lenderClaimed(lenderA) + vault.lenderClaimed(lenderB);
         assertLe(claimed, delivered, "claims exceed lender part");
         assertLe(delivered - claimed, 2, "dust must not exceed the number of lenders");
-        (uint256 e, uint256 l, uint256 o, uint256 x, uint256 h) = vault.books();
-        assertEq(e + l + o + x + h, fusd.balanceOf(address(vault)));
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
     }
 
     function test_claimLenderAndOwnerWorkAfterRepaid() public {
@@ -184,17 +184,20 @@ contract LoanVaultClaimsTest is Base {
         assertEq(fusd.balanceOf(ownerPayout), owner);
     }
 
-    function test_claimOwnerWorksAgainAfterTrappedReturnsToActive() public {
+    function test_ownerClaimNeedsOneInstallmentAhead() public {
         _sell(1, 1); // owner earns 1 fUSD while Active
-        assertEq(vault.ownerPending(), 1e18);
         uint256 t = block.timestamp + GRACE + PERIOD;
         vm.warp(t);
         assertEq(uint8(vault.state()), uint8(LoanVault.State.Trapped));
-        _sell(1, 4); // 4 x 2.5 to lenders in Trapped, 1.5 already repaid -> 11.5 >= 10
+        _sell(1, 4); // 4 x 2.5 to lenders while Trapped: repaid 11.5, 10 due
         assertEq(uint8(vault.state()), uint8(LoanVault.State.Active));
-        assertEq(vault.ownerPending(), 1e18, "pending kept");
+        // On schedule but not ahead: expectedRepaid(now + period) is 20.
+        vm.expectRevert(LoanVault.OwnerClaimNotAhead.selector);
         vault.claimOwner();
-        assertEq(fusd.balanceOf(ownerPayout), 1e18);
+        _sell(1, 6); // 6 x 1.5 to lenders while Active: repaid 20.5
+        assertEq(vault.ownerPending(), 7e18, "1 + 6 x 1 kept while waiting");
+        vault.claimOwner();
+        assertEq(fusd.balanceOf(ownerPayout), 7e18);
     }
 
     function test_buyAndPaySupplierWorkWhileTrapped() public {

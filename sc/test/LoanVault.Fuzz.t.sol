@@ -19,15 +19,14 @@ contract LoanVaultFuzzTest is Base {
         uint256 owner0 = vault.ownerPending();
         uint256 opex0 = vault.opexBalance();
         uint256 owed = OWED - vault.repaid();
-        _deliver(_buy(0));
+        _settleNow(_buy(0));
         uint256 toLenders = vault.lenderPool() - pool0;
         uint256 toOwner = vault.ownerPending() - owner0;
         uint256 toOpex = vault.opexBalance() - opex0;
         assertEq(toLenders + toOwner + toOpex, price, "split must conserve the price");
         assertLe(toLenders, owed, "lender part above what is owed");
         if (trapped) assertEq(toOwner, 0);
-        (uint256 e, uint256 l, uint256 o, uint256 x, uint256 h) = vault.books();
-        assertEq(e + l + o + x + h, fusd.balanceOf(address(vault)));
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
     }
 
     function testFuzz_lenderClaimsNeverExceedProRata(uint256 depositA, uint256 deliveries) public {
@@ -38,7 +37,7 @@ contract LoanVaultFuzzTest is Base {
         prices[1] = 7e18 + 13;
         _fresh(prices, depositA, TARGET - depositA);
         for (uint256 k; k < deliveries; k++) {
-            _deliver(_buy(k % 2));
+            _settleNow(_buy(k % 2));
             uint256 repaid = vault.repaid();
             uint256 a = vault.lenderClaimable(lenderA);
             uint256 b = vault.lenderClaimable(lenderB);
@@ -46,5 +45,42 @@ contract LoanVaultFuzzTest is Base {
             assertLe(b, repaid * (TARGET - depositA) / TARGET, "lender B above pro-rata");
             assertLe(a + b, vault.lenderPool(), "claims above pool");
         }
+    }
+
+    function testFuzz_supplierSpendNeverExceedsOrderPrice(uint256[8] memory amounts, uint8[8] memory picks) public {
+        _activate();
+        uint256[3] memory ids = [_buy(0), _buy(1), _buy(2)];
+        uint256 t = block.timestamp;
+        for (uint256 k; k < 8; k++) {
+            uint256 id = ids[picks[k] % 3];
+            uint256 amount = bound(amounts[k], 1, CAP_A);
+            t += 1 days; // a new day each time, so the daily cap never decides
+            vm.warp(t);
+            vm.prank(spender);
+            try vault.paySupplier(supplierA, amount, id) {} catch {}
+            for (uint256 j; j < 3; j++) {
+                (,,,, uint256 price,,) = vault.orders(ids[j]);
+                assertLe(vault.supplierCost(ids[j]), price, "spend on an order above its price");
+            }
+        }
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
+    }
+
+    function testFuzz_rejectReturnsPriceLessCost(uint256 spend) public {
+        _activate();
+        uint256 id = _buy(1); // 5 fUSD
+        spend = bound(spend, 0, PRICE1);
+        if (spend > 0) {
+            vm.prank(spender);
+            vault.paySupplier(supplierA, spend, id);
+        }
+        _deliver(id);
+        uint256 before = fusd.balanceOf(buyer);
+        uint256 opex = vault.opexBalance();
+        vm.prank(buyer);
+        vault.reject(id);
+        assertEq(fusd.balanceOf(buyer) - before, PRICE1 - spend);
+        assertEq(vault.opexBalance() - opex, spend);
+        assertEq(_booksSum(), fusd.balanceOf(address(vault)));
     }
 }

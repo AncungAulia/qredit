@@ -8,6 +8,7 @@ import { createApp } from "./http/app.ts";
 import { MIGRATIONS_DIR, runMigrations } from "./db/migrate.ts";
 import { createRelayer } from "./services/relayer.ts";
 import { listBusinesses } from "./db/store/index.ts";
+import { v2Spenders, windowItems } from "./services/live-vaults.ts";
 import { syncVault, viemLogSource } from "./services/watcher.ts";
 import { assertWindowOptions, keepWindows, sdkWindowChain, serialPerAccount } from "./services/windows.ts";
 
@@ -21,8 +22,7 @@ const treasury = await accountFrom(parseKeySpec(cfg.TREASURY_KEY));
 const operators = await Promise.all(parseKeyList(cfg.OPERATOR_KEYS).map(accountFrom));
 const client = createPublicClient({ transport: http(cfg.QORE_EVM_URL) });
 
-const vaultSpenders = async () =>
-  new Map((await listBusinesses(db)).map((b) => [b.vault.toLowerCase(), b.spender.toLowerCase()] as const));
+const vaultSpenders = async () => v2Spenders(await listBusinesses(db));
 const relay = createRelayer({
   relayerAddress: relayer.cosmos,
   vaults: vaultSpenders,
@@ -69,7 +69,7 @@ function loop(name: string, everyMs: number, fn: () => Promise<void>) {
 
 const logs = viemLogSource(client);
 loop("watcher", cfg.WATCH_INTERVAL_MS, async () => {
-  for (const b of await listBusinesses(db)) await syncVault(db, logs, b.vault, b.startBlock);
+  for (const b of await listBusinesses(db)) await syncVault(db, logs, b.vault, b.startBlock, b.version);
 });
 
 const windowOptions = { blocks: 17_280, maxTxs: cfg.WINDOW_MAX_TXS, maxValue: cfg.WINDOW_MAX_UQOR, minBlocks: cfg.WINDOW_MIN_BLOCKS };
@@ -77,9 +77,7 @@ assertWindowOptions(windowOptions); // bad window config stops the boot instead 
 const windowChain = serialPerAccount(sdkWindowChain(net));
 loop("windows", cfg.WINDOW_CHECK_INTERVAL_MS, async () => {
   const businesses = await listBusinesses(db);
-  const items = operators
-    .map((account) => ({ account, targets: businesses.filter((b) => b.operator.toLowerCase() === account.evm.toLowerCase()).map((b) => b.vault) }))
-    .filter((i) => i.targets.length > 0);
+  const items = windowItems(operators, businesses);
   for (const r of await keepWindows(items, windowChain, windowOptions)) {
     if (r.action !== "kept") console.log("[windows]", JSON.stringify(r));
   }

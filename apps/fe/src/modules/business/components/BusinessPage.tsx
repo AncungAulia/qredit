@@ -11,16 +11,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/apiClient";
 import type { Business } from "@/lib/schemas";
 import { cn, focusRing } from "@/lib/utils";
-import { useDecisionsQuery, useRulesQuery } from "@/modules/business/api/useBusinessPage";
+import { useDecisionsQuery, useRulesQuery, useUnverifiedQuery } from "@/modules/business/api/useBusinessPage";
 import { countDelivered, useBusinessQuery, useOrdersQuery, useVaultQuery } from "@/modules/market";
+import { rejectionText } from "@/modules/market/lib/trackRecord";
 import { ProvenCard } from "@/modules/proof";
 import { ActivityTable } from "@/modules/business/components/ActivityTable";
 import { BusinessHeader } from "@/modules/business/components/BusinessHeader";
 import { BusinessKpis } from "@/modules/business/components/BusinessKpis";
 import { BusinessSkeleton } from "@/modules/business/components/BusinessSkeleton";
+import { DefaultLoanCard } from "@/modules/business/components/DefaultLoanCard";
+import { LoanEndedNotice } from "@/modules/business/components/LoanEndedNotice";
+import { isEnded } from "@/lib/vaultState";
 import { DecisionLog } from "@/modules/business/components/DecisionLog";
 import { LoanTerms } from "@/modules/business/components/LoanTerms";
-import { Section } from "@/modules/business/components/Section";
+import { Section } from "@/components/shared/Section";
 import { ServicesCard } from "@/modules/business/components/ServicesCard";
 import { VaultRules } from "@/modules/business/components/VaultRules";
 
@@ -52,6 +56,7 @@ function BusinessBody({ business }: { business: Business }) {
   const orders = useOrdersQuery(business.vault);
   const rules = useRulesQuery(business);
   const decisions = useDecisionsQuery(business.vault);
+  const unverified = useUnverifiedQuery(business);
 
   const [lendOpen, setLendOpen] = useState(false);
   const snapshot = vault.data;
@@ -70,6 +75,13 @@ function BusinessBody({ business }: { business: Business }) {
       Buy a report
     </Button>
   );
+  const running = snapshot?.state === "Active" || snapshot?.state === "Trapped";
+  const ended = snapshot ? isEnded(snapshot.state) : false;
+  const disabledBuy = (
+    <Button size="lg" className="h-11 px-5" disabled>
+      Buy a report
+    </Button>
+  );
   const counted = orders.data ? countDelivered(orders.data) : null;
   const delivered = counted
     ? counted.count
@@ -83,7 +95,8 @@ function BusinessBody({ business }: { business: Business }) {
         business={business}
         state={snapshot?.state}
         stateFailed={vaultFailed}
-        action={raising ? lendButton("h-11 px-5") : selling ? buyButton("h-11 px-5") : undefined}
+        unverified={unverified}
+        action={raising ? lendButton("h-11 px-5") : ended ? disabledBuy : selling ? buyButton("h-11 px-5") : undefined}
       />
       {vaultFailed ? (
         <ErrorState
@@ -100,6 +113,8 @@ function BusinessBody({ business }: { business: Business }) {
             delivered={delivered}
             ordersCapped={counted?.capped ?? false}
           />
+          {snapshot && running && <DefaultLoanCard business={business} vault={snapshot} />}
+          {snapshot && ended && <LoanEndedNotice vault={snapshot} />}
         </div>
       ) : (
         <SectionLoading className="h-[118px]" />
@@ -115,7 +130,7 @@ function BusinessBody({ business }: { business: Business }) {
           >
             {snapshot ? (
               <div className="animate-in duration-200 fade-in">
-                <LoanTerms vault={snapshot} />
+                <LoanTerms vault={snapshot} stats={business.stats} />
               </div>
             ) : (
               <SectionLoading className="h-64" />
@@ -126,7 +141,7 @@ function BusinessBody({ business }: { business: Business }) {
         <Section
           id="orders"
           title="Orders"
-          description="The newest orders placed with this business."
+          description={`The newest orders placed with this business. ${rejectionText(business.stats)}.`}
           className="xl:col-start-1"
         >
           <ActivityTable

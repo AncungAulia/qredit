@@ -21,3 +21,52 @@ Testnet `qorechain-diana`. Each row records what was run and the evidence.
 | Contract Auditor | Stays Raising (no orders possible) | |
 | Reverted relayed payment (probe) | `scripts/revert-probe.ts`: counterparty-check vault, Data Indexer paid 200001 against a per-tx cap of 200000, orderId 999999 (no money moves). The backend answered `success:false`, code `execution_failed`. The tx index shows tx code 0 at height 10682063 with events `pqc_verify, pqc_hybrid_verify, ai_anomaly_check, coin_spent, coin_received, transfer, message, tx, abstractaccount_execution_failed`. `relayedPayments` for that vault, order and supplier returned 0 payments, so a reverted execution is not counted | tx `740D1C51219429394723759E9EF819554B89D77DCDE4409A25783C19386E1A6C` |
 | Hosted (Railway): Counterparty Check | Backend, suppliers and agent runner on Railway (`qredit` project), local backend stopped. Order 5 placed from the laptop with `API_URL` set to the hosted API, claimed and delivered by the hosted agent (`generatedBy` google/gemini-3.1-flash-lite, grounding ok); `demo-report` opened the sealed report through the hosted API (grade A). The payment hash is not in the agent log line | approve `0x194160c95b4423c3d091d2f57fcd9b5725db7c1a9285a1b7e46d93efb3fdc343`; buy `0xf2f2c40e4d63e1f9f4dba34e64aada8fdafa3cd1550795ed399993509b56ecc7`; deliver `0x8317cb862db137c97cdedd38e62caa2ad06c4c312a5ccc30b6f3c864fe65a847` |
+
+## Vault v2 rollout
+
+Every business moved to a v2 vault (v2 factory `0xa960E225a56D787F72346d740d39F35ab43814D0`). The v1 vaults stay on chain and in the API as version 1. The API (with migration 003) and the agent runner were redeployed from this branch; the agent log shows it serving the three funded v2 vaults and skipping contract-auditor (Raising).
+
+| Business | v2 vault | Create tx | Bond approval | Agent key link (Cosmos) | Operator window (Cosmos) | Lend |
+|---|---|---|---|---|---|---|
+| counterparty-check | `0x49a2e287ce1b4dff363b6c88fdb13fada113e2cb` | `0x3bec8327cec04838a3c820ed25f5548f49098c1dfb8cf0265f62670ed65a7d3f` | `0x3d0b3e65ff2bbfd92219b2b2f4b3d66109fad685cfdf64705ba7ae225239df02` | `0923EC514FFD9DBD0AD01B1F8B0CB6121BFD5056699687AC8E7B8415B31C1657` | `260F435B201BE3EB8FE812F2B9B2CAA2B0E1B0E82E8C3B41AAA77EB2D8553406` | 50 fUSD, deposit `0xaf43b408072faf1318b98d5fe1a159ea44be266f06b56f4cfff1fed776f6a970` |
+| sanctions-screen | `0xc7bfc686cd61ab27ff27ac5370b36fcf434117d5` | `0x41a40ed390f060da07c14c397df75c00fc4bb2ddb75bb13fcb789b273dd2cbd4` | `0x7213dc68088e08cf9bd284624b85f2de778b6277bbdff446601847e761962a47` | `88623CDA6309683B5FA4D00C81F418B0D99D243E6D95ADACB1D334A02B8D83D8` | `366385EAE8E1A0ACCF02BFB68D7D0F98A5B4F8ED3506D1B81E57C559F466B5C2` | 2 fUSD, deposit `0xd54a3640c706e54c758423b848b1b1675f0f826f63a7487a4d2997639245f674` |
+| due-diligence | `0x82fe93f9c16df308fa29c465ba5c0336268df5ab` | `0xb4fefb9ee67e8bc0f07c1a402665d1b019879642c00cf1e83977f137d49a0810` | `0xf764618867b3336376b84193055faa2f855c36953c74acb52499237e7a435437` | `2BC8B9DA0BA7949869A35DED69FFA768E19958DAF80D8441D125E4E7C9E6A4C9` | `FCDC1296C2405F3CDBDE71E803DB76524C50C66F401009C7B91624AAA993C5EC` | 20 fUSD, deposit `0xbd4208f2d6f9f67e0c6653033b930cf722431876b7845f445d0760b4d14372e6` |
+| contract-auditor | `0x96d94acba425abf644849065d4cbe0afb1f8b29d` | `0x49b1aca19a62d4dc564a0df31f91202993917c4e417950395404a1bf8c79b8f9` | `0x990aaaf8debf12946ec89ba77eba2a49889dd8117eadddeb02a9f76d80cee552` | `742989686038207BCD705CEEC42AC31527DEBC51639901893B9D7601BEE1C900` | `3A6ABE25BD625BAA9F74806C926EB53497D243A01C7640B93AA2587874997989` | none (stays raising) |
+
+## Vault v2 smoke run (qorechain-diana)
+
+Factory `0xa960E225a56D787F72346d740d39F35ab43814D0`; smoke vault `0x275c96bd8d99c52cbab324f6cec9506b04df5427` (block 10774016). Script: `engine/scripts/smoke-v2.ts`; raw record: `engine/smoke-v2.json`. Read back after the run: state Defaulted, `swept` 1.34 fUSD, all books zero and the vault's fUSD balance 0 (the sweep was claimed).
+
+| Step | Result | Tx |
+|---|---|---|
+| Create (bond 0.1 fUSD pulled by the factory) | PASS | `0x64f19b889434e0cdaf66515d8c8b77ff9504bc07d62cd29860fc76c3b5f446f4`, `0xfe32605549f766e9059c4a48afbfb75ec9ef0fb3db5f4b81ce5b84347415a922` |
+| Raise 1 fUSD (activates) | PASS | `0x41c293cb435774155ccdf09b742e868f34a3750ebe6d1f664ce29403f14405b2` |
+| Buy orders 1 to 3 | PASS | `0x4fef4c61615107f734b38cb9226607c8760f7a16eb4a5e086bfe912d41da97e7`, `0xf6919da1252eaf21944599ba7aa06c62a3fedcfd72eebaac45e981e737a8ba3a`, `0x94866c75944b6cf95129df7bd6981d78d0e7c3aed8712840a153e2f49ab29c9a` |
+| Deliver orders 1 to 3 (review opens, escrow kept) | PASS | `0x64efd5df91d9e25887197042288c3777685242f3c5ba67bef09f450cd9a5d75f`, `0x589195709e14e44c2025da7bf9b91f5e8838c2c9a588239125824b6676a42b54`, `0x1acda12ee9b0cf76a95d3ab871e5bc209cb138c992299196c29acbcff2f17e8d` |
+| Buyer accepts order 1 (split) | PASS | `0xd42fc5c57159f50a58c6a062649e85e3883e949f97a4610a68d07224e04e7e71` |
+| Buyer rejects order 2 (refund, no supplier cost) | PASS | `0x479e840157b7fcce1b8e7fa5a780abac7df4900b6f80a7fafe1cff81f82aa49b` |
+| Anyone settles order 3 after its review | PASS | `0x4d5a04e17bc2611e9ab14e43652bf6f400f5378be87a48bbb9cd30de1e2114ae` |
+| Anyone triggers the default (three installments behind) | PASS | `0xde9a2d4c98e56e72b71bf1fde9c2e337728ba4b1ce264bd6431254ab4c2b1936` |
+| Lender claims the sweep (1.34 fUSD swept) | PASS | `0x100dd24bf0041dc3f882b1e1f6c954ad534fbf7357622010c5d6b39bc8a9a5c2` |
+| Buy from the owner's address | Refused in a dry run: `BuyerNotAllowed` | none (eth_call) |
+| Settle before the review ends | Refused in a dry run: `ReviewOpen` | none (eth_call) |
+| Owner claim while not ahead | Refused in a dry run: `OwnerClaimNotAhead` | none (eth_call) |
+| Close signed by a non-owner | Refused in a dry run: `BadPqcSignature` | none (eth_call) |
+| Buy after the default | Refused in a dry run: `Ended` | none (eth_call) |
+
+## Attack recording on the live vault
+
+`bun --env-file=.env scripts/record-attacks.ts send` against counterparty-check `0x6157eb176d09b265bafe5320e483e7ebc27050d9` (chain 9800). Each attack was simulated first and sent only when the simulation gave the expected error; every transaction below was mined with status 0 (reverted). The full record is `engine/attacks-v2.json`.
+
+| Attack | Refusal | Transaction |
+|---|---|---|
+| Operator key calls paySupplier | `NotSpender` | `0x6f1ab12b134d9820ffc19973d831b65b0d79b8be899cfc61d7b5b9e7bc4a28c8` |
+| Classical (ECDSA-style) signature on a policy order | `BadPqcSignature` | `0x8ed82ff808d27c64e4a5eb2564a853f7b981406c466975fb49ce311bb2b271d3` |
+| Close order without the owner's key | `BadPqcSignature` | `0x61eb6453c254e89982cc130de4c42cd5a460ea503f43373fb606da50b2f806ce` |
+| Owner claim while behind schedule (retired, Trapped vault `0x49a2e287ce1b4dff363b6c88fdb13fada113e2cb`) | `OwnerClaimNotAhead` | `0x22568ccfa1062e6b6707f58229b07390787ebcc4f1aa2a70f4bdfd150ccc0be0` |
+| The agent address buys from its own vault | `BuyerNotAllowed` | `0x5517c713ed8793962412d3668a4322ab6f29422f3472f4d128d6a9d172ee6df5` |
+| Settle while the buyer's review is open (order 2) | `ReviewOpen` | `0x3acc2a2808fc1a12958fd01823c7f6506c8d8d0dff392bb3c4fce83f79dc570c` |
+| The owner's applied LowerDailyCap order sent again | `BadNonce` | `0xa78022b561e4d7f9c3f89d28b7e5411eea31cd4131063e4bee19b63fe57b86cc` |
+| Operator key sends to the fUSD contract | refused by the chain before a block: "the window does not list 0x97143B771D34ddb9130b807b135Ae675A5a963CA as an allowed recipient" | none |
+
+The first send stopped before any transaction because the operator held 0.022 QOR; the treasury sent it 1 QOR (`6511DC4D8488FB352853BAFF4196A8CD7033A39795DEE9231F4A8050F82387D9`) and the rerun recorded all eight.

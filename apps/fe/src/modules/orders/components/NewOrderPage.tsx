@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/shared/PageStates";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/apiClient";
+import { isLiveVault } from "@/lib/schemas";
 import { cn, focusRing } from "@/lib/utils";
 import { useBusinessQuery } from "@/modules/market";
 import { OrderForm } from "@/modules/orders/components/OrderForm";
@@ -43,7 +44,7 @@ export function NewOrderPage({ slug }: { slug: string }) {
   const query = useBusinessQuery(slug);
   const business = query.data;
 
-  if (business) {
+  if (business && isLiveVault(business)) {
     return (
       <div className="flex flex-1 flex-col gap-6 md:gap-8">
         <Breadcrumb slug={business.slug} name={business.name} />
@@ -57,8 +58,8 @@ export function NewOrderPage({ slug }: { slug: string }) {
       </div>
     );
   }
-  if (query.isError) {
-    return query.error instanceof ApiError && query.error.kind === "notFound" ? (
+  if (business || query.isError) {
+    return business || (query.error instanceof ApiError && query.error.kind === "notFound") ? (
       <EmptyState art="notfound" title="This business does not exist." titleAs="h1" />
     ) : (
       <ErrorState

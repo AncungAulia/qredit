@@ -22,7 +22,7 @@ vi.mock("@/modules/wallet/components/RequireReadyWallet", () => ({
 const market = vi.hoisted(() => ({ data: [] as unknown[] | undefined, isError: false }));
 vi.mock("@/modules/market", async (orig) => ({
   ...(await orig<object>()),
-  useMarketQuery: () => ({ ...market, refetch: vi.fn() }),
+  useBusinessesQuery: () => ({ ...market, refetch: vi.fn() }),
 }));
 
 const orders = vi.hoisted(() => ({
@@ -55,7 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   wallet.session = { kind: "test", evm: ME, address: "qor1x" };
   wallet.hydrated = true;
-  market.data = [{ business }];
+  market.data = [business];
   market.isError = false;
   orders.data = undefined;
   orders.isError = false;
@@ -127,8 +127,10 @@ test("each order shows its status, price and the action it allows, and the figur
   const [r21, r19, r17, r15, r14] = rows.map((r) => within(r));
 
   expect(r21.getByText("Delivered")).toBeInTheDocument();
-  expect(r21.getByRole("link", { name: "Open report" })).toHaveAttribute("href", `/inbox/${business.vault}/21`);
-  expect(r21.getByText(/Order 21, 2 minutes ago/)).toBeInTheDocument();
+  // The whole row opens the order through its one link; a delivered row has no separate button.
+  expect(r21.getByRole("link", { name: "Counterparty risk grade" })).toHaveAttribute("href", `/inbox/${business.vault}/21`);
+  expect(r21.queryByRole("button")).not.toBeInTheDocument();
+  expect(r21.getByText(/Order 21 \| 2 minutes ago/)).toBeInTheDocument();
   expect(r21.getByText("0.25 fUSD")).toBeInTheDocument();
 
   expect(r19.getByText("Pending")).toBeInTheDocument();

@@ -154,8 +154,9 @@ describe("checks", () => {
     expect(judgeOperatorWindow({ found: false, live: false, allowedTargets: [] }, VAULT)).toMatchObject({ status: "unknown" });
   });
   test("books equal the fUSD balance", () => {
-    expect(judgeBooks([1n, 2n, 3n, 4n, 5n], 15n).status).toBe("proven");
-    expect(judgeBooks([1n, 2n, 3n, 4n, 5n], 16n).status).toBe("failed");
+    expect(judgeBooks([1n, 2n, 3n, 4n, 0n, 5n], 15n)).toMatchObject({ status: "proven", detail: "Escrow, lender pool, owner share, operating funds, held funds and the owner's bond add up to the balance." });
+    expect(judgeBooks([1n, 2n, 3n, 4n, 0n, 5n], 16n)).toMatchObject({ status: "proven", detail: expect.stringContaining("surplus") });
+    expect(judgeBooks([1n, 2n, 3n, 4n, 0n, 5n], 14n).status).toBe("failed");
   });
   const factoryOf = (status: "proven" | "failed" | "unknown") => ({ id: "factory" as const, status, detail: "" });
   test("widening: proven while a loan runs, not applicable once repaid", () => {

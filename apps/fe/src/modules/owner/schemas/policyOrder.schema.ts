@@ -12,6 +12,8 @@ export const POLICY_KINDS = [
   "AddSupplier",
   "RaiseSupplierCap",
   "RaiseDailyCap",
+  "Close",
+  "RotateAgent",
 ] as const;
 export type PolicyKind = (typeof POLICY_KINDS)[number];
 
@@ -22,6 +24,8 @@ export const EXPIRY_MAX = 1440;
 type KindInfo = {
   label: string;
   description: string;
+  /** One short line under the label in the picker. */
+  summary: string;
   /** The order names one supplier. */
   target: boolean;
   /** The order carries an amount in fUSD. */
@@ -29,12 +33,19 @@ type KindInfo = {
   valueLabel: string;
   /** The vault refuses these until the loan is repaid. */
   widening: boolean;
+  /** The order names a second address: the new operator key (RotateAgent). */
+  operator?: boolean;
+  /** The label of the first address field; "Supplier address" when unset. */
+  targetLabel?: string;
+  /** Applying it cannot be undone. */
+  irreversible?: boolean;
 };
 
 /** What each kind means for the owner. `target` and `value` follow what `applyOrder` reads for that kind. */
 export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   Pause: {
     label: "Pause the agent",
+    summary: "Stops new payments to suppliers",
     description: "Stops new payments to suppliers. Open orders can still be delivered or reclaimed.",
     target: false,
     value: false,
@@ -43,6 +54,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   Unpause: {
     label: "Resume the agent",
+    summary: "Allows payments to suppliers again",
     description: "Lets the agent pay suppliers again after a pause.",
     target: false,
     value: false,
@@ -51,6 +63,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   LowerDailyCap: {
     label: "Lower the daily spending cap",
+    summary: "Reduces the daily spending cap",
     description: "The agent may spend less each day.",
     target: false,
     value: true,
@@ -59,6 +72,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   LowerSupplierCap: {
     label: "Lower a supplier limit",
+    summary: "Reduces the limit per payment",
     description: "One supplier may be paid less for each payment.",
     target: true,
     value: true,
@@ -67,6 +81,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RemoveSupplier: {
     label: "Remove a supplier",
+    summary: "Removes a supplier from the list",
     description: "The agent can no longer pay this supplier.",
     target: true,
     value: false,
@@ -75,6 +90,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RaiseDailyCap: {
     label: "Raise the daily spending cap",
+    summary: "Increases the daily spending cap",
     description: "The agent may spend more each day.",
     target: false,
     value: true,
@@ -83,6 +99,7 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   RaiseSupplierCap: {
     label: "Raise a supplier limit",
+    summary: "Increases the limit per payment",
     description: "One supplier may be paid more for each payment.",
     target: true,
     value: true,
@@ -91,11 +108,34 @@ export const KIND_INFO: Record<PolicyKind, KindInfo> = {
   },
   AddSupplier: {
     label: "Add a supplier",
+    summary: "Adds a supplier to the list",
     description: "The agent may pay a new supplier, up to the limit you set.",
     target: true,
     value: true,
     valueLabel: "Limit for each payment",
     widening: true,
+  },
+  Close: {
+    label: "Close the business",
+    summary: "Ends the loan permanently",
+    description:
+      "Stops selling for good. The vault's cash, your unclaimed share and your bond go to lenders. Cannot be undone.",
+    target: false,
+    value: false,
+    valueLabel: "",
+    widening: false,
+    irreversible: true,
+  },
+  RotateAgent: {
+    label: "Rotate the agent keys",
+    summary: "Replaces a lost or exposed key",
+    description: "Replace the spender and operator keys if one is lost or leaked. Allowed during the loan.",
+    target: true,
+    targetLabel: "New spending key",
+    operator: true,
+    value: false,
+    valueLabel: "",
+    widening: false,
   },
 };
 
@@ -106,15 +146,18 @@ export const KIND_LIST: PolicyKind[] = [
   "LowerDailyCap",
   "LowerSupplierCap",
   "RemoveSupplier",
+  "RotateAgent",
+  "Close",
   "RaiseDailyCap",
   "RaiseSupplierCap",
   "AddSupplier",
 ];
 
 export const ADDRESS_ERROR = "This is not a valid address. Enter one that starts with qor1 or 0x.";
+export const ZERO_KEY_ERROR = "The zero address cannot be an agent key.";
 export const EXPIRY_ERROR = `Enter a whole number of minutes from ${EXPIRY_MIN} to ${EXPIRY_MAX.toLocaleString("en-US")}.`;
 
-/** The address of a supplier as 0x text, from a 0x or qor1 address; null when it is neither. */
+/** An address as 0x text, from a 0x or qor1 address; null when it is neither. */
 export function supplierAddress(text: string): `0x${string}` | null {
   const t = text.trim();
   if (/^0x[0-9a-fA-F]{40}$/.test(t)) return t.toLowerCase() as `0x${string}`;
@@ -134,6 +177,7 @@ export const policyOrderSchema = z
     kind: z.enum(POLICY_KINDS),
     target: z.string(),
     value: z.string(),
+    operator: z.string(),
     expiryMinutes: z.string(),
   })
   .superRefine((v, ctx) => {
@@ -142,6 +186,12 @@ export const policyOrderSchema = z
     if (info.target) {
       if (v.target.trim() === "") issue("target", "Enter the address of the supplier.");
       else if (supplierAddress(v.target) === null) issue("target", ADDRESS_ERROR);
+      else if (info.operator && supplierAddress(v.target) === ZERO_ADDRESS) issue("target", ZERO_KEY_ERROR);
+    }
+    if (info.operator) {
+      if (v.operator.trim() === "") issue("operator", "Enter the address of the new operator key.");
+      else if (supplierAddress(v.operator) === null) issue("operator", ADDRESS_ERROR);
+      else if (supplierAddress(v.operator) === ZERO_ADDRESS) issue("operator", ZERO_KEY_ERROR);
     }
     if (info.value) {
       if (v.value.trim() === "") issue("value", "Enter an amount.");
@@ -167,7 +217,7 @@ export function orderInput(values: PolicyOrderValues): OrderInput {
   return {
     kind: POLICY_KINDS.indexOf(values.kind),
     target: (info.target ? supplierAddress(values.target) : null) ?? ZERO_ADDRESS,
-    value: info.value ? (amountUnits(values.value) ?? 0n) : 0n,
+    value: info.operator ? BigInt(supplierAddress(values.operator) ?? ZERO_ADDRESS) : info.value ? (amountUnits(values.value) ?? 0n) : 0n,
     expiryMinutes: Number(values.expiryMinutes),
   };
 }

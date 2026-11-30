@@ -34,6 +34,9 @@ export async function readFactoryVaults(): Promise<string[]> {
   return all.map((v) => v.toLowerCase());
 }
 
+/** The newest block, shown as the point the checks were read at. */
+export const readBlockNumber = async (): Promise<number> => Number(await publicClient.getBlockNumber());
+
 export type ProofReads = {
   codeHash: () => Promise<string>;
   vaults: () => Promise<string[]>;

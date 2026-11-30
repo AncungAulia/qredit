@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, focusRing } from "@/lib/utils";
 import { AttackList } from "@/modules/proof/components/AttackList";
-import { ClaimList } from "@/modules/proof/components/ClaimList";
+import { ProofIndex } from "@/modules/proof/components/ProofIndex";
 
 export type ProofTab = "claims" | "attacks";
 
@@ -55,7 +55,7 @@ export function ProofPage({ tab }: { tab: ProofTab }) {
         </TabsList>
       </div>
       <TabsContent value="claims" className="flex flex-col">
-        <ClaimList />
+        <ProofIndex />
       </TabsContent>
       <TabsContent value="attacks" className="flex flex-col">
         <AttackList />

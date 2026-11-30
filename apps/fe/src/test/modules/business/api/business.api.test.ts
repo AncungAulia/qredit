@@ -1,11 +1,13 @@
-import { encodeFunctionData } from "viem";
+import { encodeErrorResult, encodeFunctionData } from "viem";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VAULT_FACTORY_ABI } from "@qredit/qore";
+import { LOAN_VAULT_ABI } from "@qredit/qore/abis";
 
 const chain = vi.hoisted(() => ({
   getLogs: vi.fn(),
   getTransaction: vi.fn(),
   readContract: vi.fn(),
+  call: vi.fn(),
 }));
 vi.mock("@/lib/chain", () => ({
   publicClient: chain,
@@ -19,6 +21,8 @@ vi.mock("@/lib/apiClient", async (orig) => ({
 import {
   getDecisions,
   readCreationSuppliers,
+  readDefaultBooks,
+  simulateTriggerDefault,
   readVaultRules,
 } from "@/modules/business/api/business.api";
 
@@ -29,7 +33,6 @@ const NOON = Date.UTC(2026, 10, 25, 12) / 1000;
 const TODAY = Math.floor(NOON / 86400);
 
 const init = {
-  token: S1,
   spender: S1,
   operator: S1,
   ownerPq: S1,
@@ -39,7 +42,7 @@ const init = {
   ownerBps: 2000,
   dailyCap: 2_000_000n,
   orderTtl: 3600n,
-  loan: { target: 1n, totalOwed: 1n, raiseDeadline: 1n, period: 1n, grace: 1n, installment: 1n },
+  loan: { target: 1n, totalOwed: 1n, raiseDeadline: 1n, period: 1n, grace: 1n, installment: 1n, maturity: 1n, maturityGrace: 0n, defaultAfterMissed: 3 },
   suppliers: [S1, S2],
   supplierCaps: [100_000n, 200_000n],
   servicePrices: [250_000n],
@@ -106,7 +109,7 @@ test("given supplier addresses skip the creation lookup", async () => {
 
 test("a creation that cannot be found rejects", async () => {
   chain.getLogs.mockResolvedValue([]);
-  await expect(readCreationSuppliers({ vault: VAULT, startBlock: 100 })).rejects.toThrow();
+  await expect(readCreationSuppliers({ vault: "0xaaaa", startBlock: 100 })).rejects.toThrow();
 });
 
 test("decisions parse suppliers and cost sent as text", async () => {
@@ -135,7 +138,21 @@ test("a vault not created by a direct create call is an error, never a guess", a
   chain.getTransaction.mockResolvedValue({
     input: encodeFunctionData({ abi: VAULT_FACTORY_ABI, functionName: "vaultAt", args: [0n] }),
   });
-  await expect(readCreationSuppliers({ vault: VAULT, startBlock: 100 } as never)).rejects.toThrow(
+  await expect(readCreationSuppliers({ vault: "0xbbbb", startBlock: 100 } as never)).rejects.toThrow(
     "The vault was not created by a direct factory call.",
   );
+});
+
+test("the default dry run sends nothing and says why the vault refuses", async () => {
+  chain.call.mockResolvedValueOnce({ data: "0x" });
+  expect(await simulateTriggerDefault("0x1")).toEqual({ ok: true });
+  const data = encodeErrorResult({ abi: LOAN_VAULT_ABI, errorName: "NotDefaultable" } as never);
+  chain.call.mockRejectedValueOnce(Object.assign(new Error("execution reverted"), { cause: { data } }));
+  expect(await simulateTriggerDefault("0x1")).toEqual({ ok: false, reason: "The loan is not far enough behind its schedule or past its maturity to be defaulted." });
+  expect(chain.call).toHaveBeenCalledWith(expect.objectContaining({ to: "0x1", data: expect.stringMatching(/^0x/) }));
+});
+
+test("the books for the default dialog are the cash, the owner share and the bond", async () => {
+  chain.readContract.mockResolvedValueOnce([1n, 2n, 3n, 4n, 5n, 6n]);
+  expect(await readDefaultBooks("0x1")).toEqual({ opex: 4n, ownerOwed: 3n, bond: 6n });
 });

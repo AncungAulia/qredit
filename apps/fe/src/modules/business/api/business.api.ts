@@ -1,10 +1,13 @@
-import { FACTORY_ADDRESS } from "@qredit/qore/abi";
-import { VAULT_FACTORY_ABI } from "@qredit/qore/abis";
-import { decodeFunctionData, getAbiItem } from "viem";
+import { encodeFunctionData } from "viem";
 import { z } from "zod";
+import { LOAN_VAULT_ABI } from "@qredit/qore/abis";
+import { revertSentence } from "@/components/shared/vaultErrors";
 import { api, parseResponse } from "@/lib/apiClient";
 import { publicClient, readVault } from "@/lib/chain";
+import { readCreationSuppliers } from "@/lib/creationSuppliers";
 import { decisionSchema, type Business, type Decision } from "@/lib/schemas";
+import { act } from "@/modules/wallet/act";
+import type { WalletSession } from "@/modules/wallet/session";
 
 type Hex = `0x${string}`;
 type VaultRef = Pick<Business, "vault" | "startBlock">;
@@ -18,30 +21,9 @@ export type VaultRules = {
   orderTtlSeconds: number;
 };
 
-const VAULT_CREATED = getAbiItem({ abi: VAULT_FACTORY_ABI, name: "VaultCreated" });
 const DAY_SECONDS = 86_400;
 
-/**
- * The suppliers a vault was created with, decoded from the creation call. The creation never changes, so
- * callers can cache this for good. Later changes (a removed supplier, a lower cap) are read from the vault.
- */
-export async function readCreationSuppliers(b: VaultRef): Promise<Hex[]> {
-  const block = BigInt(b.startBlock);
-  const logs = await publicClient.getLogs({
-    address: FACTORY_ADDRESS,
-    event: VAULT_CREATED,
-    args: { vault: b.vault },
-    fromBlock: block,
-    toBlock: block,
-  });
-  const log = logs[0];
-  if (!log?.transactionHash) throw new Error("The vault creation could not be found on chain.");
-  const tx = await publicClient.getTransaction({ hash: log.transactionHash });
-  const call = decodeFunctionData({ abi: VAULT_FACTORY_ABI, data: tx.input });
-  if (call.functionName !== "create")
-    throw new Error("The vault was not created by a direct factory call.");
-  return call.args[0].suppliers.map((s) => s.toLowerCase() as Hex);
-}
+export { readCreationSuppliers } from "@/lib/creationSuppliers";
 
 /**
  * The spending rules of a vault as they stand now. Pass the creation suppliers when they are already known;
@@ -80,4 +62,28 @@ export async function readVaultRules(b: VaultRef, creationSuppliers?: Hex[]): Pr
 export async function getDecisions(vault: Hex, limit = 50): Promise<Decision[]> {
   const { data } = await api.get("/v1/decisions", { params: { vault, limit } });
   return parseResponse(z.array(decisionSchema), data);
+}
+
+const TRIGGER_DEFAULT = encodeFunctionData({ abi: LOAN_VAULT_ABI, functionName: "triggerDefault" });
+
+/** A dry run of `triggerDefault`: no transaction is sent. The vault decides, so the page never guesses from the schedule. */
+export async function simulateTriggerDefault(vault: Hex, from?: Hex): Promise<{ ok: true } | { ok: false; reason: string }> {
+  try {
+    await publicClient.call({ account: from, to: vault, data: TRIGGER_DEFAULT });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: revertSentence(e) };
+  }
+}
+
+/** Ends a loan that is far enough behind or past maturity. Anyone may send it; the test wallet pays the fee. */
+export const triggerDefault = (session: WalletSession, vault: Hex): Promise<Hex> =>
+  act(session, [vault], (signer) => signer.send(vault, TRIGGER_DEFAULT));
+
+export type DefaultBooks = { opex: bigint; ownerOwed: bigint; bond: bigint };
+
+/** What a default moves to lenders besides the sale proceeds: the vault's cash, the owner's unclaimed share and the bond. */
+export async function readDefaultBooks(vault: Hex): Promise<DefaultBooks> {
+  const [, , ownerOwed, opex, , bond] = await readVault(vault, "books");
+  return { opex, ownerOwed, bond };
 }

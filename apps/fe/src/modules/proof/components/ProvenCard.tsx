@@ -51,13 +51,13 @@ export function ProvenCard({ business }: { business: Business }) {
         </div>
       )}
       <Link
-        href="/proof"
+        href={`/proof/${business.slug}`}
         className={cn(
           "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-text-primary hover:underline pointer-coarse:min-h-11",
           focusRing,
         )}
       >
-        See every check
+        All proofs
         <ArrowRight className="size-4" aria-hidden />
       </Link>
     </div>
