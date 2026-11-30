@@ -54,5 +54,5 @@ test("no file imports a heavy @qredit/qore subpath or a post-quantum package sta
 
 test("the signature check loads the signing code only when it runs", () => {
   const text = readFileSync(join(__dirname, "../../../modules/inbox/api/reportSignature.ts"), "utf8");
-  expect(text).toMatch(/await import\("@qredit\/qore\/signed"\)/);
+  expect(text).toMatch(/\(\) => import\("@qredit\/qore\/signed"\)/);
 });

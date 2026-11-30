@@ -16,7 +16,7 @@ const getBusinesses = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/market/api/market.api", () => ({ getBusinesses }));
 
 import { env } from "@/lib/env";
-import { checkReportSignature, TX_READ_LIMIT_MS } from "@/modules/inbox/api/reportSignature";
+import { checkReportSignature, loadWithLimit, LOAD_LIMIT_MS, TX_READ_LIMIT_MS } from "@/modules/inbox/api/reportSignature";
 import { parseReport } from "@/modules/inbox/schemas/report.schema";
 
 const VAULT = "0x37bbb37dd96a973a22ca64bc809a8bc4d54b03d4" as const;
@@ -194,5 +194,49 @@ describe("only a failed read is unchecked", () => {
     const result = check(signed(REPORT));
     await vi.advanceTimersByTimeAsync(8_001);
     expect(await result).toBe("unchecked");
+  });
+});
+
+describe("loading the signing code", () => {
+  const unhandled = vi.fn();
+  beforeEach(() => {
+    unhandled.mockReset();
+    process.on("unhandledRejection", unhandled);
+    vi.useFakeTimers();
+  });
+  afterEach(() => void process.off("unhandledRejection", unhandled));
+  /** Lets Node report a rejection that nothing handled. */
+  const settle = async () => {
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+
+  test("a load that never ends stops after 15 seconds", async () => {
+    expect(LOAD_LIMIT_MS).toBe(15_000);
+    const outcome = loadWithLimit(() => new Promise(() => {})).catch((e: Error) => e.message);
+    const ended = vi.fn();
+    void outcome.then(ended);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(await outcome).toMatch(/took too long/);
+  });
+
+  test.each(["ends", "fails"])("a load that %s after the limit is ignored and leaves no unhandled rejection", async (how) => {
+    let end!: () => void;
+    const load = () => new Promise<string>((ok, no) => (end = () => (how === "ends" ? ok("late") : no(new Error("late")))));
+    const outcome = loadWithLimit(load).then(() => "used", () => "refused");
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    end();
+    expect(await outcome).toBe("refused");
+    await settle();
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  test("every call loads again, so a failed load can be tried again", async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("code");
+    await expect(loadWithLimit(load)).rejects.toThrow("offline");
+    expect(await loadWithLimit(load)).toBe("code");
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });
