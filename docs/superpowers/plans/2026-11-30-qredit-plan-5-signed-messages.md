@@ -136,9 +136,26 @@ The report page adds a fourth check to the existing three:
 | `invalid` | The signature does not match | The report cannot be trusted | **Hidden.** Accept stays disabled; Reject stays available |
 | Could not be checked | Signature not checked | The chain did not respond, with **Try again** | Shown, with a warning that it has not been checked |
 
-`auth` is a known field, so it never appears as a report row. The four checks form one column on a phone, and two or four columns on wider screens.
+Until there is a result, the fourth check has a neutral state, because the signature is inside the sealed report:
 
-**Tests:** each result and what it shows; no signature text in the rows; the signer comes from the delivery transaction, even after a key rotation; Accept and Reject in each state; older v1 and v2 reports still open.
+| Page state | Title | Detail |
+|---|---|---|
+| Sealed or opening | Signature not checked yet | Checked after the report is opened |
+| The envelope does not match the delivery | Signature not checked | The report was not opened |
+
+When the signature is invalid:
+- A "This report is hidden" panel replaces the report, and Download is removed. No part of the report's content is rendered.
+- An order that is settled if the buyer does nothing must not hide that. While it is in review, the review bar says "Reject this report", shows the time left and the refund, and warns that a report counts as accepted if nothing is done. The panel's advice to reject appears only while the order can still be rejected.
+
+Rules for the check:
+- Parse the report before checking its signature. A report that fails to parse keeps its current handling.
+- An error while computing the digest counts as `invalid`. Only a failed read of the on-chain key or of the delivery transaction gives "Signature not checked".
+- A deeply nested report must not crash the page.
+- Accept stays disabled while the check is still running.
+
+`auth` is a known field, so it never appears as a report row. The four checks form one column on a phone and two rows of two on wider screens. The **Try again** button has a touch area of at least 44 px on a phone. The design is in the Report frames of `design/qredit.pen`.
+
+**Tests:** the waiting states; a digest error and a deeply nested report; each result and what it shows; no signature text in the rows; the signer comes from the delivery transaction, even after a key rotation; Accept and Reject in each state; older v1 and v2 reports still open.
 
 ### Task 4: agent
 
