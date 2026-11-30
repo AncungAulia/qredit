@@ -4,12 +4,13 @@ import {
 import { resolveRecipient } from "@qorechain/qoreseal/network";
 import { z } from "zod";
 import { hexToQor } from "./address.ts";
+import { authSchema } from "./auth-shape.ts";
 
 import { MAX_INPUT, REPORT_PURPOSE, REQUEST_PURPOSE, ReportUnreadable } from "./seal-shared.ts";
 
 export { MAX_INPUT, REPORT_PURPOSE, REQUEST_PURPOSE, ReportUnreadable };
 
-export const requestSchema = z.object({ v: z.literal(1), serviceId: z.number().int().nonnegative(), input: z.string().min(1).max(MAX_INPUT) }).strict();
+export const requestSchema = z.object({ v: z.literal(1), serviceId: z.number().int().nonnegative(), input: z.string().min(1).max(MAX_INPUT), auth: authSchema.optional() }).strict();
 export type RequestBody = z.infer<typeof requestSchema>;
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
