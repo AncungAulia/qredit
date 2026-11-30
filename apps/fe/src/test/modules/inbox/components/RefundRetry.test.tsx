@@ -59,7 +59,10 @@ test.each(["readable", "hidden"] as const)("the notice stays while the refund of
   expect(retry()).toHaveFocus();
   await end(200_000n);
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-  expect(document.activeElement).toHaveTextContent(/report · .*Rejecting refunds 0\.20 fUSD/);
+  // The exact element: the body holds the same text, so checking only the text would also pass when the focus is lost.
+  const barText = screen.getByText(/^(Review|Reject) this report · /).parentElement!;
+  expect(barText).toHaveFocus();
+  expect(barText).toHaveTextContent(/Rejecting refunds 0\.20 fUSD/);
   expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
 });
 

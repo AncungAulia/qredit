@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Hourglass } from "lucide-react";
 import { ChainAction } from "@/components/shared/ChainAction";
 import { Notice } from "@/components/shared/Notice";
@@ -26,7 +26,11 @@ type Props = {
   report: ReviewedReport;
   /** Called once the decision is confirmed on chain, before the backend lists it. */
   onDecided?: () => void;
-  /** Where the focus goes when the Accept dialog closes and the Accept button cannot take it back. */
+  /** True once the order has left its review; the bar then stays only for a transaction that had already started. */
+  over?: boolean;
+  /** True from the start of a transaction until the buyer has seen its result: the bar must stay on the page for it. Pass a stable function. */
+  onActing?: (acting: boolean) => void;
+  /** Where the focus goes when a dialog closes and the button that opened it cannot take it back. */
   focusTarget?: () => HTMLElement | null;
 };
 
@@ -67,7 +71,7 @@ function BarText({ report, refund, kept, keeper }: { report: ReviewedReport; ref
  * The sticky review bar of a delivered v2 report (glass pill from tablet up, glass card on a phone) with Accept and
  * Reject. Both ask first through ChainAction; Reject shows the refund read from the vault before anything is sent.
  */
-export function ReviewActions({ order, business, now, report, onDecided, focusTarget }: Props) {
+export function ReviewActions({ order, business, now, report, onDecided, over = false, onActing, focusTarget }: Props) {
   const [open, setOpen] = useState<"accept" | "reject" | null>(null);
   // The backend lists the Settled or Rejected event a few seconds after the transaction, so the order still reads
   // as in review for a moment; once the buyer has decided, the bar goes away at once.
@@ -80,39 +84,50 @@ export function ReviewActions({ order, business, now, report, onDecided, focusTa
   const back = open === "reject" && frozen !== null ? frozen : live;
   const price = formatFusd(order.price);
   const kept = back === undefined ? null : formatFusd(order.price - back);
-  const ended = now > +order.reviewEnds;
+  const ended = over || now > +order.reviewEnds;
   // After the loan ended the kept supplier cost goes to lenders, not back to the business.
   const keeper = business.ended ? "goes to lenders" : "stays with the business";
   const title = report === "hidden" ? "Reject this report" : "Review this report";
   // The one rule for accepting: it guards the button, the open dialog and the action that sends the transaction.
   const canAccept = report === "readable" && !ended;
-  const [accepting, setAccepting] = useState(false);
+  // From the start of a transaction until its dialog closes, so a failure that may have moved funds is always seen.
+  const [started, setStarted] = useState(false);
+  const markStarted = (next: boolean) => {
+    setStarted(next);
+    onActing?.(next);
+  };
+  // Once the bar leaves the page there is no result to show, so nothing keeps it there when it comes back.
+  useEffect(() => () => onActing?.(false), [onActing]);
   // An open dialog closes when accepting becomes blocked, unless its transaction has already started.
-  if (open === "accept" && !canAccept && !accepting) setOpen(null);
+  if (open === "accept" && !canAccept && !started) setOpen(null);
   const runAccept = async () => {
     if (!canAccept) throw new Error("This report cannot be accepted.");
-    setAccepting(true);
-    try {
-      return await actions.accept(order.vault, order.orderId);
-    } finally {
-      setAccepting(false);
-    }
+    markStarted(true);
+    return actions.accept(order.vault, order.orderId);
+  };
+  const runReject = async () => {
+    markStarted(true);
+    return actions.reject(order.vault, order.orderId);
   };
   const done = () => {
     setDecided(true);
     onDecided?.();
   };
   const acceptButton = useRef<HTMLButtonElement>(null);
+  const rejectButton = useRef<HTMLButtonElement>(null);
   // Null lets the dialog return the focus to its button, as usual.
-  const afterAccept = () => {
-    const usable = acceptButton.current?.isConnected && !acceptButton.current.disabled;
+  const afterDialog = (opener: HTMLButtonElement | null) => {
+    const usable = opener?.isConnected && !opener.disabled;
     return usable ? null : (focusTarget?.() ?? null);
   };
   // A repeat of a failed first read is "pending" again, so the notice stays until the refund is known.
   const refundFailed = refund.isError || (live === undefined && refund.errorUpdateCount > 0);
   const barText = useRef<HTMLDivElement>(null);
   const watchRefundRetry = useFocusHandoff(() => barText.current);
-  const toggle = (which: "accept" | "reject") => (next: boolean) => setOpen(next ? which : null);
+  const toggle = (which: "accept" | "reject") => (next: boolean) => {
+    setOpen(next ? which : null);
+    if (!next) markStarted(false);
+  };
   return (
     <>
       {!decided && (
@@ -132,7 +147,7 @@ export function ReviewActions({ order, business, now, report, onDecided, focusTa
           </div>
         </div>
         <div className="flex gap-2 max-md:[&>button]:flex-1">
-          <Button type="button" size="lg" variant="secondary" className="h-11" onClick={() => {
+          <Button ref={rejectButton} type="button" size="lg" variant="secondary" className="h-11" onClick={() => {
               setFrozen(live ?? null);
               setOpen("reject");
             }}
@@ -180,7 +195,8 @@ export function ReviewActions({ order, business, now, report, onDecided, focusTa
         nextStep={NEXT}
         onDone={done}
         run={runAccept}
-        finalFocus={afterAccept}
+        retryable={canAccept}
+        finalFocus={() => afterDialog(acceptButton.current)}
       />
       {back !== undefined && kept !== null && (
         <ChainAction
@@ -203,7 +219,9 @@ export function ReviewActions({ order, business, now, report, onDecided, focusTa
             </dl>
           }
           onDone={done}
-          run={() => actions.reject(order.vault, order.orderId)}
+          run={runReject}
+          retryable={!ended}
+          finalFocus={() => afterDialog(rejectButton.current)}
         />
       )}
     </>

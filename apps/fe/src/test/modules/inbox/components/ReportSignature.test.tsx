@@ -42,6 +42,7 @@ vi.mock("@/modules/inbox/schemas/report.schema", async (orig) => {
 });
 
 import { ReportUnreadable } from "@qredit/qore/seal-shared";
+import { TxFailed } from "@/modules/wallet/signer";
 import { ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { ReportPage } from "@/modules/inbox/components/ReportPage";
 
@@ -425,6 +426,82 @@ describe("Try again", () => {
     for (let i = 0; i < 5; i++) rerender(page());
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(api.check).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a transaction that is running when the review ends", () => {
+  const started = {
+    accept: { open: "Accept report", confirm: "Accept report" },
+    reject: { open: "Reject", confirm: "Reject and refund" },
+  };
+  const ends: [string, Partial<Order>, RegExp][] = [
+    ["its time passes", { reviewEnds: new Date(Date.now() - 1000) }, /The review ended without a rejection/],
+    ["the backend lists it as settled", { status: "settled" }, /Accepted\. The sale settled/],
+    ["the backend lists it as rejected", { status: "rejected", refund: 200_000n }, /You rejected this report/],
+  ];
+  test.each(["accept", "reject"].flatMap((action) => ends.map((e) => [action, ...e])) as ["accept" | "reject", ...(typeof ends)[number]][])(
+    "%s, and %s: the dialog stays and shows a failure that may have moved funds",
+    async (action, _why, over, note) => {
+      let fail!: (e: Error) => void;
+      api[action].mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+      const { rerender } = await openWith("valid");
+      await userEvent.click(button(started[action].open));
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: started[action].confirm }));
+      await waitFor(() => expect(api[action]).toHaveBeenCalledTimes(1));
+
+      setOrder("5", over);
+      rerender(page());
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+      await act(async () => fail(new TxFailed(TX as `0x${string}`, "The transaction was sent but was not confirmed in time.")));
+      expect(screen.getByRole("alertdialog")).toHaveTextContent("The transaction was sent but was not confirmed in time.");
+      expect(screen.getByRole("link", { name: "Open the inbox" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+
+      await userEvent.click(button("Close"));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(screen.getByText(note)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^(Accept|Reject)/ })).not.toBeInTheDocument();
+      await waitFor(() => expect(document.activeElement).toHaveAttribute("role", "status"));
+    },
+  );
+
+  test.each(["accept", "reject"] as const)("%s failed without sending anything after the order was settled: it is not offered again", async (action) => {
+    let fail!: (e: Error) => void;
+    api[action].mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    const { rerender } = await openWith("valid");
+    await userEvent.click(button(started[action].open));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: started[action].confirm }));
+    await waitFor(() => expect(api[action]).toHaveBeenCalledTimes(1));
+    setOrder("5", { status: "settled" });
+    rerender(page());
+    await act(async () => fail(new TxFailed(null, "Nothing was sent.")));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Nothing was sent.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  test("leaving the order while its transaction runs does not keep its bar after the review", async () => {
+    setOrder("6");
+    deliver("6");
+    api.accept.mockReturnValueOnce(new Promise(() => {}));
+    const { rerender } = await openWith("valid");
+    await userEvent.click(acceptButton());
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
+    await waitFor(() => expect(api.accept).toHaveBeenCalledTimes(1));
+    rerender(page("6"));
+    setOrder("5", { status: "settled" });
+    rerender(page("5"));
+    expect(screen.getByText(/Accepted\. The sale settled/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /this report/ })).not.toBeInTheDocument();
+  });
+
+  test("a dialog whose transaction has not started does not keep the bar", async () => {
+    const { rerender } = await openWith("valid");
+    await userEvent.click(rejectButton());
+    await screen.findByRole("alertdialog");
+    setOrder("5", { status: "settled" });
+    rerender(page());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(api.reject).not.toHaveBeenCalled();
   });
 });
 

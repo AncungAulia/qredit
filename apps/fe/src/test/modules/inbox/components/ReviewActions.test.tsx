@@ -190,8 +190,25 @@ test("a refused Accept is not offered again once the report is hidden", async ()
   await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
   expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   rerender(<ReviewActions report="hidden" order={order} business={business} now={NOW} />);
+  // Its transaction had started, so the dialog keeps the failure until the buyer closes it, without a way to repeat it.
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("This transaction was not completed");
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   expect(accept).toHaveBeenCalledTimes(1);
+});
+
+test("an Accept that fails after it became blocked still shows its failure", async () => {
+  refund.mockReturnValue(200_000n);
+  let fail!: (e: Error) => void;
+  accept.mockReturnValue(new Promise((_, no) => (fail = no)));
+  const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  await userEvent.click(acceptButton());
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
+  rerender(<ReviewActions report="opened" order={order} business={business} now={NOW} />);
+  fail(new Error("no"));
+  expect(await screen.findByText("This transaction was not completed")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
 });
 
 test.each(["opened", "hidden"] as const)("when the Accept dialog closes by itself because the report becomes %s, focus goes to the page's target", async (report) => {

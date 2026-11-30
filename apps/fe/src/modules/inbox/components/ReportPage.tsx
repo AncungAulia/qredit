@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref, type RefCallback } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref, type RefCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, Box, Check, Hash, KeyRound, Lock, LoaderCircle, Mail, MailCheck, MailOpen, MailX, Minus, ShieldAlert, Signature, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/shared/PageStates";
@@ -261,11 +261,37 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
   return <>{card}</>;
 }
 
-/** The review of a v2 delivery: the sticky bar until its end, then a note on how the sale ended. */
-function ReviewPanel({ order, business, now, canAct, report, onDecided, focusTarget }: Loaded & { now: number; canAct: boolean; report: ReviewedReport; onDecided: () => void; focusTarget: () => HTMLElement | null }) {
+type ReviewPanelProps = Loaded & {
+  now: number;
+  canAct: boolean;
+  report: ReviewedReport;
+  /** A transaction of this order has started and the buyer has not closed its result yet. */
+  acting: boolean;
+  onActing: (acting: boolean) => void;
+  onDecided: () => void;
+  focusTarget: () => HTMLElement | null;
+};
+
+/** The review of a v2 delivery: the sticky bar until its end (or the result of a started transaction), then a note on how the sale ended. */
+function ReviewPanel({ order, business, now, canAct, report, acting, onActing, onDecided, focusTarget }: ReviewPanelProps) {
   const ended = order.status === "settled" || order.status === "rejected";
   const endTx = useReviewEndTxQuery(order.vault, order.orderId, order.status === "rejected" ? "rejected" : "settled", order.placedBlock, ended);
   const tx = endTx.data ? <TxLink hash={endTx.data} /> : null;
+  // The key keeps the dialogs and the decision of one order from carrying over to the next.
+  const bar = (reviewEnds: Date) => (
+    <ReviewActions
+      key={`${order.vault}:${order.orderId}`}
+      order={{ ...order, reviewEnds }}
+      business={business}
+      now={now}
+      report={report}
+      over={order.status !== "in_review"}
+      onActing={onActing}
+      onDecided={onDecided}
+      focusTarget={focusTarget}
+    />
+  );
+  if (acting) return bar(order.reviewEnds ?? new Date(now));
   if (order.status === "rejected") {
     return (
       <Notice tone="info">
@@ -291,8 +317,7 @@ function ReviewPanel({ order, business, now, canAct, report, onDecided, focusTar
     return <Notice tone="info">The review ended without a rejection, so the sale settles and {business.name} is paid.</Notice>;
   }
   if (!canAct) return null;
-  // The key keeps the dialogs and the decision of one order from carrying over to the next.
-  return <ReviewActions key={`${order.vault}:${order.orderId}`} order={{ ...order, reviewEnds: order.reviewEnds }} business={business} now={now} report={report} onDecided={onDecided} focusTarget={focusTarget} />;
+  return bar(order.reviewEnds);
 }
 
 /** What stands in place of a report whose signature does not match. It advises to reject only while that is possible. */
@@ -350,7 +375,10 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const watchRetry = useFocusHandoff(focusTarget);
   // The order the buyer has just decided on: the backend lists the decision a few seconds later.
   const [decidedOrder, setDecidedOrder] = useState<string | null>(null);
+  // The order with a started transaction whose result the buyer has not closed yet.
+  const [actingOrder, setActingOrder] = useState<string | null>(null);
   const orderKey = `${vault}:${orderId}`;
+  const onActing = useCallback((next: boolean) => setActingOrder(next ? orderKey : null), [orderKey]);
   // Unlocking the wallet from this page is a request to open the report, so it opens without a second press.
   const [lastKind, setLastKind] = useState(kind);
   const [openAfterUnlock, setOpenAfterUnlock] = useState(false);
@@ -534,7 +562,17 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
           signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
         }}
       />
-      <ReviewPanel order={order} business={business} now={now} canAct={canAct} report={reviewedReport(phase, unsealed)} onDecided={() => setDecidedOrder(orderKey)} focusTarget={focusTarget} />
+      <ReviewPanel
+        order={order}
+        business={business}
+        now={now}
+        canAct={canAct}
+        report={reviewedReport(phase, unsealed)}
+        acting={actingOrder === orderKey}
+        onActing={onActing}
+        onDecided={() => setDecidedOrder(orderKey)}
+        focusTarget={focusTarget}
+      />
       {card}
     </div>
   );
