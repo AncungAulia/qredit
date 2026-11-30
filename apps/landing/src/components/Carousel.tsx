@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { approach, curveAt, HOVER_SPEED, LIFT, project, tileUnder, tiltTowards, type Box, type Point } from "@/lib/carousel";
+import { approach, curveAt, LIFT, project, tileUnder, tiltTowards, type Box, type Point } from "@/lib/carousel";
 import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
 
 /** Tiles exported from the design (CarouselSource): app moments that pass by under the hero. */
@@ -27,8 +27,7 @@ const CAN_HOVER = "(hover: hover) and (pointer: fine)";
 /**
  * A curved row of tiles that drifts on its own and speeds up with the scroll (scroll-velocity carousel). Each tile
  * turns away as it leaves the centre, so the row reads as the inside of a cylinder. The tile under the mouse tilts
- * towards it and comes forward, and the row slows down meanwhile. With reduced motion the row stands still in its
- * curve and nothing tilts.
+ * towards it and comes forward. With reduced motion the row stands still in its curve and nothing tilts.
  */
 export function Carousel() {
   const stage = useRef<HTMLDivElement>(null);
@@ -97,7 +96,6 @@ export function Carousel() {
     // The last place of the mouse in the window. The tiles move on their own, so the tile under it is found on every
     // frame, not only when the mouse moves.
     let mouse: Point | null = null;
-    let pace = 1;
     const canHover = window.matchMedia(CAN_HOVER);
     const onMove = (e: PointerEvent) => {
       mouse = canHover.matches && e.pointerType !== "touch" ? { x: e.clientX, y: e.clientY } : null;
@@ -124,7 +122,6 @@ export function Carousel() {
         h.y = approach(h.y, on ? tilt.y : 0, seconds);
         h.lift = approach(h.lift, on ? LIFT : 0, seconds);
       });
-      pace = approach(pace, over >= 0 ? HOVER_SPEED : 1, seconds);
     };
 
     const velocity = ScrollTrigger.create({
@@ -136,7 +133,7 @@ export function Carousel() {
       const dt = Math.min(deltaMs, 64) / 1000;
       // Scrolling down pushes the row on; scrolling up turns it back for a moment.
       followMouse(dt);
-      x -= (SPEED * pace + boost) * dt;
+      x -= (SPEED + boost) * dt;
       boost *= 0.92;
       if (x <= -loop) x += loop;
       if (x > 0) x -= loop;

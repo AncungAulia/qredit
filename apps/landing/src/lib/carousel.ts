@@ -10,8 +10,6 @@ export const PERSPECTIVE = 1100;
 export const MAX_TILT = 12;
 /** How far the tile under the cursor comes forward, in px. */
 export const LIFT = 36;
-/** The speed of the row while a tile is under the cursor, so that the tile can be followed. */
-export const HOVER_SPEED = 0.15;
 
 const EASE_RATE = 10; // per second: most of the way in about 0.2 s
 const SETTLED = 0.001;
