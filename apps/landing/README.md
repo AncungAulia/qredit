@@ -23,7 +23,7 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 | Nav | One fixed bar that changes shape (as on the FindIT site): clear and full width at the top; after 20 px of scroll it draws in from both sides into the glass pill of `NavStates` (400 ms), and settles back at the top slower and as one (500 ms ease-in-out for shape, glass and colour). Only the shape moves; the glass is its own layer that fades in, and the content keeps its size |
 | Whole page | Lenis smooth scrolling; in-page links glide to their section and leave no "#…" in the address |
 | Hero | Glass coins move at different depths as the hero scrolls away; the headline fades |
-| Hero carousel | A curved row of tiles drifts and speeds up with the scroll velocity |
+| Hero carousel | A curved row of tiles drifts and speeds up with the scroll velocity. The tile under the mouse tilts up to 12 degrees, with the side under the cursor raised, and comes forward; the row slows to 15 % of its speed meanwhile. Mouse and trackpad only (`lib/carousel.ts`) |
 | Statement | Letters turn from grey to black in reading order as the section scrolls |
 | Headings | Words slide up from behind a mask one by one, then the text below slides up and fades in (`RevealText`, `MaskedWords`); it reverses when scrolling back above |
 | Step images | Open with the scroll from a smaller rounded window while the picture settles from a slight zoom (`ClipReveal`, clip-path, scrubbed) |
