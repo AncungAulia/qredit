@@ -92,6 +92,7 @@ export function ReviewActions({ order, business, now, opened }: Props) {
         </div>
       </section>
       )}
+      {decided && <Notice tone="info">Your decision is confirmed on chain. This page updates in a few seconds.</Notice>}
       {!decided && refund.isError && <Notice tone="danger">The refund could not be read, so rejecting is not offered right now. Nothing was sent. Please try again shortly.</Notice>}
       <ChainAction
         open={open === "accept"}
