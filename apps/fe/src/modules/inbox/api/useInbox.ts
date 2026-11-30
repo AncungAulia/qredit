@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Business } from "@/lib/schemas";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { Business, Order } from "@/lib/schemas";
 import { inboxKeys } from "@/modules/inbox/api/inbox.keys";
 import {
   getBlockTimes,
@@ -25,6 +25,8 @@ import { useWallet } from "@/modules/wallet/WalletProvider";
 type Hex = `0x${string}`;
 const REFRESH_MS = 15_000;
 const PENDING_REFRESH_MS = 3_000;
+/** One minute of asking; after that the normal refresh takes over. */
+const CATCH_UP_TRIES = 20;
 
 /** The orders of one buyer in every listed business; waits for the address and the business list. */
 export const useMyOrdersQuery = (evm: Hex | null, businesses: Business[] | undefined) =>
@@ -97,33 +99,36 @@ export function useOpenReport() {
   );
 }
 
-/** Reclaim for the current wallet. After a confirmed transaction the inbox and market figures are read again. */
+const refreshAll = (client: QueryClient) => {
+  for (const queryKey of [inboxKeys.all, marketKeys.all, walletKeys.all]) void client.invalidateQueries({ queryKey });
+};
+
+const isUndecided = (s: Order["status"]) => s === "open" || s === "claimed" || s === "in_review";
+
+/**
+ * The backend lists a vault event a few seconds after its transaction, so a read right after it still gives the old
+ * status. This asks for the order every few seconds until the new status is listed, then reads everything again.
+ */
+async function catchUp(client: QueryClient, vault: Hex, orderId: string): Promise<void> {
+  for (let i = 0; i < CATCH_UP_TRIES; i++) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, PENDING_REFRESH_MS));
+    // A failed read is only asked for again: the transaction itself is already confirmed.
+    const status = await readReportContext(vault, orderId).then((c) => c.order.status, () => null);
+    if (status !== null && !isUndecided(status)) return refreshAll(client);
+  }
+}
+
+/** Accept, reject and reclaim for the current wallet. After a confirmed transaction the page follows the order until its new status is listed. */
 export function useInboxActions() {
   const session = useWallet((s) => s.session);
   const client = useQueryClient();
-  return useMemo(
-    () => ({
-      accept: async (vault: Hex, orderId: string) => {
-        const hash = await accept(session, vault, orderId);
-        void client.invalidateQueries({ queryKey: inboxKeys.all });
-        void client.invalidateQueries({ queryKey: marketKeys.all });
-        return hash;
-      },
-      reject: async (vault: Hex, orderId: string) => {
-        const hash = await reject(session, vault, orderId);
-        void client.invalidateQueries({ queryKey: inboxKeys.all });
-        void client.invalidateQueries({ queryKey: marketKeys.all });
-        void client.invalidateQueries({ queryKey: walletKeys.all });
-        return hash;
-      },
-      reclaim: async (vault: Hex, orderId: string) => {
-        const hash = await reclaim(session, vault, orderId);
-        void client.invalidateQueries({ queryKey: inboxKeys.all });
-        void client.invalidateQueries({ queryKey: marketKeys.all });
-        void client.invalidateQueries({ queryKey: walletKeys.all });
-        return hash;
-      },
-    }),
-    [session, client],
-  );
+  return useMemo(() => {
+    const followed = (action: typeof accept) => async (vault: Hex, orderId: string) => {
+      const hash = await action(session, vault, orderId);
+      refreshAll(client);
+      void catchUp(client, vault, orderId);
+      return hash;
+    };
+    return { accept: followed(accept), reject: followed(reject), reclaim: followed(reclaim) };
+  }, [session, client]);
 }

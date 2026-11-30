@@ -102,6 +102,7 @@ test("the bar goes away as soon as the report is accepted, before the backend li
   await userEvent.click(within(dialog).getByRole("button", { name: "Accept report" }));
   await vi.waitFor(() => expect(accept).toHaveBeenCalledWith("0x1", "7"));
   await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Review this report" })).not.toBeInTheDocument());
+  expect(screen.getByText("Your decision is confirmed on chain. This page updates in a few seconds.")).toBeInTheDocument();
 });
 
 test("Accept and Reject wait until the report has been opened", () => {
