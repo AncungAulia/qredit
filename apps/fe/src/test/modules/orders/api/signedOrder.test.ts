@@ -1,0 +1,330 @@
+// @vitest-environment node
+// Real throwaway ML-DSA-87 keys, the real signing code, the real sealing and the real checkAuth. Only the chain,
+// the backend and the wallet transactions are fakes. Every failure must stop before anything is posted or paid.
+import { generatePqcKeypair } from "@qorechain/sdk";
+import { open, envelopeFromText, recipientOf, sealKeysFromSeed } from "@qorechain/qoreseal";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+const calls: string[] = [];
+const readVault = vi.fn();
+const readBalance = vi.fn();
+const readAllowance = vi.fn();
+const send = vi.fn();
+const sendForReceipt = vi.fn();
+const ensureWindowFor = vi.fn();
+const signerFor = vi.fn();
+const post = vi.fn();
+const get = vi.fn();
+const resolve = vi.fn();
+
+vi.mock("@/lib/chain", () => ({
+  readVault: (...a: unknown[]) => readVault(...a),
+  publicClient: {},
+  restUrl: () => "http://app/api/chain/rest",
+}));
+vi.mock("@/lib/fusd", () => ({
+  readFusdBalance: (...a: unknown[]) => readBalance(...a),
+  readFusdAllowance: (...a: unknown[]) => readAllowance(...a),
+}));
+vi.mock("@/lib/env", () => ({ env: { chainId: "qorechain-diana", apiUrl: "http://api" } }));
+vi.mock("@/lib/apiClient", async (orig) => ({
+  ...(await orig<typeof import("@/lib/apiClient")>()),
+  api: { post: (...a: unknown[]) => post(...a), get: (...a: unknown[]) => get(...a) },
+}));
+vi.mock("@/modules/wallet/signer", async (orig) => ({
+  ...(await orig<typeof import("@/modules/wallet/signer")>()),
+  evmSignerFor: (s: unknown) => signerFor(s),
+  ensureWindowFor: (...a: unknown[]) => ensureWindowFor(...a),
+}));
+vi.mock("@qredit/qore/seal", async (orig) => ({
+  ...(await orig<typeof import("@qredit/qore/seal")>()),
+  createRecipientResolver: () => (a: string) => resolve(a),
+}));
+
+import { encodeAbiParameters, encodeEventTopics } from "viem";
+import { envelopeHash, REQUEST_PURPOSE, requestSchema, VAULT_EVENTS } from "@qredit/qore";
+import { hexToQor } from "@qredit/qore/address";
+import { checkAuth, requestText } from "@qredit/qore/signed";
+import { ApiError } from "@/lib/apiClient";
+import type { Business } from "@/lib/schemas";
+import { KEY_READ_LIMIT_MS, KEY_UNREADABLE_SENTENCE, NOT_SIGNED_SENTENCE } from "@/modules/orders/api/signRequest";
+import { NOT_PAID_SENTENCE, placeOrder } from "@/modules/orders/api/orders.api";
+import { NO_TEST_WALLET_SENTENCE } from "@/modules/wallet/act";
+import type { WalletSession } from "@/modules/wallet/session";
+
+const BUYER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
+const OTHER_ACCOUNT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as const;
+const VAULT = "0x1111111111111111111111111111111111111111" as const;
+const SPENDER = "0x2222222222222222222222222222222222222222" as const;
+const INPUT = "0x9999999999999999999999999999999999999999";
+const PRICE = 250_000n;
+const buyerKey = generatePqcKeypair(new Uint8Array(32).fill(7));
+const otherKey = generatePqcKeypair(new Uint8Array(32).fill(8));
+const spenderSeal = sealKeysFromSeed(new Uint8Array(32).fill(5));
+const business = { slug: "counterparty-check", vault: VAULT, spender: SPENDER } as unknown as Business;
+const testSession = (o: { evm?: string; key?: { secretKey: Uint8Array } } = {}) =>
+  ({ kind: "test", address: "qor1x", evm: BUYER, account: { evm: o.evm ?? BUYER, pqc: o.key ?? buyerKey } }) as unknown as WalletSession;
+const session = testSession();
+
+// The chain: what GET /qorechain/pqc/v1/account/{qor1...} answers for each account.
+type Reply = () => Promise<Response>;
+let chain: Record<string, Reply>;
+const reply = (body: unknown, status = 200): Reply => async () => new Response(JSON.stringify(body), { status });
+const registered = (key: { publicKey: Uint8Array }, proven = true) =>
+  reply({ found: true, account: { public_key: Buffer.from(key.publicKey).toString("base64"), possession_proven: proven } });
+const fetchFake = vi.fn(async (url: string, init?: { signal?: AbortSignal }) => {
+  void init;
+  calls.push("check");
+  const answer = chain[url.split("/").pop()!];
+  if (!answer) throw new Error(`unexpected read ${url}`);
+  return answer();
+});
+
+const lastPosted = (): string => (post.mock.calls.at(-1)![1] as { body: string }).body;
+const sealedRequest = (text: string): unknown =>
+  JSON.parse(
+    new TextDecoder().decode(
+      open({ chainId: "qorechain-diana", purpose: REQUEST_PURPOSE, envelope: envelopeFromText(text), keys: spenderSeal, aad: new TextEncoder().encode(VAULT) }),
+    ),
+  );
+
+const spies: { mockRestore(): void; mock: { calls: unknown[] } }[] = [];
+beforeEach(() => {
+  vi.clearAllMocks();
+  calls.length = 0;
+  chain = { [hexToQor(BUYER.toLowerCase())]: registered(buyerKey) };
+  vi.stubGlobal("fetch", fetchFake);
+  spies.push(vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error"), vi.spyOn(console, "info"));
+  signerFor.mockReset();
+  signerFor.mockReturnValue({ address: BUYER, send, sendForReceipt });
+  readVault.mockImplementation(async (_v: string, fn: string) => (fn === "servicePrice" ? PRICE : 3600n));
+  readBalance.mockResolvedValue(10_000_000n);
+  readAllowance.mockImplementation(async () => {
+    calls.push("allowance");
+    return 0n;
+  });
+  get.mockRejectedValue(new ApiError("notFound", 404));
+  resolve.mockResolvedValue(recipientOf(spenderSeal));
+  post.mockImplementation(async (_p: string, body: { body: string }) => {
+    calls.push("post");
+    return { data: { hash: envelopeHash(body.body) } };
+  });
+  ensureWindowFor.mockImplementation(async () => {
+    calls.push("window");
+    return null;
+  });
+  send.mockImplementation(async () => {
+    calls.push("approve");
+    return "0xapprove";
+  });
+  sendForReceipt.mockImplementation(async () => {
+    calls.push("buy");
+    const topics = encodeEventTopics({ abi: VAULT_EVENTS, eventName: "OrderPlaced", args: { orderId: 7n, buyer: BUYER } });
+    const data = encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "bytes32" }, { type: "uint256" }], [0n, PRICE, `0x${"11".repeat(32)}`, 1n]);
+    return { hash: "0xbuy", receipt: { logs: [{ address: VAULT, data, topics }] } };
+  });
+});
+afterEach(() => {
+  vi.doUnmock("@qredit/qore/signed");
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  spies.splice(0).forEach((s) => s.mockRestore());
+});
+
+/** Only the timeouts are faked, so the signing code still loads; waits until the key read has started. */
+async function startWithFakeTimeouts(): Promise<{ result: Promise<unknown> }> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const result = place().then(() => "paid", (e: unknown) => e);
+  for (let i = 0; i < 1000 && fetchFake.mock.calls.length === 0; i++) await new Promise((r) => setImmediate(r));
+  expect(fetchFake).toHaveBeenCalledTimes(1);
+  return { result };
+}
+const place = (s: WalletSession = session) => placeOrder(s, business, 0, INPUT, () => {});
+const nothingSentOrPaid = () => {
+  expect(post).not.toHaveBeenCalled();
+  expect(ensureWindowFor).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+  expect(sendForReceipt).not.toHaveBeenCalled();
+};
+
+describe("a signed order", () => {
+  test("checks the signature, then posts, opens the window, approves and buys", async () => {
+    await place();
+    expect(calls).toEqual(["check", "post", "window", "allowance", "approve", "buy"]);
+    expect(sendForReceipt).toHaveBeenCalledTimes(1);
+  });
+
+  test("seals { v, serviceId, input, auth } that the agent's request schema accepts and that verifies for the account that buys", async () => {
+    await place();
+    const body = requestSchema.parse(sealedRequest(lastPosted()));
+    expect(body).toMatchObject({ v: 1, serviceId: 0, input: INPUT, auth: { scheme: "ml-dsa-87", signer: BUYER.toLowerCase() } });
+    const buyer = (signerFor.mock.results[0]!.value as { address: string }).address;
+    const verify = (o: { buyer?: string; vault?: string; serviceId?: number; input?: string; chainId?: string }) =>
+      checkAuth({
+        chainId: o.chainId ?? "qorechain-diana",
+        text: requestText({ buyer: o.buyer ?? buyer, vault: o.vault ?? VAULT, serviceId: o.serviceId ?? body.serviceId, input: o.input ?? body.input }),
+        signer: buyer,
+        auth: body.auth,
+        readKey: async () => buyerKey.publicKey,
+      });
+    expect(await verify({})).toBe("valid");
+    expect(await verify({ buyer: OTHER_ACCOUNT })).toBe("invalid");
+    expect(await verify({ vault: SPENDER })).toBe("invalid");
+    expect(await verify({ serviceId: 1 })).toBe("invalid");
+    expect(await verify({ input: `${INPUT}0` })).toBe("invalid");
+    expect(await verify({ chainId: "other-chain" })).toBe("invalid");
+  });
+
+  test("the posted text holds neither the signature nor the input in plain form", async () => {
+    await place();
+    const body = requestSchema.parse(sealedRequest(lastPosted()));
+    expect(lastPosted()).not.toContain(body.auth!.signature);
+    expect(lastPosted()).not.toContain(INPUT);
+    expect(JSON.stringify(post.mock.calls)).not.toContain(body.auth!.signature);
+  });
+
+  test("a QoreX session with the test wallet unlocked signs with the test wallet, never with QoreX", async () => {
+    const qorex = { kind: "qorex", address: "qor1q", evm: OTHER_ACCOUNT, testWallet: session } as unknown as WalletSession;
+    await place(qorex);
+    expect(requestSchema.parse(sealedRequest(lastPosted())).auth!.signer).toBe(BUYER.toLowerCase());
+    expect(calls).toEqual(["check", "post", "window", "allowance", "approve", "buy"]);
+  });
+});
+
+test("the signing code loads when an order is placed, not when the order code is imported", async () => {
+  let loaded = 0;
+  vi.resetModules();
+  vi.doMock("@qredit/qore/signed", async () => {
+    loaded++;
+    return await vi.importActual<typeof import("@qredit/qore/signed")>("@qredit/qore/signed");
+  });
+  const fresh = await import("@/modules/orders/api/orders.api");
+  expect(loaded).toBe(0);
+  await fresh.placeOrder(session, business, 0, INPUT, () => {});
+  expect(loaded).toBe(1);
+});
+
+describe("a request that cannot be signed and checked stops before anything is sent", () => {
+  const SIGN = { name: "TxFailed", hash: null, reason: NOT_SIGNED_SENTENCE };
+  const CHAIN = { name: "TxFailed", hash: null, reason: KEY_UNREADABLE_SENTENCE };
+  const OTHER = { name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE };
+  const qor = hexToQor(BUYER.toLowerCase());
+
+  test.each([
+    ["no key registered", () => (chain[qor] = reply({ found: false, account: null })), SIGN],
+    ["a key without proof of possession", () => (chain[qor] = registered(buyerKey, false)), SIGN],
+    ["another key registered for the account", () => (chain[qor] = registered(otherKey)), SIGN],
+    ["a key of the wrong length", () => (chain[qor] = reply({ found: true, account: { public_key: "AAAA", possession_proven: true } })), SIGN],
+    ["an HTTP failure of the key read", () => (chain[qor] = reply({}, 500)), CHAIN],
+    ["a reply that cannot be read", () => (chain[qor] = reply({ nonsense: true })), CHAIN],
+    ["a reply that is not JSON", () => (chain[qor] = async () => new Response("<html>", { status: 200 })), CHAIN],
+    ["a network failure of the key read", () => (chain[qor] = async () => Promise.reject(new TypeError("fetch failed"))), CHAIN],
+  ])("%s", async (_name, arrange, expected) => {
+    arrange();
+    await expect(place()).rejects.toMatchObject(expected);
+    nothingSentOrPaid();
+  });
+
+  test("a signing error says nothing was paid (a key of the wrong shape)", async () => {
+    await expect(place(testSession({ key: { secretKey: new Uint8Array(3) } }))).rejects.toMatchObject(OTHER);
+    nothingSentOrPaid();
+  });
+
+  test("a wallet without an ML-DSA key says nothing was paid", async () => {
+    const noKey = { kind: "test", address: "qor1x", evm: BUYER, account: { evm: BUYER } } as unknown as WalletSession;
+    await expect(place(noKey)).rejects.toMatchObject(OTHER);
+    nothingSentOrPaid();
+  });
+
+  test("a signing code that fails to load says nothing was paid", async () => {
+    vi.resetModules(); // the code of an earlier order is cached, so load the order code again
+    vi.doMock("@qredit/qore/signed", () => {
+      throw new Error("chunk failed to load");
+    });
+    const fresh = await import("@/modules/orders/api/orders.api");
+    await expect(fresh.placeOrder(session, business, 0, INPUT, () => {})).rejects.toMatchObject(OTHER);
+    nothingSentOrPaid();
+    expect(fetchFake).not.toHaveBeenCalled();
+  });
+
+  test("a wallet whose account is not the one that buys is refused before the chain is read", async () => {
+    await expect(place(testSession({ evm: OTHER_ACCOUNT }))).rejects.toMatchObject(SIGN);
+    nothingSentOrPaid();
+    expect(fetchFake).not.toHaveBeenCalled();
+  });
+
+  test("the match of the account ignores letter case", async () => {
+    await place(testSession({ evm: BUYER.toLowerCase() }));
+    expect(sendForReceipt).toHaveBeenCalledTimes(1);
+  });
+
+  test("a QoreX session without a test wallet keeps the wallet sentence and reads nothing", async () => {
+    signerFor.mockReturnValue(null);
+    const qorex = { kind: "qorex", address: "qor1q", evm: OTHER_ACCOUNT, testWallet: null } as unknown as WalletSession;
+    await expect(place(qorex)).rejects.toMatchObject({ name: "TxFailed", reason: NO_TEST_WALLET_SENTENCE });
+    nothingSentOrPaid();
+    expect(fetchFake).not.toHaveBeenCalled();
+  });
+
+  test("an account that is replaced after signing stops the order before the window", async () => {
+    signerFor.mockReset();
+    signerFor.mockReturnValueOnce({ address: BUYER, send, sendForReceipt }).mockReturnValue({ address: OTHER_ACCOUNT, send, sendForReceipt });
+    await expect(place()).rejects.toMatchObject(OTHER);
+    nothingSentOrPaid();
+  });
+
+  test("an account that changes inside the lock stops the order before the approval and the buy", async () => {
+    signerFor.mockReset();
+    signerFor.mockReturnValueOnce({ address: BUYER, send, sendForReceipt }).mockReturnValueOnce({ address: BUYER, send, sendForReceipt });
+    signerFor.mockReturnValue({ address: OTHER_ACCOUNT, send, sendForReceipt });
+    await expect(place()).rejects.toMatchObject(OTHER);
+    expect(send).not.toHaveBeenCalled();
+    expect(sendForReceipt).not.toHaveBeenCalled();
+  });
+
+  describe("a key read that hangs", () => {
+    test("has a limit that a buyer can wait for", () => {
+      expect(KEY_READ_LIMIT_MS).toBeLessThanOrEqual(15_000);
+    });
+
+    test("is ended by the limit even when the network ignores the abort", async () => {
+      chain[qor] = () => new Promise<Response>(() => {});
+      const { result } = await startWithFakeTimeouts();
+      await vi.advanceTimersByTimeAsync(KEY_READ_LIMIT_MS + 1);
+      expect(await result).toMatchObject(CHAIN);
+      nothingSentOrPaid();
+    });
+
+    test("is ended by the abort of the key reader when the network honours it", async () => {
+      fetchFake.mockImplementationOnce(
+        (_url: string, init?: { signal?: AbortSignal }) =>
+          new Promise<Response>((_, fail) => init?.signal?.addEventListener("abort", () => fail(new DOMException("aborted", "AbortError")))),
+      );
+      const { result } = await startWithFakeTimeouts();
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(await result).toMatchObject(CHAIN);
+      nothingSentOrPaid();
+    });
+  });
+
+  test("a failed attempt can be repeated: it signs and checks again, then pays exactly once", async () => {
+    chain[qor] = reply({ found: false, account: null });
+    await expect(place()).rejects.toMatchObject(SIGN);
+    expect(fetchFake).toHaveBeenCalledTimes(1);
+    chain[qor] = registered(buyerKey);
+    await place();
+    expect(fetchFake).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sendForReceipt).toHaveBeenCalledTimes(1);
+  });
+
+  test("nothing secret reaches an error, a log or the chain read", async () => {
+    chain[qor] = reply({}, 500);
+    const secrets = [Buffer.from(buyerKey.secretKey).toString("base64"), Buffer.from(buyerKey.secretKey).toString("hex")];
+    const e = (await place().catch((x: unknown) => x)) as Error;
+    const shown = JSON.stringify({ m: e.message, n: e.name, s: String(e.stack), r: (e as { reason?: string }).reason, c: String(e.cause) });
+    for (const s of secrets) expect(shown).not.toContain(s.slice(0, 40));
+    for (const spy of spies) expect(spy.mock.calls).toHaveLength(0);
+    expect(JSON.stringify(fetchFake.mock.calls)).not.toContain(secrets[0]!.slice(0, 40));
+  });
+});

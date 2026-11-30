@@ -8,6 +8,7 @@ import { readVault, restUrl } from "@/lib/chain";
 import { env } from "@/lib/env";
 import { readFusdAllowance, readFusdBalance } from "@/lib/fusd";
 import type { Business } from "@/lib/schemas";
+import { signRequest } from "@/modules/orders/api/signRequest";
 import { envelopeResponseSchema } from "@/modules/orders/schemas/envelope.schema";
 import type { WalletSession } from "@/modules/wallet/session";
 import { act, beforePayment as beforePaymentWith, requireSigner } from "@/modules/wallet/act";
@@ -69,9 +70,10 @@ function orderIdOf(vault: Hex, hash: Hex, receipt: TransactionReceipt): string {
 }
 
 /**
- * Places one order: the request is sealed here, in the browser, to the key of the business spender; the sealed text
- * is stored and its hash compared with the local one; only then the wallet opens its window, approves the price when
- * the allowance is short, and buys. Every refusal before the payment says that nothing was paid.
+ * Places one order: the request is signed with the buyer's ML-DSA-87 key and sealed here, in the browser, to the key
+ * of the business spender; the sealed text is stored and its hash compared with the local one; only then the wallet
+ * opens its window, approves the price when the allowance is short, and buys. Every refusal before the payment says that
+ * nothing was paid.
  */
 export async function placeOrder(
   session: WalletSession,
@@ -91,7 +93,12 @@ export async function placeOrder(
   const resolve = createRecipientResolver({ rest: restUrl(), chainId: env.chainId, card: fetchCard });
   const recipient = await beforePayment(() => resolve(business.spender));
   if (!recipient) throw new TxFailed(null, NOT_SEALABLE_SENTENCE);
-  const text = sealRequest({ body: { v: 1, serviceId, input }, vault, recipient, chainId: env.chainId });
+  // The request is signed by the account that will send the buy, and checked with that account's key on chain, before
+  // anything is sealed, posted or paid. A signature that does not pass stops the order here.
+  const auth = await beforePayment(() => signRequest({ session, buyer: signer.address, vault, serviceId, input }));
+  const sameBuyer = (address: string) => address.toLowerCase() === signer.address.toLowerCase();
+  if (!sameBuyer(requireSigner(session).address)) throw new TxFailed(null, NOT_PAID_SENTENCE);
+  const text = sealRequest({ body: { v: 1, serviceId, input, auth }, vault, recipient, chainId: env.chainId });
 
   onProgress("posting");
   const hash = await postRequest(text);
@@ -100,6 +107,8 @@ export async function placeOrder(
   onProgress("window");
   // The window, the approval and the buy run under one lock of the account, so no other action slips between them.
   const { hash: buyTx, receipt } = await act(session, [FUSD_ADDRESS, vault], async (locked) => {
+    // The buy must come from the account that signed the request.
+    if (!sameBuyer(locked.address)) throw new TxFailed(null, NOT_PAID_SENTENCE);
     // Read again right before the approval: the allowance may have changed since the form was opened.
     const allowance = await beforePayment(() => readFusdAllowance(locked.address, vault));
     if (allowance < price) {

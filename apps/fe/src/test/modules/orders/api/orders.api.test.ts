@@ -1,4 +1,6 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { generatePqcKeypair } from "@qorechain/sdk";
+import { hexToQor } from "@qredit/qore/address";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const calls: string[] = [];
 const readVault = vi.fn();
@@ -50,7 +52,11 @@ import { TxFailed, TxReverted } from "@/modules/wallet/signer";
 const EVM = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
 const VAULT = "0x1111111111111111111111111111111111111111" as const;
 const SPENDER = "0x2222222222222222222222222222222222222222" as const;
-const session = { kind: "test", address: "qor1x", evm: EVM } as unknown as TestSession;
+// Requests are signed and checked before sealing, so the wallet holds a throwaway ML-DSA-87 key and the chain answers with its public half.
+const buyerKey = generatePqcKeypair(new Uint8Array(32).fill(7));
+const session = { kind: "test", address: "qor1x", evm: EVM, account: { evm: EVM, pqc: buyerKey } } as unknown as TestSession;
+const keyReply = () =>
+  new Response(JSON.stringify({ found: true, account: { public_key: Buffer.from(buyerKey.publicKey).toString("base64"), possession_proven: true } }));
 const business = { slug: "counterparty-check", vault: VAULT, spender: SPENDER } as unknown as Business;
 const PRICE = 250_000n;
 const TEXT = "-----BEGIN QORESEAL-----sealed";
@@ -65,9 +71,15 @@ function placedLog(orderId: bigint) {
   return { address: VAULT, data, topics };
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (!url.endsWith(hexToQor(EVM.toLowerCase()))) throw new Error(`unexpected read ${url}`);
+    return keyReply();
+  });
   signerFor.mockReturnValue({ address: EVM, send, sendForReceipt });
   readVault.mockImplementation(async (_v: string, fn: string) => {
     if (fn === "servicePrice") return PRICE;
