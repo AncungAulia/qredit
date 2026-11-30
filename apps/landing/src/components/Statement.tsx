@@ -13,8 +13,8 @@ const LINES: Part[][] = [
 ];
 
 /**
- * One sentence that says what Qredit is. While the section scrolls through the viewport every word turns from grey
- * to black in reading order, and the marks fade in with their neighbours. Colour only, no movement; with reduced
+ * One sentence that says what Qredit is. While the section scrolls through the viewport every letter turns from
+ * grey to black in reading order, and the marks fade in with their neighbours. Colour only, no movement; with reduced
  * motion every word is black from the start.
  */
 export function Statement() {
@@ -26,10 +26,11 @@ export function Statement() {
     mm.add(MOTION_OK, () => {
       const parts = el.querySelectorAll<HTMLElement>("[data-part]");
       gsap.set(parts, { opacity: (_i, t: HTMLElement) => (t.dataset.part === "mark" ? 0.4 : 1) });
-      gsap.set(el.querySelectorAll("[data-part=word]"), { color: "var(--text-tertiary)" });
+      gsap.set(el.querySelectorAll("[data-part=char]"), { color: "var(--text-tertiary)" });
+      // Each letter takes a short step and overlaps the next a little, so the colour runs along the line.
       gsap
         .timeline({ scrollTrigger: { trigger: el, start: "top 80%", end: "bottom 30%", scrub: true } })
-        .to(parts, { color: "var(--text-primary)", opacity: 1, stagger: 0.1, ease: "none", duration: 0.1 });
+        .to(parts, { color: "var(--text-primary)", opacity: 1, stagger: 0.02, ease: "none", duration: 0.06 });
     });
     return () => mm.revert();
   }, []);
@@ -42,10 +43,15 @@ export function Statement() {
             {line.map((part, j) =>
               typeof part === "string" ? (
                 part.split(" ").map((word, k) => (
+                  // A word stays one unit so a line never breaks inside it; its letters take the colour one by one.
                   // The trailing space keeps the words apart when the sentence is read aloud or copied; the flex gap
                   // does the visual spacing.
-                  <span key={`${j}-${k}`} data-part="word">
-                    {`${word} `}
+                  <span key={`${j}-${k}`} className="whitespace-nowrap">
+                    {Array.from(word).map((ch, c) => (
+                      <span key={c} data-part="char">
+                        {ch}
+                      </span>
+                    ))}{" "}
                   </span>
                 ))
               ) : (

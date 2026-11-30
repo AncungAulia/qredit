@@ -20,7 +20,7 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 | Whole page | Lenis smooth scrolling; anchor links glide to their section |
 | Hero | Glass coins move at different depths as the hero scrolls away; the headline fades |
 | Hero carousel | A curved row of tiles drifts and speeds up with the scroll velocity |
-| Statement | Words turn from grey to black in reading order as the section scrolls |
+| Statement | Letters turn from grey to black in reading order as the section scrolls |
 | Sections | Content fades in with a small rise the first time it enters the viewport |
 | Finale | The sky drifts slowly against the scroll |
 
