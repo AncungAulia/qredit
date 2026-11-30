@@ -98,7 +98,7 @@ export async function checkAuth(o: {
 
 const accountReply = z.object({
   found: z.boolean(),
-  account: z.object({ public_key: z.string().optional(), possession_proven: z.unknown().optional() }).passthrough().optional(),
+  account: z.object({ public_key: z.string().optional(), possession_proven: z.unknown().optional() }).passthrough().nullish(), // the chain sends null for an unknown account
 });
 
 /**

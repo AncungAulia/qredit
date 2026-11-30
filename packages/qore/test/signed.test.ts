@@ -179,7 +179,11 @@ describe("key reader", () => {
     expect(urls[1]).toBe(`/api/chain/rest/qorechain/pqc/v1/account/${hexToQor(buyer)}`);
   });
   test("an account the chain does not know is null", async () => {
+    expect(await read(reply({ found: false, account: null }))).toBeNull(); // the testnet's real reply
     expect(await read(reply({ found: false }))).toBeNull();
+  });
+  test("a found account without its data is an unreadable reply", async () => {
+    await expect(read(reply({ found: true, account: null }))).rejects.toThrow(/unreadable/);
   });
   test("a key without proof of possession, with unknown proof, or of the wrong size is null", async () => {
     expect(await read(reply(account({ possession_proven: false })))).toBeNull();
