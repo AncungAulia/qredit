@@ -46,7 +46,9 @@ export function Hero() {
     <section
       ref={root}
       id="top"
-      className="relative isolate flex min-h-[720px] flex-col overflow-hidden bg-cover bg-top md:h-[100svh] md:min-h-[820px]"
+      // From tablet up the hero is exactly one screen tall; the headline, coins and tiles scale with the screen height
+      // (capped at the design sizes), so a short window, such as a laptop at 150 % display scaling, still shows it all.
+      className="relative isolate flex min-h-[720px] flex-col overflow-hidden bg-cover bg-top md:h-[100svh] md:min-h-[560px]"
       style={{ backgroundImage: SKY }}
     >
       {COINS.map((c) => (
@@ -73,16 +75,16 @@ export function Hero() {
             alt=""
             draggable={false}
             className={cn("h-auto max-md:!w-[52px]", c.blur && "blur-[2px]")}
-            style={{ width: c.size }}
+            style={{ width: `min(${c.size}px, ${(c.size / 9).toFixed(2)}vh)` }}
           />
         </div>
       ))}
 
       <div
         data-hero-copy
-        className="mx-auto flex max-w-[960px] flex-col items-center gap-5 px-4 pt-[132px] text-center md:pt-[150px]"
+        className="mx-auto flex max-w-[960px] flex-col items-center gap-5 px-4 pt-[132px] text-center md:gap-[clamp(12px,2.2vh,20px)] md:pt-[clamp(96px,16.5vh,150px)]"
       >
-        <h1 className="text-[44px] leading-[1.05] font-semibold tracking-[-1.4px] text-[#fafaf9] md:text-[76px] md:tracking-[-2.5px]">
+        <h1 className="text-[44px] leading-[1.05] font-semibold tracking-[-1.4px] text-[#fafaf9] md:text-[clamp(48px,min(5.3vw,8.4vh),76px)] md:tracking-[-2.5px]">
           Credit for AI agents,
           <br />
           <span className="text-white/70">enforced on chain.</span>
@@ -91,7 +93,7 @@ export function Hero() {
           Lenders fund an agent&apos;s working capital. The chain decides how it may be spent, and every sale repays
           lenders first.
         </p>
-        <div className="flex flex-wrap justify-center gap-3 pt-3">
+        <div className="flex flex-wrap justify-center gap-3 pt-3 md:pt-[clamp(4px,1.3vh,12px)]">
           <LinkButton href={appUrl()}>Open the app</LinkButton>
           <LinkButton href="#how" variant="glass">
             See how it works
@@ -99,7 +101,7 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="mt-auto pt-8 pb-6 md:pb-10">
+      <div className="mt-auto pt-8 pb-6 md:pt-[clamp(8px,3vh,32px)] md:pb-[clamp(8px,3vh,40px)]">
         <Carousel />
       </div>
     </section>

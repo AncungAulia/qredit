@@ -92,7 +92,7 @@ export function Carousel() {
       <div
         ref={track}
         aria-hidden
-        className="flex w-max gap-4 py-10 will-change-transform [transform-style:preserve-3d] md:gap-5"
+        className="flex w-max gap-4 py-10 will-change-transform [transform-style:preserve-3d] md:gap-5 md:py-[clamp(16px,4.4vh,40px)]"
       >
         {[0, 1].map((copy) =>
           TILES.map(([file]) => (
@@ -104,7 +104,7 @@ export function Carousel() {
               width={260}
               height={320}
               draggable={false}
-              className="h-[184px] w-[150px] shrink-0 rounded-[18px] shadow-[0_18px_40px_-12px_rgba(11,42,74,0.35)] select-none md:h-[246px] md:w-[200px] md:rounded-[24px]"
+              className="aspect-[200/246] h-[184px] w-auto shrink-0 rounded-[18px] shadow-[0_18px_40px_-12px_rgba(11,42,74,0.35)] select-none md:h-[clamp(150px,27vh,246px)] md:rounded-[24px]"
             />
           )),
         )}
