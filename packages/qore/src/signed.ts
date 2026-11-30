@@ -37,14 +37,14 @@ function sortKeys(value: unknown): unknown {
 
 /** The JSON text of a value with object keys sorted at every level. The value goes through JSON first, so both sides hash the same data. */
 function canonicalJson(value: unknown): string {
-  let text: string | undefined;
+  const fail = (why: string) => new Error(`value cannot be represented as JSON: ${why}`);
   try {
-    text = JSON.stringify(value);
+    const text = JSON.stringify(value);
+    if (text === undefined) throw fail("no JSON form");
+    return JSON.stringify(sortKeys(JSON.parse(text)));
   } catch (e) {
-    throw new Error(`value cannot be represented as JSON: ${e instanceof Error ? e.message : String(e)}`);
+    throw e instanceof Error && e.message.startsWith("value cannot be represented as JSON") ? e : fail(e instanceof Error ? e.message : String(e));
   }
-  if (text === undefined) throw new Error("value cannot be represented as JSON");
-  return JSON.stringify(sortKeys(JSON.parse(text)));
 }
 
 const digest = (value: unknown): `0x${string}` => keccak256(utf8(canonicalJson(value)));
@@ -59,6 +59,8 @@ export function reportText(o: { vault: string; orderId: string; reportHash: `0x$
 
 /** Hash of a report without its `auth` field. */
 export function reportDigest(report: Record<string, unknown>): `0x${string}` {
+  // A report is a JSON object. Without this check [1] and {"0":1} would share a digest, and null would throw a raw TypeError.
+  if (report === null || typeof report !== "object" || Array.isArray(report)) throw new Error("report must be a JSON object");
   const { auth: _auth, ...rest } = report;
   return digest(rest);
 }

@@ -5,9 +5,12 @@ import { requestSchema } from "../src/seal.ts";
 import { hexToQor } from "../src/address.ts";
 
 const chainId = "qorechain-diana";
+// Fixture addresses contain a-f, so changing their case really changes the text.
 const vault = "0x37bbb37dd96a973a22ca64bc809a8bc4d54b03d4";
-const buyer = "0x1111111111111111111111111111111111111111";
-const other = "0x2222222222222222222222222222222222222222";
+const vaultMixed = "0x37BBb37dD96a973A22cA64bc809A8bC4d54B03D4";
+const buyer = "0xa1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e";
+const buyerMixed = "0xA1b2C3d4E5f60718293A4b5C6d7E8f9A0b1C2d3E";
+const other = "0xb2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f";
 const reportHash = `0x${"ab".repeat(32)}` as const;
 // Throwaway keys from fixed seeds.
 const buyerKey = pqKeyFromSeed(new Uint8Array(32).fill(1));
@@ -16,25 +19,38 @@ const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 const sign = (text: string, key = buyerKey, signer = buyer, chain = chainId) => signText({ chainId: chain, secretKey: key.secretKey, signer, text });
-const check = (text: string, auth: unknown, key: Uint8Array | null = buyerKey.publicKey, signer = buyer, chain = chainId) =>
-  checkAuth({ chainId: chain, text, signer, auth, readKey: async () => key });
+
+// checkAuth with a key stub that looks keys up by the exact address it is asked for (a case-sensitive map) and records every call.
+let calls: string[] = [];
+const check = (text: string, auth: unknown, o: { signer?: string; chain?: string; keys?: Record<string, Uint8Array | null> } = {}) => {
+  calls = [];
+  const keys = o.keys ?? { [buyer]: buyerKey.publicKey };
+  return checkAuth({ chainId: o.chain ?? chainId, text, signer: o.signer ?? buyer, auth, readKey: async (a) => (calls.push(a), keys[a] ?? null) });
+};
 
 describe("message texts", () => {
   // Expected hashes were computed with `cast keccak` over these hand-written canonical strings, not with the code under test:
-  //   {"buyer":"0x1111...","input":"Review this contract","serviceId":1,"vault":"0x37bb..."}
+  //   {"buyer":"0xa1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e","input":"Review this contract","serviceId":1,"vault":"0x37bbb37dd96a973a22ca64bc809a8bc4d54b03d4"}
   //   {"orderId":"7","reportHash":"0xabab...","vault":"0x37bb..."}
   test("request text is fixed", () => {
     expect(requestText({ buyer, vault, serviceId: 1, input: "Review this contract" })).toBe(
-      "qredit-request-v1:0x8cd67622d3f7e8d47ed2f03aae667287062d2fe3b4d668c4fc836fc5eb4b704c",
+      "qredit-request-v1:0xe425a3c3a3f89db859806ea552cb471a375f715d389ea82a1a972a2a78fe4352",
     );
   });
   test("report text is fixed", () => {
     expect(reportText({ vault, orderId: "7", reportHash })).toBe("qredit-report-v1:0x01bed59903ffadc1c78aff498f0bea1dcb8f85a6bb55287aa270bbb746cd61b2");
   });
-  test("addresses are lowercased in both texts", () => {
-    const up = (a: string) => "0x" + a.slice(2).toUpperCase();
-    expect(requestText({ buyer: up(buyer), vault: up(vault), serviceId: 1, input: "Review this contract" })).toBe(requestText({ buyer, vault, serviceId: 1, input: "Review this contract" }));
-    expect(reportText({ vault: up(vault), orderId: "7", reportHash })).toBe(reportText({ vault, orderId: "7", reportHash }));
+  test("a mixed-case buyer gives the same request text as the lowercase buyer", () => {
+    const lowerText = requestText({ buyer, vault, serviceId: 1, input: "Review this contract" });
+    expect(requestText({ buyer: buyerMixed, vault, serviceId: 1, input: "Review this contract" })).toBe(lowerText);
+    expect(lowerText).toBe("qredit-request-v1:0xe425a3c3a3f89db859806ea552cb471a375f715d389ea82a1a972a2a78fe4352");
+  });
+  test("a mixed-case vault gives the same text in both messages", () => {
+    expect(requestText({ buyer, vault: vaultMixed, serviceId: 1, input: "Review this contract" })).toBe(requestText({ buyer, vault, serviceId: 1, input: "Review this contract" }));
+    expect(reportText({ vault: vaultMixed, orderId: "7", reportHash })).toBe(reportText({ vault, orderId: "7", reportHash }));
+  });
+  test("an uppercase-hex report hash gives the same report text", () => {
+    expect(reportText({ vault, orderId: "7", reportHash: `0x${"AB".repeat(32)}` })).toBe(reportText({ vault, orderId: "7", reportHash }));
   });
   // cast keccak '{"a":{"b":[1,{"c":2,"d":3}],"z":"x"},"title":"t"}'
   const expected = "0xda9fd35dd01aff75f0813dd839af5e3ac70349951ebed22b5078aad6f809dd45";
@@ -48,6 +64,20 @@ describe("message texts", () => {
     expect(reportDigest({ x: 1, y: undefined })).toBe(reportDigest({ x: 1 }));
     expect(reportDigest({ at: new Date(0) })).toBe(reportDigest({ at: "1970-01-01T00:00:00.000Z" }));
     expect(() => reportDigest({ n: 1n })).toThrow(/JSON/);
+  });
+  test("reportDigest refuses values that are not a JSON object", () => {
+    for (const v of [null, [1], [], "text", 42, undefined]) expect(() => reportDigest(v as never)).toThrow(/report must be a JSON object/);
+    // [1] and {"0":1} must never share a digest.
+    expect(() => reportDigest([1] as never)).toThrow();
+    expect(reportDigest({ "0": 1 })).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+  test("reportDigest turns a stack overflow from deep nesting into the same clear error", () => {
+    // In Bun, depth 20,000 passes JSON.stringify and JSON.parse and overflows only in the key sorting; 50,000 overflows in stringify.
+    for (const depth of [20_000, 50_000]) {
+      let deep: Record<string, unknown> = {};
+      for (let i = 0; i < depth; i++) deep = { a: deep };
+      expect(() => reportDigest(deep)).toThrow(/cannot be represented as JSON/);
+    }
   });
   test("each field changes the text", () => {
     const base = { buyer, vault, serviceId: 1, input: "x" };
@@ -67,14 +97,36 @@ describe("signing and checking", () => {
   const reqText = requestText({ buyer, vault, serviceId: 1, input: "Review this contract" });
   const repText = reportText({ vault, orderId: "7", reportHash });
 
-  test("a valid request and report pass; the signer is stored lowercase", async () => {
-    const mixed = "0x" + buyer.slice(2).toUpperCase();
-    const auth = sign(reqText, buyerKey, mixed);
-    expect(auth.signer).toBe(buyer);
+  test("a valid request and report pass", async () => {
+    const auth = sign(reqText);
     expect(auth.scheme).toBe("ml-dsa-87");
     expect(await check(reqText, auth)).toBe("valid");
     expect(await check(repText, sign(repText))).toBe("valid");
-    expect(await check(reqText, auth, buyerKey.publicKey, mixed)).toBe("valid");
+  });
+  test("signText stores the signer in lowercase", () => {
+    expect(sign(reqText, buyerKey, buyerMixed).signer).toBe(buyer);
+  });
+  test("the signer and auth.signer match whatever their case, and the key is read for the lowercase expected signer only", async () => {
+    const auth = sign(reqText);
+    const mixedAuth = { ...auth, signer: buyerMixed };
+    expect(await check(reqText, auth, { signer: buyerMixed })).toBe("valid");
+    expect(calls).toEqual([buyer]);
+    expect(await check(reqText, mixedAuth, { signer: buyer })).toBe("valid");
+    expect(calls).toEqual([buyer]);
+    expect(await check(reqText, mixedAuth, { signer: buyerMixed })).toBe("valid");
+    expect(calls).toEqual([buyer]);
+    expect(await check(reqText, auth)).toBe("valid");
+    expect(calls).toEqual([buyer]);
+  });
+  test("a text built from a mixed-case buyer is signed and checked like the lowercase one", async () => {
+    const text = requestText({ buyer: buyerMixed, vault, serviceId: 1, input: "Review this contract" });
+    expect(await check(text, sign(text, buyerKey, buyerMixed), { signer: buyerMixed })).toBe("valid");
+    expect(await check(reqText, sign(text, buyerKey, buyerMixed))).toBe("valid");
+  });
+  test("the key of another account is not used", async () => {
+    // The stub holds the buyer's key only under another address, so reading any other address must not verify.
+    expect(await check(reqText, sign(reqText), { keys: { [other]: buyerKey.publicKey } })).toBe("invalid");
+    expect(calls).toEqual([buyer]);
   });
   test("a changed text fails, and a signature does not carry over to another vault, order or purpose", async () => {
     const auth = sign(reqText);
@@ -88,9 +140,9 @@ describe("signing and checking", () => {
   });
   test("the wrong signer, key or chain fails", async () => {
     const auth = sign(reqText);
-    expect(await check(reqText, auth, buyerKey.publicKey, other)).toBe("invalid");
-    expect(await check(reqText, auth, otherKey.publicKey)).toBe("invalid");
-    expect(await check(reqText, auth, buyerKey.publicKey, buyer, "qorechain-other")).toBe("invalid");
+    expect(await check(reqText, auth, { signer: other, keys: { [other]: buyerKey.publicKey } })).toBe("invalid");
+    expect(await check(reqText, auth, { keys: { [buyer]: otherKey.publicKey } })).toBe("invalid");
+    expect(await check(reqText, auth, { chain: "qorechain-other" })).toBe("invalid");
   });
   test("a malformed auth is invalid without throwing and without reading the key", async () => {
     const auth = sign(reqText);
@@ -128,12 +180,32 @@ describe("signing and checking", () => {
     expect(await check(reqText, { ...auth, signature: auth.signature.replace(/\+/g, "-").replace(/\//g, "_") })).toBe("invalid");
     expect(await check(reqText, { ...auth, signature: auth.signature + "=" })).toBe("invalid");
   });
+  test("base64 that a lenient decoder such as atob would accept is refused, and the key is not read", async () => {
+    const auth = sign(reqText);
+    const sig = auth.signature;
+    expect(sig.length).toBe(6172);
+    expect(sig.endsWith("==")).toBe(true);
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const last = sig.length - 3; // the last data character: only its top 2 bits are used, the other 4 must be zero
+    const dirty = sig.slice(0, last) + alphabet[alphabet.indexOf(sig[last]!) | 1] + sig.slice(last + 1);
+    const unpadded = sig.replace(/=+$/, "");
+    const variants = { "non-zero trailing bits": dirty, "no padding": unpadded, "unpadded with a space on each side": ` ${unpadded} ` };
+    for (const [name, signature] of Object.entries(variants)) {
+      expect(signature.length, name).toBeLessThanOrEqual(6172);
+      expect(signature, name).not.toBe(sig);
+      expect(unb64(signature), `${name}: atob must decode to the same bytes, or the case proves nothing`).toEqual(unb64(sig));
+      expect(await check(reqText, { ...auth, signature }), name).toBe("invalid");
+      expect(calls, name).toEqual([]);
+    }
+    expect(await check(reqText, auth)).toBe("valid");
+  });
   test("a missing auth gives missing", async () => {
     expect(await check(reqText, undefined)).toBe("missing");
     expect(await check(reqText, null)).toBe("missing");
   });
   test("a key that is not registered or proven gives invalid", async () => {
-    expect(await check(reqText, sign(reqText), null)).toBe("invalid");
+    expect(await check(reqText, sign(reqText), { keys: { [buyer]: null } })).toBe("invalid");
+    expect(await check(reqText, sign(reqText), { keys: {} })).toBe("invalid");
   });
   test("a failed key read throws", async () => {
     const readKey = async (): Promise<Uint8Array | null> => {
@@ -142,7 +214,7 @@ describe("signing and checking", () => {
     await expect(checkAuth({ chainId, text: reqText, signer: buyer, auth: sign(reqText), readKey })).rejects.toThrow("network down");
   });
   test("a key of the wrong size cannot make verification throw", async () => {
-    expect(await check(reqText, sign(reqText), new Uint8Array(10))).toBe("invalid");
+    expect(await check(reqText, sign(reqText), { keys: { [buyer]: new Uint8Array(10) } })).toBe("invalid");
   });
 });
 
@@ -182,6 +254,9 @@ describe("key reader", () => {
     expect(await read(reply({ found: false, account: null }))).toBeNull(); // the testnet's real reply
     expect(await read(reply({ found: false }))).toBeNull();
   });
+  test("found:false wins over a proven key in account", async () => {
+    expect(await read(reply({ found: false, account: account().account }))).toBeNull();
+  });
   test("a found account without its data is an unreadable reply", async () => {
     await expect(read(reply({ found: true, account: null }))).rejects.toThrow(/unreadable/);
   });
@@ -209,6 +284,15 @@ describe("key reader", () => {
   test("a request that does not finish is aborted", async () => {
     const f = (_: string, init?: RequestInit) => new Promise((_res, rej) => init?.signal?.addEventListener("abort", () => rej(new Error("aborted"))));
     await expect(createKeyReader({ rest: "https://r", fetch: f as unknown as typeof fetch, timeoutMs: 20 })(buyer)).rejects.toThrow("aborted");
+  });
+  test("a reply whose headers arrive but whose body stalls is aborted by the timeout", async () => {
+    const f = async (_: string, init?: RequestInit) => {
+      const body = new ReadableStream({ start: (c) => init?.signal?.addEventListener("abort", () => c.error(new Error("aborted"))) });
+      return new Response(body, { status: 200 });
+    };
+    const hung = new Promise((_, rej) => setTimeout(() => rej(new Error("hung: the stalled body was never cut off")), 1000));
+    const run = createKeyReader({ rest: "https://r", fetch: f as unknown as typeof fetch, timeoutMs: 20 })(buyer);
+    await expect(Promise.race([run, hung])).rejects.toThrow("aborted");
   });
   test("an invalid address is null without a request", async () => {
     let calls = 0;
