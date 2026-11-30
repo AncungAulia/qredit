@@ -7,6 +7,7 @@ import { api, ApiError, parseResponse } from "@/lib/apiClient";
 import { readVault, restUrl } from "@/lib/chain";
 import { env } from "@/lib/env";
 import { readFusdAllowance, readFusdBalance } from "@/lib/fusd";
+import { loadWithLimit, withLimit } from "@/lib/limit";
 import type { Business } from "@/lib/schemas";
 import { signRequest } from "@/modules/orders/api/signRequest";
 import { envelopeResponseSchema } from "@/modules/orders/schemas/envelope.schema";
@@ -18,6 +19,9 @@ type Hex = `0x${string}`;
 
 /** Where an order is: each value is the step that is running, "placed" is the end. */
 export type PlaceOrderProgress = "sealing" | "posting" | "window" | "approving" | "buying" | "placed";
+
+/** The recipient lookup (the card, then the key on chain) has no time limit of its own in the sealing library. */
+export const RECIPIENT_LIMIT_MS = 30_000;
 
 export const NOT_SEALABLE_SENTENCE = "This business cannot receive sealed requests right now.";
 export const NOT_STORED_SENTENCE = "The sealed request could not be stored. Nothing was paid; please try again.";
@@ -89,9 +93,9 @@ export async function placeOrder(
 
   onProgress("sealing");
   // The seal code is large; it loads when an order is placed, not with the page.
-  const { createRecipientResolver, sealRequest } = await beforePayment(() => import("@qredit/qore/seal"));
+  const { createRecipientResolver, sealRequest } = await beforePayment(() => loadWithLimit(() => import("@qredit/qore/seal")));
   const resolve = createRecipientResolver({ rest: restUrl(), chainId: env.chainId, card: fetchCard });
-  const recipient = await beforePayment(() => resolve(business.spender));
+  const recipient = await beforePayment(() => withLimit(resolve(business.spender), RECIPIENT_LIMIT_MS));
   if (!recipient) throw new TxFailed(null, NOT_SEALABLE_SENTENCE);
   // The request is signed by the account that will send the buy, and checked with that account's key on chain, before
   // anything is sealed, posted or paid. A signature that does not pass stops the order here.

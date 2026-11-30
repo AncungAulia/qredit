@@ -41,21 +41,23 @@ vi.mock("@qredit/qore/seal", async (orig) => ({
   createRecipientResolver: () => (a: string) => resolve(a),
 }));
 
-import { encodeAbiParameters, encodeEventTopics } from "viem";
+import { encodeAbiParameters, encodeEventTopics, getAddress } from "viem";
 import { envelopeHash, REQUEST_PURPOSE, requestSchema, VAULT_EVENTS } from "@qredit/qore";
 import { hexToQor } from "@qredit/qore/address";
 import { checkAuth, requestText } from "@qredit/qore/signed";
 import { ApiError } from "@/lib/apiClient";
 import type { Business } from "@/lib/schemas";
+import { LOAD_LIMIT_MS } from "@/lib/limit";
 import { KEY_READ_LIMIT_MS, KEY_UNREADABLE_SENTENCE, NOT_SIGNED_SENTENCE } from "@/modules/orders/api/signRequest";
-import { NOT_PAID_SENTENCE, placeOrder } from "@/modules/orders/api/orders.api";
+import { NOT_PAID_SENTENCE, placeOrder, RECIPIENT_LIMIT_MS } from "@/modules/orders/api/orders.api";
 import { NO_TEST_WALLET_SENTENCE } from "@/modules/wallet/act";
 import type { WalletSession } from "@/modules/wallet/session";
 
 const BUYER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
 const OTHER_ACCOUNT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as const;
-const VAULT = "0x1111111111111111111111111111111111111111" as const;
-const SPENDER = "0x2222222222222222222222222222222222222222" as const;
+// Checksummed, so the letters are in mixed case.
+const VAULT = getAddress("0xabcdef0123456789abcdef0123456789abcdef01");
+const SPENDER = getAddress("0xbbccddee22222222222222222222222222aaff22");
 const INPUT = "0x9999999999999999999999999999999999999999";
 const PRICE = 250_000n;
 const buyerKey = generatePqcKeypair(new Uint8Array(32).fill(7));
@@ -84,7 +86,7 @@ const lastPosted = (): string => (post.mock.calls.at(-1)![1] as { body: string }
 const sealedRequest = (text: string): unknown =>
   JSON.parse(
     new TextDecoder().decode(
-      open({ chainId: "qorechain-diana", purpose: REQUEST_PURPOSE, envelope: envelopeFromText(text), keys: spenderSeal, aad: new TextEncoder().encode(VAULT) }),
+      open({ chainId: "qorechain-diana", purpose: REQUEST_PURPOSE, envelope: envelopeFromText(text), keys: spenderSeal, aad: new TextEncoder().encode(VAULT.toLowerCase()) }),
     ),
   );
 
@@ -126,6 +128,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.doUnmock("@qredit/qore/signed");
+  // A test may replace the sealing code; put the fake recipient lookup back for the next one.
+  vi.doMock("@qredit/qore/seal", async (orig) => ({
+    ...(await orig<typeof import("@qredit/qore/seal")>()),
+    createRecipientResolver: () => (a: string) => resolve(a),
+  }));
   vi.useRealTimers();
   vi.unstubAllGlobals();
   spies.splice(0).forEach((s) => s.mockRestore());
@@ -326,5 +333,108 @@ describe("a request that cannot be signed and checked stops before anything is s
     for (const s of secrets) expect(shown).not.toContain(s.slice(0, 40));
     for (const spy of spies) expect(spy.mock.calls).toHaveLength(0);
     expect(JSON.stringify(fetchFake.mock.calls)).not.toContain(secrets[0]!.slice(0, 40));
+  });
+});
+
+// Loading the signing and sealing code, and looking up the recipient, may never end. Each ends the order, before anything is sent.
+describe("code that never loads", () => {
+  const HANG_SIGNED = () => vi.doMock("@qredit/qore/signed", () => new Promise(() => {}));
+  const HANG_SEAL = () => vi.doMock("@qredit/qore/seal", () => new Promise(() => {}));
+  const untilCalled = async (fn: { mock: { calls: unknown[] } }) => {
+    for (let i = 0; i < 1000 && fn.mock.calls.length === 0; i++) await new Promise((r) => setImmediate(r));
+  };
+
+  async function freshOrder(): Promise<(s?: WalletSession) => Promise<unknown>> {
+    vi.resetModules();
+    const fresh = await import("@/modules/orders/api/orders.api");
+    return (s = session) => fresh.placeOrder(s, business, 0, INPUT, () => {});
+  }
+
+  test("a signing code that never loads ends the order after the load limit", async () => {
+    HANG_SIGNED();
+    const placeFresh = await freshOrder();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const result = placeFresh().then(() => "paid", (e: unknown) => e);
+    await untilCalled(resolve); // the recipient is looked up first, then the signing code is requested
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    expect(await result).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    nothingSentOrPaid();
+    expect(fetchFake).not.toHaveBeenCalled();
+  });
+
+  test("a sealing code that never loads ends the order after the load limit", async () => {
+    HANG_SEAL();
+    const placeFresh = await freshOrder();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const result = placeFresh().then(() => "paid", (e: unknown) => e);
+    await untilCalled(readBalance);
+    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    expect(await result).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    nothingSentOrPaid();
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["signing", "@qredit/qore/signed"],
+    ["sealing", "@qredit/qore/seal"],
+  ])("a late %s load does not continue the stopped order, and a new attempt places exactly one order", async (_n, specifier) => {
+    let release!: (m: unknown) => void;
+    const late = new Promise((r) => (release = r));
+    const actual = await vi.importActual<Record<string, unknown>>(specifier);
+    vi.resetModules();
+    const factory = vi.fn(() => late);
+    vi.doMock(specifier, factory);
+    const fresh = await import("@/modules/orders/api/orders.api");
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const first = fresh.placeOrder(session, business, 0, INPUT, () => {}).then(() => "paid", (e: unknown) => e);
+    await untilCalled(factory);
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    expect(await first).toMatchObject({ reason: NOT_PAID_SENTENCE });
+    vi.useRealTimers();
+    // The load ends after the order was stopped (the sealing code with the same fake recipient lookup as the other tests).
+    release(specifier.endsWith("/seal") ? { ...actual, createRecipientResolver: () => (a: string) => resolve(a) } : actual);
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    nothingSentOrPaid();
+    expect((await fresh.placeOrder(session, business, 0, INPUT, () => {}))).toEqual({ orderId: "7", buyTx: "0xbuy" });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sendForReceipt).toHaveBeenCalledTimes(1);
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  test("a late failure of the load is harmless", async () => {
+    let fail!: (e: Error) => void;
+    const late = new Promise((_, f) => (fail = f));
+    vi.resetModules();
+    const factory = vi.fn(() => late);
+    vi.doMock("@qredit/qore/signed", factory);
+    const fresh = await import("@/modules/orders/api/orders.api");
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const first = fresh.placeOrder(session, business, 0, INPUT, () => {}).then(() => "paid", (e: unknown) => e);
+    await untilCalled(factory);
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 1);
+    expect(await first).toMatchObject({ reason: NOT_PAID_SENTENCE });
+    vi.useRealTimers();
+    fail(new Error("offline"));
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+    nothingSentOrPaid();
+  });
+
+  test("a recipient lookup that never ends stops the order before anything is signed or sent", async () => {
+    resolve.mockReturnValue(new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const result = place().then(() => "paid", (e: unknown) => e);
+    await untilCalled(resolve);
+    await vi.advanceTimersByTimeAsync(RECIPIENT_LIMIT_MS + 1);
+    expect(await result).toMatchObject({ name: "TxFailed", hash: null, reason: NOT_PAID_SENTENCE });
+    nothingSentOrPaid();
+    expect(fetchFake).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import type { MessageAuth } from "@qredit/qore/signed";
 import { restUrl } from "@/lib/chain";
 import { env } from "@/lib/env";
+import { loadWithLimit, withLimit } from "@/lib/limit";
 import type { WalletSession } from "@/modules/wallet/session";
 import { testWalletOf, TxFailed } from "@/modules/wallet/signer";
 
@@ -15,14 +16,6 @@ export const KEY_READ_LIMIT_MS = 10_000;
 
 class KeyReadFailed extends Error {}
 
-function withLimit<T>(read: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const limit = new Promise<never>((_, fail) => {
-    timer = setTimeout(() => fail(new Error("The read took too long.")), ms);
-  });
-  return Promise.race([read, limit]).finally(() => clearTimeout(timer));
-}
-
 /**
  * Signs the request of one order with the ML-DSA-87 key of the test wallet that will send the buy, and checks the
  * signature with the key that account has on chain, exactly as the agent will. It returns only a valid signature.
@@ -34,7 +27,7 @@ export async function signRequest(o: { session: WalletSession; buyer: Hex; vault
   const wallet = testWalletOf(o.session);
   // The key that signs must belong to the account that sends the buy; QoreX is never asked to sign.
   if (!wallet || wallet.account?.evm?.toLowerCase() !== o.buyer.toLowerCase()) throw new TxFailed(null, NOT_SIGNED_SENTENCE);
-  const { checkAuth, createKeyReader, requestText, signText } = await import("@qredit/qore/signed");
+  const { checkAuth, createKeyReader, requestText, signText } = await loadWithLimit(() => import("@qredit/qore/signed"));
   const text = requestText({ buyer: o.buyer, vault: o.vault, serviceId: o.serviceId, input: o.input });
   const auth = signText({ chainId: env.chainId, secretKey: wallet.account.pqc.secretKey, signer: o.buyer, text });
   const read = createKeyReader({ rest: restUrl() });

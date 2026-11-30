@@ -56,3 +56,9 @@ test("the signature check loads the signing code only when it runs", () => {
   const text = readFileSync(join(__dirname, "../../../modules/inbox/api/reportSignature.ts"), "utf8");
   expect(text).toMatch(/\(\) => import\("@qredit\/qore\/signed"\)/);
 });
+
+test("an order loads the signing and sealing code only when it runs", () => {
+  const read = (f: string) => readFileSync(join(__dirname, "../../../modules/orders/api", f), "utf8");
+  expect(read("signRequest.ts")).toMatch(/\(\) => import\("@qredit\/qore\/signed"\)/);
+  expect(read("orders.api.ts")).toMatch(/\(\) => import\("@qredit\/qore\/seal"\)/);
+});
