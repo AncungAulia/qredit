@@ -191,7 +191,6 @@ To run the web app locally, see [apps/fe/README.md](apps/fe/README.md).
 
 ## Credits
 
-- **Idea:** inspired by Lien, a project on NEAR that gives credit to AI agents.
 - **QoreChain:** `@qorechain/sdk`, `@qorechain/evm`, `@qorechain/qoreseal`, `@qorechain/qorex-types`, `@qorechain/mcp`, and `@qorechain/qoresign` (spikes). The QoreChain documentation and the Build Before Q-Day workshop guides were used as references.
 - **Contracts:** OpenZeppelin Contracts, forge-std and Foundry.
 - **Agents and backend:** Bun, Mastra, AI SDK, Hono, CosmJS, cosmjs-types, viem, Zod, postgres, PGlite, and the noble and scure cryptography libraries. The agents reach their language models through OpenRouter. The database is hosted on Supabase.
