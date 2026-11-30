@@ -13,7 +13,12 @@ const CX = 7.81;
 const CY = 7.97;
 const RING_R = 5.9;
 const RING_W = 4.8;
-const CORNER = 8.4; // from the centre past the corner point (15.62, 15.78)
+// The corner square starts a little left of and above the centre, and the ring runs 10 degrees into the corner's
+// quarter at both ends, so the pieces overlap and no hairline seam shows where they meet.
+const CORNER_START = 0.5;
+const CORNER = 8.9; // from just before the centre past the corner point (15.62, 15.78)
+const RING_ARC = 0.81; // three quarters of the circle plus 10 degrees at each end
+const RING_ROTATE = 80; // start 10 degrees before the bottom
 
 /**
  * The intro, "the Q locks": on the page white the Corner Q's ring draws round from the bottom through three
@@ -44,6 +49,7 @@ export function Intro() {
         .timeline()
         .set(q("[data-ring]"), { strokeDashoffset: 0 })
         .set(q("[data-corner]"), { attr: { width: CORNER, height: CORNER } })
+        .set(q("[data-mask-group]"), { attr: { mask: "none" } })
         .set(q("[data-letters-clip]"), { attr: { width: 50 } })
         .call(lift, undefined, 1.1)
         .to(el, { autoAlpha: 0, duration: 0.3, ease: "none" }, 1.1)
@@ -53,10 +59,14 @@ export function Intro() {
       };
     }
 
-    const tl = gsap.timeline({ delay: 0.15 });
+    // The drawing starts once the page has loaded and gone quiet (at most about 2 s in); started earlier, the page's
+    // own start-up work landed in the middle of the ring and made it stutter. The cover is plain white meanwhile.
+    const tl = gsap.timeline({ paused: true });
     tl.to(q("[data-ring]"), { strokeDashoffset: 0, duration: 0.9, ease: "power2.inOut" })
       // The corner grows from the centre of the Q out to its hard bottom-right point and clicks in with a small overshoot.
       .to(q("[data-corner]"), { attr: { width: CORNER, height: CORNER }, duration: 0.42, ease: "back.out(2.4)" }, 0.78)
+      // Once whole, the mask is dropped: the Q is the plain logo shape, with no edge of the mask pieces left.
+      .set(q("[data-mask-group]"), { attr: { mask: "none" } }, 1.22)
       .fromTo(q("[data-mark]"), { scale: 0.94 }, { scale: 1, svgOrigin: `${CX} ${CY}`, duration: 0.5, ease: "back.out(3)" }, 0.8)
       .to(q("[data-letters-clip]"), { attr: { width: 50 }, duration: 0.6, ease: "power3.inOut" }, 1.05)
       // A short hold on the whole logo, then the cover lifts.
@@ -67,7 +77,27 @@ export function Intro() {
       .to(q("[data-lip]"), { scaleY: 0, duration: 0.41, ease: "power2.out" }, "lift+=0.34")
       .call(done);
 
+    let cancelled = false;
+    const loaded = new Promise<void>((resolve) => {
+      if (document.readyState === "complete") resolve();
+      else window.addEventListener("load", () => resolve(), { once: true });
+    });
+    const cap = new Promise<void>((resolve) => window.setTimeout(resolve, 1500));
+    void Promise.race([loaded, cap]).then(() => {
+      // Then wait for a quiet moment (React and the images settle just after load), and start on a fresh frame.
+      const start = () =>
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          performance.mark("qredit:intro-start");
+          tl.play();
+        });
+      // Safari has no requestIdleCallback.
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 600 });
+      else setTimeout(start, 120);
+    });
+
     return () => {
+      cancelled = true;
       tl.kill();
     };
   }, []);
@@ -92,18 +122,18 @@ export function Intro() {
               stroke="#fff"
               strokeWidth={RING_W}
               pathLength={1}
-              strokeDasharray="0.75 1"
-              strokeDashoffset={0.75}
-              transform={`rotate(90 ${CX} ${CY})`}
+              strokeDasharray={`${RING_ARC} 1`}
+              strokeDashoffset={RING_ARC}
+              transform={`rotate(${RING_ROTATE} ${CX} ${CY})`}
             />
-            <rect data-corner x={CX} y={CY} width={0} height={0} fill="#fff" />
+            <rect data-corner x={CX - CORNER_START} y={CY - CORNER_START} width={0} height={0} fill="#fff" />
           </mask>
           <clipPath id="intro-letters">
             <rect data-letters-clip x={16.4} y={-2} width={0} height={24} />
           </clipPath>
         </defs>
         {/* Mask and clip sit on plain groups: on the paths they would move with each path's own transform. */}
-        <g mask="url(#intro-mark)">
+        <g data-mask-group mask="url(#intro-mark)">
           <g data-mark>
             <path transform={MARK.transform} d={MARK.d} fillRule="evenodd" fill="currentColor" />
           </g>
