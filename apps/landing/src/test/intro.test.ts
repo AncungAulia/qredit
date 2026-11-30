@@ -1,19 +1,21 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { HEAD_SCRIPT, INTRO_DONE, INTRO_LIFT, INTRO_SEEN_KEY, whenIntro } from "@/lib/intro";
+import { HEAD_SCRIPT, INTRO_DONE, INTRO_LIFT, whenIntro } from "@/lib/intro";
 
 afterEach(() => {
   delete document.documentElement.dataset.intro;
-  sessionStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 const runHeadScript = () => new Function(HEAD_SCRIPT)();
 
-test("the intro plays on a first visit and is skipped once seen in this session", () => {
+test("the intro plays on every load, starts at the hero and ignores a section link", () => {
   runHeadScript();
   expect(document.documentElement.dataset.intro).toBe("play");
-  sessionStorage.setItem(INTRO_SEEN_KEY, "1");
   runHeadScript();
-  expect(document.documentElement.dataset.intro).toBe("skip");
+  expect(document.documentElement.dataset.intro).toBe("play");
+  history.replaceState(null, "", "/#rules");
+  runHeadScript();
+  expect(window.location.hash).toBe("");
 });
 
 test("the hero waits for the cover to lift, and the page for the intro to end", () => {

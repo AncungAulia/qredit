@@ -17,7 +17,7 @@ GSAP ScrollTrigger and Lenis, all switched off when the visitor prefers reduced 
 
 | Where | What |
 |---|---|
-| Intro | "The Q locks": on the page white the Corner Q's ring draws round, its hard corner clicks in and "redit" opens beside it; the cover lifts with a curved lower edge while the hero builds. Once per browser session; skipped for a "#…" link and reduced motion (`Intro.tsx`, `lib/intro.ts`) |
+| Intro | "The Q locks": on the page white the Corner Q's ring draws round, its hard corner clicks in and "redit" opens beside it; the cover lifts with a curved lower edge while the hero builds. It plays on every load and cannot be skipped; every load starts at the hero (no scroll restore, a "#…" is dropped). Reduced motion: the whole logo holds, then the cover fades (`Intro.tsx`, `lib/intro.ts`) |
 | Hero | Builds as the cover lifts: the sky settles from a slight zoom, headline words rise, nav, text and buttons follow, coins come in from depth, the carousel rises last |
 | Whole page | Lenis smooth scrolling; in-page links glide to their section and leave no "#…" in the address |
 | Hero | Glass coins move at different depths as the hero scrolls away; the headline fades |

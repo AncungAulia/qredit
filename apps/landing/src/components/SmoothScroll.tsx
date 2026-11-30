@@ -27,7 +27,10 @@ export function SmoothScroll() {
       lenis = l;
     }
     // The page stays still while the intro plays; positions are measured again once it is gone.
-    if (lenis && document.documentElement.dataset.intro !== "skip") lenis.stop();
+    if (lenis && document.documentElement.dataset.intro !== "skip") {
+      lenis.stop();
+      lenis.scrollTo(0, { immediate: true, force: true });
+    }
     const stopIntroWait = whenIntro("done", () => {
       lenis?.start();
       ScrollTrigger.refresh();
@@ -38,12 +41,10 @@ export function SmoothScroll() {
       else window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY + ANCHOR_OFFSET });
     };
 
-    // An address that already carries a "#…" (an old link) lands on its section, then the hash is dropped. It waits
-    // a moment because the Next.js router writes the address once more right after the page starts.
+    // Every load starts at the hero (the intro plays on each one): a "#…" in the address is dropped, not followed.
+    // It waits a moment because the Next.js router writes the address once more right after the page starts.
     let clearHash = 0;
     if (window.location.hash) {
-      const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
-      if (target) requestAnimationFrame(() => scrollTo(target));
       clearHash = window.setTimeout(() => {
         history.replaceState(history.state, "", window.location.pathname + window.location.search);
       }, 300);

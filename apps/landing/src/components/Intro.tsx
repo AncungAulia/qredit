@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { LOGO_ART } from "@/config/wordmark";
-import { gsap } from "@/lib/gsap";
-import { INTRO_DONE, INTRO_LIFT, INTRO_SEEN_KEY } from "@/lib/intro";
+import { gsap, MOTION_OK } from "@/lib/gsap";
+import { INTRO_DONE, INTRO_LIFT } from "@/lib/intro";
 
 const [MARK, LETTERS] = LOGO_ART.paths;
 
@@ -18,8 +18,8 @@ const CORNER = 8.4; // from the centre past the corner point (15.62, 15.78)
 /**
  * The intro, "the Q locks": on the page white the Corner Q's ring draws round from the bottom through three
  * quarters, its hard bottom-right corner clicks into place, and "redit" opens beside it. Then the cover lifts with a
- * curved lower edge while the hero builds underneath (Hero listens for INTRO_LIFT). It plays once per browser
- * session; HEAD_SCRIPT skips it for a "#…" link, a repeat visit or reduced motion.
+ * curved lower edge while the hero builds underneath (Hero listens for INTRO_LIFT). It plays on every load and
+ * cannot be skipped. With reduced motion the whole logo shows at once, holds, and the cover fades out.
  */
 export function Intro() {
   const cover = useRef<HTMLDivElement>(null);
@@ -30,6 +30,28 @@ export function Intro() {
     if (!el || root.dataset.intro !== "play") return;
     window.scrollTo(0, 0);
     const q = gsap.utils.selector(el);
+    const lift = () => {
+      root.dataset.intro = "lift";
+      window.dispatchEvent(new Event(INTRO_LIFT));
+    };
+    const done = () => {
+      root.dataset.intro = "done";
+      window.dispatchEvent(new Event(INTRO_DONE));
+    };
+
+    if (!window.matchMedia(MOTION_OK).matches) {
+      const still = gsap
+        .timeline()
+        .set(q("[data-ring]"), { strokeDashoffset: 0 })
+        .set(q("[data-corner]"), { attr: { width: CORNER, height: CORNER } })
+        .set(q("[data-letters-clip]"), { attr: { width: 50 } })
+        .call(lift, undefined, 1.1)
+        .to(el, { autoAlpha: 0, duration: 0.3, ease: "none" }, 1.1)
+        .call(done);
+      return () => {
+        still.kill();
+      };
+    }
 
     const tl = gsap.timeline({ delay: 0.15 });
     tl.to(q("[data-ring]"), { strokeDashoffset: 0, duration: 0.9, ease: "power2.inOut" })
@@ -39,27 +61,11 @@ export function Intro() {
       .to(q("[data-letters-clip]"), { attr: { width: 50 }, duration: 0.6, ease: "power3.inOut" }, 1.05)
       // A short hold on the whole logo, then the cover lifts.
       .addLabel("lift", "+=0.3")
-      .call(
-        () => {
-          root.dataset.intro = "lift";
-          window.dispatchEvent(new Event(INTRO_LIFT));
-        },
-        undefined,
-        "lift",
-      )
+      .call(lift, undefined, "lift")
       .to(el, { yPercent: -101, duration: 0.75, ease: "power4.inOut" }, "lift")
       .fromTo(q("[data-lip]"), { scaleY: 0 }, { scaleY: 1, duration: 0.34, ease: "power2.in" }, "lift")
       .to(q("[data-lip]"), { scaleY: 0, duration: 0.41, ease: "power2.out" }, "lift+=0.34")
-      .call(() => {
-        root.dataset.intro = "done";
-        try {
-          sessionStorage.setItem(INTRO_SEEN_KEY, "1");
-        } catch {
-          // Storage may be blocked; the intro then plays again next time.
-        }
-        if ("scrollRestoration" in history) history.scrollRestoration = "auto";
-        window.dispatchEvent(new Event(INTRO_DONE));
-      });
+      .call(done);
 
     return () => {
       tl.kill();
