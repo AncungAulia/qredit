@@ -194,7 +194,38 @@ describe("own check", () => {
     expect(err).toBeInstanceOf(Error);
     expect(err).not.toBeInstanceOf(ReportSignRejected);
     expect(err).not.toBeInstanceOf(ReportSignUnavailable);
-    expect(s.logs.join("\n")).toContain("own-check-failed");
+    expect(err).toBeInstanceOf(ReportSignInternal);
+    expect(s.logs.length).toBe(1);
+    expect(s.logs[0]).toContain("own-check-failed");
+  });
+
+  test("a malformed secret key gives the fixed error and one log line, and its bytes appear nowhere", async () => {
+    const marker = "KEYMARKER-secret-bytes";
+    const bad = { ...acc.operatorA, pqc: { publicKey: acc.operatorA.pqc.publicKey, secretKey: new TextEncoder().encode(marker) } } as TestAccount;
+    const s = setup({ operators: () => [bad] });
+    const err = (await s.sign(s.req()).then(() => null, (e: unknown) => e)) as Error;
+    expect(err).toBeInstanceOf(ReportSignInternal);
+    expect(err.message).toBe("report signing failed");
+    expect(s.logs.length).toBe(1);
+    expect(s.logs[0]).toContain("sign-failed");
+    const text = [err.message, err.stack ?? "", s.logs.join("\n"), String((err as { cause?: unknown }).cause ?? "")].join("\n");
+    expect(text).not.toContain(marker);
+    expect(text).not.toContain(Buffer.from(marker).toString("hex"));
+    expect(text).not.toContain(Buffer.from(marker).toString("base64"));
+  });
+
+  test("a database error gives one log line, the typed internal error and none of its text", async () => {
+    const logs: string[] = [];
+    const sign = createReportSigner({
+      chainId: CHAIN_ID, vaults: async () => { throw new Error("DBMARKER-host"); }, order: async () => null, readOperator: async () => acc.operatorA.evm,
+      operators: [acc.operatorA], neverSign: [], log: (l: string) => logs.push(l),
+    });
+    const err = (await sign({ vault: VAULT, orderId: "7", reportHash: REPORT_HASH }).then(() => null, (e: unknown) => e)) as Error;
+    expect(err).toBeInstanceOf(ReportSignInternal);
+    expect(`${err.message}${err.stack}`).not.toContain("DBMARKER");
+    expect(logs.length).toBe(1);
+    expect(logs[0]).toContain("db-unavailable");
+    expect(logs[0]).not.toContain("DBMARKER");
   });
 });
 
