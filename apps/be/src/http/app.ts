@@ -15,6 +15,8 @@ import { faucetRoutes } from "./routes/faucet.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { orderRoutes } from "./routes/orders.ts";
 import { relayRoutes } from "./routes/relay.ts";
+import { reportSignatureRoutes } from "./routes/report-signatures.ts";
+import type { SignReport } from "../services/report-signer.ts";
 
 export { MAX_BODY_DEFAULT, MAX_BODY_ENVELOPE } from "./middleware/body-limit.ts";
 
@@ -26,6 +28,8 @@ export type AppDeps = {
   relay: (r: RelayRequest) => Promise<RelayResult>;
   faucet: (address: string, ip: string) => Promise<{ tx: string }>;
   verifyCard: (address: string, card: unknown) => Promise<CardVerdict>;
+  /** Signs the report of an order with its operator's ML-DSA-87 key. */
+  signReport: SignReport;
   /** Reverse proxies in front of the server (0 = ignore x-forwarded-for). */
   trustedProxyHops: number;
   /** Header the edge sets to the client ip (for example x-real-ip); preferred over x-forwarded-for when valid. */
@@ -51,6 +55,7 @@ export function createApp(deps: AppDeps): Hono {
   decisionRoutes(app, { db: deps.db, auth });
   orderRoutes(app, { db: deps.db, auth });
   relayRoutes(app, { auth, relay: deps.relay });
+  reportSignatureRoutes(app, { auth, signReport: deps.signReport });
   faucetRoutes(app, { rateLimit, perMinute: deps.rateLimits.faucet, clientIp, faucet: deps.faucet });
 
   app.onError((err, c) => {

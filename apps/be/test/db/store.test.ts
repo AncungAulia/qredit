@@ -277,3 +277,19 @@ describe("vault v2 orders", () => {
     expect((await store.orderStats(db, V2)).get(V)).toBeUndefined();
   });
 });
+
+describe("getOrder", () => {
+  const OTHER = "0x00000000000000000000000000000000000000cc";
+  test("reads one order by vault and id, in any letter case, and never across vaults", async () => {
+    await store.applyVaultEvent(db, placed("7", 100));
+    expect((await store.getOrder(db, V, "7"))?.status).toBe("open");
+    expect((await store.getOrder(db, V.toUpperCase().replace("0X", "0x"), "7"))?.orderId).toBe("7");
+    expect(await store.getOrder(db, V, "8")).toBeNull();
+    expect(await store.getOrder(db, OTHER, "7")).toBeNull();
+  });
+  test("reports the stored status", async () => {
+    await store.applyVaultEvent(db, placed("1", 100));
+    await store.applyVaultEvent(db, { kind: "Declined", vault: V, orderId: "1", block: 102, logIndex: 0, tx: "0xe" });
+    expect((await store.getOrder(db, V, "1"))?.status).toBe("declined");
+  });
+});

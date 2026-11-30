@@ -14,3 +14,8 @@ export function windowItems<A extends { evm: string }>(operators: A[], businesse
     .map((account) => ({ account, targets: vaults.filter((b) => b.operator.toLowerCase() === account.evm.toLowerCase()).map((b) => b.vault) }))
     .filter((i) => i.targets.length > 0);
 }
+
+/** The live v2 business that owns `vault` (any letter case), or undefined. */
+export function findLiveVault(businesses: Business[], vault: string): Business | undefined {
+  return live(businesses).find((b) => b.vault.toLowerCase() === vault.toLowerCase());
+}

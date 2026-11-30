@@ -7,7 +7,8 @@ import { createFaucet, ipHasher, treasurySender } from "./services/faucet.ts";
 import { createApp } from "./http/app.ts";
 import { MIGRATIONS_DIR, runMigrations } from "./db/migrate.ts";
 import { createRelayer } from "./services/relayer.ts";
-import { listBusinesses } from "./db/store/index.ts";
+import { createReportSigner, OPERATOR_READ_TIMEOUT_MS, viemOperatorReader } from "./services/report-signer.ts";
+import { getOrder, listBusinesses } from "./db/store/index.ts";
 import { v2Spenders, windowItems } from "./services/live-vaults.ts";
 import { syncVault, viemLogSource } from "./services/watcher.ts";
 import { assertWindowOptions, keepWindows, sdkWindowChain, serialPerAccount } from "./services/windows.ts";
@@ -21,6 +22,10 @@ const relayer = await accountFrom(parseKeySpec(cfg.RELAYER_KEY));
 const treasury = await accountFrom(parseKeySpec(cfg.TREASURY_KEY));
 const operators = await Promise.all(parseKeyList(cfg.OPERATOR_KEYS).map(accountFrom));
 const client = createPublicClient({ transport: http(cfg.QORE_EVM_URL) });
+
+// A separate client for the operator read of report signing: one short timeout and no retries, so a slow node cannot
+// outlast the agent's own attempts. The shared client above keeps its defaults for the watcher.
+const operatorClient = createPublicClient({ transport: http(cfg.QORE_EVM_URL, { timeout: OPERATOR_READ_TIMEOUT_MS, retryCount: 0 }) });
 
 const vaultSpenders = async () => v2Spenders(await listBusinesses(db));
 const relay = createRelayer({
@@ -37,6 +42,15 @@ const faucet = createFaucet({
   hashIp: ipHasher(cfg.IP_SALT),
 });
 
+const signReport = createReportSigner({
+  chainId: cfg.QORE_CHAIN_ID,
+  vaults: () => listBusinesses(db),
+  order: (vault, orderId) => getOrder(db, vault, orderId),
+  readOperator: viemOperatorReader(operatorClient),
+  operators, // the operator accounts only; the relayer and treasury are named so they can never sign
+  neverSign: [relayer.evm, treasury.evm],
+});
+
 const app = createApp({
   db,
   engineToken: cfg.ENGINE_TOKEN,
@@ -45,6 +59,7 @@ const app = createApp({
   relay,
   faucet,
   verifyCard: chainCardVerifier(net),
+  signReport,
   trustedProxyHops: cfg.TRUSTED_PROXY_HOPS,
   clientIpHeader: cfg.CLIENT_IP_HEADER,
   rateLimits: { envelopes: cfg.RATE_ENVELOPES_PER_MIN, cards: cfg.RATE_CARDS_PER_MIN, faucet: cfg.RATE_FAUCET_PER_MIN },

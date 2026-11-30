@@ -21,6 +21,7 @@ beforeEach(async () => {
     db, engineToken: TOKEN, corsOrigins: ["https://app.qredit.fun"], relayerAddress: "qor1relayer",
     relay: async (r) => { if (r.value.value !== "0") throw new RelayRejected("value must be 0"); return { txHash: "H", success: true }; },
     faucet: async (address, ip) => { faucetCalls.push([address, ip]); if (address === ADDR && faucetCalls.length > 1) throw new FaucetCooldown(new Date("2030-01-01T00:00:00Z")); return { tx: "F" }; },
+    signReport: async () => { throw new Error("not used"); },
     verifyCard: async (_a, card) => {
       const c = card as { ok?: boolean; down?: boolean };
       return c.down ? { ok: false, reason: "unavailable" } : c.ok === true ? { ok: true } : { ok: false, reason: "mismatch" };
@@ -42,6 +43,7 @@ const mkApp = (over: Partial<Parameters<typeof createApp>[0]> = {}) =>
     relay: async () => ({ txHash: "H", success: true }),
     faucet: async () => ({ tx: "F" }),
     verifyCard: async () => ({ ok: true }),
+    signReport: async () => { throw new Error("not used"); },
     trustedProxyHops: 1,
     rateLimits: { envelopes: 1000, cards: 1000, faucet: 1000 },
     ...over,
