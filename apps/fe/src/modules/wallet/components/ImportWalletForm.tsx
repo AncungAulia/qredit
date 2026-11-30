@@ -64,7 +64,13 @@ export function ImportWalletForm({ onImported }: { onImported: () => void }) {
             spellCheck={false}
             aria-invalid={errors.phrase ? true : undefined}
             aria-describedby={errors.phrase ? "phrase-error" : "phrase-help"}
-            className={cn(controlClass, "h-auto min-h-24 resize-none py-3 pr-12 pointer-coarse:pr-14", !shown && "[-webkit-text-security:disc]")}
+            // Masked, every character (spaces too) becomes a dot, so the line may break anywhere; the field keeps the
+            // width of the form instead of growing with its content.
+            className={cn(
+              controlClass,
+              "h-auto min-h-24 resize-none py-3 pr-12 field-sizing-fixed pointer-coarse:pr-14",
+              !shown && "break-all [-webkit-text-security:disc]",
+            )}
             {...register("phrase")}
           />
           <Button
