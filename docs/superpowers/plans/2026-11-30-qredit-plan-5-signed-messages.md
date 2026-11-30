@@ -148,7 +148,9 @@ When the signature is invalid:
 - An order that is settled if the buyer does nothing must not hide that. While it is in review, the review bar says "Reject this report", shows the time left and the refund, and warns that a report counts as accepted if nothing is done. The panel's advice to reject appears only while the order can still be rejected.
 
 Rules for the check:
-- Parse the report before checking its signature. A report that fails to parse keeps its current handling.
+- Parse the report before checking its signature, but check the original unsealed value, even when the page cannot show its format. Such a report keeps its current handling unless its signature is invalid; then it is hidden and Accept is blocked like any other.
+- If the refund is not known yet, the texts do not state an amount, and Reject stays disabled until it is known, as today.
+- While **Try again** is running, the report stays visible, its button says "Checking", and Accept is blocked. Reject stays available if the refund is known.
 - An error while computing the digest counts as `invalid`. Only a failed read of the on-chain key or of the delivery transaction gives "Signature not checked".
 - A deeply nested report must not crash the page.
 - Accept stays disabled while the check is still running.
