@@ -32,6 +32,16 @@ describe("grounding", () => {
     expect(checkGrounding({ summary: "The result is a match.", findings: [] }, {}, v, labels)).toEqual({ ok: true });
     expect(checkGrounding({ summary: "This is a mismatch.", findings: [] }, {}, v, labels).ok).toBe(false);
   });
+  test("a verdict label that contains another label is not read as that other label", () => {
+    const labels = ["match", "no match"];
+    const none = { label: "no match", rule: "no address is on the sanctions list" };
+    const listed = { label: "match", rule: "listed on the sanctions list" };
+    expect(checkGrounding({ summary: "The verdict is No match.", findings: ["There was no match."] }, {}, none, labels)).toEqual({ ok: true });
+    expect(checkGrounding({ summary: "The verdict is match.", findings: [] }, {}, none, labels).ok).toBe(false);
+    expect(checkGrounding({ summary: "There was no match at first, but the address is a match.", findings: [] }, {}, none, labels).ok).toBe(false);
+    expect(checkGrounding({ summary: "The verdict is match.", findings: [] }, {}, listed, labels)).toEqual({ ok: true });
+    expect(checkGrounding({ summary: "The verdict is no match.", findings: [] }, {}, listed, labels).ok).toBe(false);
+  });
   test("digits inside an address do not count as numbers", () => {
     const f = { a: "0x487f449c21a48eaf9d2eb3804f511dfb7715eea9" };
     expect(checkGrounding({ summary: "Seen: 0x487f449c21a48eaf9d2eb3804f511dfb7715eea9.", findings: [] }, f, { label: "B", rule: "r" })).toEqual({ ok: true });

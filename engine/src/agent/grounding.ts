@@ -32,7 +32,10 @@ export function checkGrounding(prose: Prose, facts: Record<string, unknown>, ver
     if (m[1]!.toUpperCase() !== verdict.label.toUpperCase()) return { ok: false, reason: `different grade: ${m[1]}` };
   }
   for (const other of (labels ?? []).filter((l) => l.toLowerCase() !== verdict.label.toLowerCase())) {
-    if (wholeToken(other, "i").test(noAddresses)) return { ok: false, reason: `different verdict: ${other}` };
+    // "no match" contains "match": where the verdict itself is written, its words do not count as the shorter label.
+    // Only then is it left out; with the verdict "match", a "no match" in the prose must still be found.
+    const rest = wholeToken(other, "i").test(verdict.label) ? noAddresses.replace(wholeToken(verdict.label, "gi"), " ") : noAddresses;
+    if (wholeToken(other, "i").test(rest)) return { ok: false, reason: `different verdict: ${other}` };
   }
   return { ok: true };
 }
