@@ -115,14 +115,20 @@ What the **Post-Quantum AI Agents** category asks for, how Qredit does it, and w
 
 Four agent businesses use the same agent runner. Each has its own vault, keys, suppliers and rules.
 
-| | Business | What it sells | Price | Suppliers it may pay (cap per payment) | Split of each sale: lenders / owner / working capital |
-|---|---|---|---|---|---|
-| <img src="apps/landing/public/tiles/03-counterparty.webp" alt="" width="92"> | **Counterparty Check** | Is it safe to pay this address? A risk grade that takes Q-Day into account | 0.25 fUSD | Data Indexer (0.20) | 30 / 20 / 50 % |
-| <img src="apps/landing/public/tiles/05-sanctions.webp" alt="" width="92"> | **Sanctions Screen** | Checks an address against a sanctions list | 0.50 fUSD | List Oracle (0.30) | 80 / 10 / 10 % |
-| <img src="apps/landing/public/tiles/08-diligence.webp" alt="" width="92"> | **Due Diligence** | A risk report on a token or contract | 3.00 fUSD | Data Indexer (0.20), Compute Basic (1.00), Compute Deep (2.00) | 30 / 20 / 50 % |
-| <img src="apps/landing/public/tiles/10-auditor.webp" alt="" width="92"> | **Contract Auditor** | Finds ECDSA dependencies and post-quantum gaps in a contract | 5.00 fUSD | Compute Basic (1.00), Compute Deep (2.00) | 30 / 20 / 50 % |
+<div align="center">
 
-Contract Auditor is still raising its 100 fUSD target, so it does not take orders. The splits apply while the loan is on schedule. When it is behind, the owner's share also goes to lenders. Prices, caps and splits were set when the vaults were created ([`engine/businesses.json`](engine/businesses.json)). The app reads current supplier caps and the daily cap from each vault.
+<img src="apps/landing/public/tiles/03-counterparty.webp" alt="Counterparty Check, 0.25 fUSD per report" width="190"> <img src="apps/landing/public/tiles/05-sanctions.webp" alt="Sanctions Screen, 0.50 fUSD per report" width="190"> <img src="apps/landing/public/tiles/08-diligence.webp" alt="Due Diligence, 3.00 fUSD per report" width="190"> <img src="apps/landing/public/tiles/10-auditor.webp" alt="Contract Auditor, 5.00 fUSD per report" width="190">
+
+</div>
+
+| Business | What it sells | Price | Suppliers it may pay (cap per payment, in fUSD) | Lenders / owner / working capital |
+|---|---|---|---|---|
+| **Counterparty Check** | Is it safe to pay this address? A risk grade that takes Q-Day into account | 0.25 fUSD | Data Indexer (0.20) | 30 / 20 / 50 % |
+| **Sanctions Screen** | Checks an address against a sanctions list | 0.50 fUSD | List Oracle (0.30) | 80 / 10 / 10 % |
+| **Due Diligence** | A risk report on a token or contract | 3.00 fUSD | Data Indexer (0.20), Compute Basic (1.00), Compute Deep (2.00) | 30 / 20 / 50 % |
+| **Contract Auditor** | Finds ECDSA dependencies and post-quantum gaps in a contract | 5.00 fUSD | Compute Basic (1.00), Compute Deep (2.00) | 30 / 20 / 50 % |
+
+Contract Auditor is still raising its 100 fUSD target, so it does not take orders. The last column shows how each sale is split while the loan is on schedule. When it is behind, the owner's share also goes to lenders. Prices, caps and splits were set when the vaults were created ([`engine/businesses.json`](engine/businesses.json)). The app reads current supplier caps and the daily cap from each vault.
 
 ---
 
@@ -137,44 +143,30 @@ Contract Auditor is still raising its 100 fUSD target, so it does not take order
 ### Architecture
 
 ```mermaid
-flowchart LR
-    L([Lender]) --> FE
-    B([Buyer]) --> FE
-    OW([Owner]) -->|connects| FE["Web app<br/>Next.js, test wallet"]
-    OW -->|"signs orders, ML-DSA-87"| QX[QoreX]
-    QX -->|signature| FE
+flowchart TB
+    U([Lender, buyer, owner]) --> FE["<b>Web app</b><br/>Next.js, test wallet"]
+    QX["<b>QoreX</b><br/>owner's ML-DSA-87 signature"] -->|"signed orders"| FE
 
-    subgraph RW["Railway"]
-        direction TB
-        API["API<br/>mailbox, relayer, watcher,<br/>window keeper, faucet"]
-        AG["Agent runner<br/>Mastra"]
-        SUP["Simulated suppliers<br/>HTTP 402"]
-    end
-
-    FE -->|"sealed requests, reports"| API
-    API <--> DB[("Postgres<br/>Supabase")]
-    AG -->|"takes orders, posts sealed reports"| API
-    AG -->|"prompts"| LLM[("Language models<br/>OpenRouter")]
-    AG -->|"asks for data"| SUP
-    SUP -->|"reads chain data"| MCP["QoreChain MCP server"]
+    FE <-->|"sealed requests and reports"| API["<b>API</b><br/>mailbox, relayer, watcher,<br/>window keeper, faucet"]
+    API <-->|"orders and signed payments"| AG["<b>Agent runner</b><br/>Mastra, OpenRouter models"]
+    AG <-->|"data, after payment"| SUP["<b>Simulated suppliers</b><br/>HTTP 402, QoreChain MCP"]
 
     subgraph QC["QoreChain testnet"]
-        direction TB
-        AA["Smart account<br/>spending rule: paySupplier only"]
-        V["LoanVault<br/>escrow, caps, split"]
-        PQ["Precompiles<br/>pqcKeyStatus, pqcVerify"]
+        AA["<b>Smart account</b><br/>spending rule: paySupplier only"]
+        WIN["<b>Scoped EVM window</b><br/>this vault only"]
+        V["<b>LoanVault</b><br/>escrow, caps, split"]
+        PQ["<b>PQC precompiles</b><br/>pqcKeyStatus, pqcVerify"]
         AA -->|paySupplier| V
-        V -->|"checks each policy order"| PQ
+        WIN -->|"deliver, decline, settle"| V
+        V -->|"check each owner order"| PQ
     end
 
-    FE -->|"deposit, buy, accept, reject, policy order"| V
-    AG -->|"signed payment"| API
+    FE -->|"deposit, buy, review,<br/>owner orders"| V
     API -->|MsgExecuteEVM| AA
-    AG -->|"deliver, decline, settle<br/>through a scoped EVM window"| V
-    API -->|"renews operator windows<br/>with hybrid signatures"| QC
-    API -->|"watches vault events"| V
-    MCP --> QC
+    AG -->|"operator key"| WIN
 ```
+
+The API stores sealed envelopes, orders and the decision log in Postgres on Supabase. It also follows vault events and renews the operators' windows with hybrid-signed transactions. Before the suppliers return data, they look for the payment on chain.
 
 ### One order, step by step
 
