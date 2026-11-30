@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import type { Business } from "../../src/db/store/businesses.ts";
 import type { Order } from "../../src/db/store/orders.ts";
-import { createReportSigner, ReportSignRejected, ReportSignUnavailable, viemOperatorReader } from "../../src/services/report-signer.ts";
+import { createReportSigner, ReportSignInternal, ReportSignRejected, ReportSignUnavailable, viemOperatorReader } from "../../src/services/report-signer.ts";
 import { CHAIN_ID, fragments, REPORT_HASH, signatureFragments, testAccounts, type TestAccount, VAULT, verifyReport } from "../helpers/report-signing.ts";
 
 let acc: Awaited<ReturnType<typeof testAccounts>>;

@@ -15,6 +15,7 @@ let db: Db;
 let acc: Awaited<ReturnType<typeof testAccounts>>;
 let chainOperator: string;
 let chainDown = false;
+let chainReads = 0;
 let logs: string[];
 let app: ReturnType<typeof createApp>;
 
@@ -36,6 +37,7 @@ beforeEach(async () => {
   logs = [];
   chainOperator = acc.operatorA.evm;
   chainDown = false;
+  chainReads = 0;
   await upsertBusiness(db, business(VAULT));
   await applyVaultEvent(db, placed(VAULT, "7"));
   const signReport = createReportSigner({
@@ -43,6 +45,7 @@ beforeEach(async () => {
     vaults: () => listBusinesses(db),
     order: (vault, orderId) => getOrder(db, vault, orderId),
     readOperator: async () => {
+      chainReads++;
       if (chainDown) throw new Error("rpc down");
       return chainOperator;
     },
@@ -131,6 +134,25 @@ describe("POST /v1/report-signatures", () => {
     expect(logs).toEqual([]);
   });
 
+  describe("order id range", () => {
+    const MAX = (2n ** 256n - 1n).toString();
+    test("accepts 2^256-1, which has 78 digits", async () => {
+      expect(MAX.length).toBe(78);
+      await applyVaultEvent(db, { ...placed(VAULT, MAX), requestRef: `0x${"11".repeat(32)}` });
+      const res = await post(body({ orderId: MAX }));
+      expect(res.status).toBe(200);
+      expect(await verifyReport(await res.json(), { account: acc.operatorA, orderId: MAX })).toBe("valid");
+    });
+    test("refuses 79 digits with 400", async () => {
+      expect((await post(body({ orderId: "9".repeat(79) }))).status).toBe(400);
+      expect((await post(body({ orderId: `1${"0".repeat(78)}` }))).status).toBe(400);
+    });
+    test("a 78-digit id above 2^256-1 is refused with 422 and no chain read", async () => {
+      expect((await post(body({ orderId: "9".repeat(78) }))).status).toBe(422);
+      expect(chainReads).toBe(0);
+    });
+  });
+
   test("refuses a body that is not JSON, an array and null with 400", async () => {
     expect((await post("{not json")).status).toBe(400);
     expect((await post("[]")).status).toBe(400);
@@ -190,7 +212,7 @@ describe("POST /v1/report-signatures", () => {
       verifyCard: async () => ({ ok: true }), trustedProxyHops: 1, rateLimits: { envelopes: 1000, cards: 1000, faucet: 1000 },
       signReport: createReportSigner({
         chainId: CHAIN_ID, vaults: () => listBusinesses(db), order: (v, o) => getOrder(db, v, o), readOperator: async () => acc.operatorA.evm,
-        operators: [broken], log: (l: string) => logs.push(l),
+        operators: [broken], neverSign: [], log: (l: string) => logs.push(l),
       }),
     });
     const res = await bad.request("/v1/report-signatures", { method: "POST", headers: engine, body: JSON.stringify(body()) });

@@ -7,7 +7,7 @@ import { createFaucet, ipHasher, treasurySender } from "./services/faucet.ts";
 import { createApp } from "./http/app.ts";
 import { MIGRATIONS_DIR, runMigrations } from "./db/migrate.ts";
 import { createRelayer } from "./services/relayer.ts";
-import { createReportSigner, OPERATOR_READ_TIMEOUT_MS, viemOperatorReader } from "./services/report-signer.ts";
+import { OPERATOR_READ_TIMEOUT_MS, reportSignerFor, viemOperatorReader } from "./services/report-signer.ts";
 import { getOrder, listBusinesses } from "./db/store/index.ts";
 import { v2Spenders, windowItems } from "./services/live-vaults.ts";
 import { syncVault, viemLogSource } from "./services/watcher.ts";
@@ -42,13 +42,14 @@ const faucet = createFaucet({
   hashIp: ipHasher(cfg.IP_SALT),
 });
 
-const signReport = createReportSigner({
+const signReport = reportSignerFor({
   chainId: cfg.QORE_CHAIN_ID,
   vaults: () => listBusinesses(db),
   order: (vault, orderId) => getOrder(db, vault, orderId),
   readOperator: viemOperatorReader(operatorClient),
-  operators, // the operator accounts only; the relayer and treasury are named so they can never sign
-  neverSign: [relayer.evm, treasury.evm],
+  operators,
+  relayer, // named so they can never sign, even if a key is listed in OPERATOR_KEYS by mistake
+  treasury,
 });
 
 const app = createApp({

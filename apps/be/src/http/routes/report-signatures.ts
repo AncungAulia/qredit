@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { ReportSignRejected, ReportSignUnavailable, type SignReport } from "../../services/report-signer.ts";
+import { ReportSignInternal, ReportSignRejected, ReportSignUnavailable, type SignReport } from "../../services/report-signer.ts";
 import type { EngineAuth } from "../middleware/engine-auth.ts";
 import { bad, evmAddress, hash32, parseBody } from "../validation.ts";
 
@@ -22,6 +22,8 @@ export function reportSignatureRoutes(app: Hono, deps: { auth: EngineAuth; signR
     } catch (e) {
       if (e instanceof ReportSignRejected) return bad(c, e.message, 422);
       if (e instanceof ReportSignUnavailable) return bad(c, e.message, 503);
+      // Already logged by the signer, once; answered here so the app-wide handler does not log it again.
+      if (e instanceof ReportSignInternal) return c.json({ error: "internal error" }, 500);
       throw e;
     }
   });

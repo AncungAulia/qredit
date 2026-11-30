@@ -37,3 +37,13 @@ The Qredit backend (api.qredit.fun): mailbox API, relayer, vault watcher, operat
 
 - `businesses.retired` marks a vault replaced by a fresh one of the same version (migration 004). Registering a different vault for a slug and version retires the old row in the same transaction; registering the same vault again changes nothing.
 - The watcher still syncs retired vaults. The relayer allow-list and the operator windows (`services/live-vaults.ts`) skip them. `getBusiness` returns the newest live row; the list returns every row and the web app filters.
+
+## Report signatures
+
+- `POST /v1/report-signatures` (agent token) takes `{ vault, orderId, reportHash }` and returns a `MessageAuth`: the report is signed with the ML-DSA-87 key of the vault's operator. Route: `http/routes/report-signatures.ts` (strict body, 78-digit decimal id); service: `services/report-signer.ts`, built by `reportSignerFor` in `server.ts`.
+- Only a text built here by `reportText` is signed; the caller cannot send text, signer, chain or operator. The text is signed in the QoreSign message format (`signText`).
+- Order of checks: live v2 vault (`findLiveVault` in `services/live-vaults.ts`, the same filter the relayer and window keeper use) -> order exists in that vault and is `open` or `claimed` -> `operator()` read from the vault on chain -> that address is a held operator account -> sign -> verify the signature with the account's own public key (local) before returning it. The database operator column never picks the key.
+- The relayer and treasury accounts can never sign: `reportSignerFor` requires both, and drops an operator account equal to either (letter case ignored) with one startup warning that gives only a count.
+- Answers: 422 for a refusal (fixed message), 503 when the chain read fails or times out (so the agent can tell it apart), 500 `internal error` for a database, signing or own-check failure. Exactly one log line per request (`[report-sign] vault= order= result=`); never the hash, text, signature, key or a raw error.
+- The `operator()` read uses its own viem client (`operatorClient` in `server.ts`: 3 s timeout, no retries) because the agent makes a few short attempts and viem's default retries would outlast them. The shared client keeps its defaults for the watcher.
+- The database can lag the chain, so a just-settled order may still look `claimed`; signing is harmless then (the vault refuses a second delivery) and the call has no side effects.

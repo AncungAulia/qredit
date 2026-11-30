@@ -8,6 +8,8 @@ import { findLiveVault } from "./live-vaults.ts";
 export class ReportSignRejected extends Error {}
 /** The chain could not be read. Temporary: the caller may try again. */
 export class ReportSignUnavailable extends Error {}
+/** An internal failure that has already been logged (one line, no detail). The route answers a generic 500 without the app-wide handler. */
+export class ReportSignInternal extends Error {}
 
 export type ReportSignRequest = { vault: string; orderId: string; reportHash: string };
 export type SignReport = (r: ReportSignRequest) => Promise<MessageAuth>;
@@ -53,12 +55,12 @@ export function createReportSigner(deps: {
   readOperator: (vault: string) => Promise<string>;
   /** The operator accounts the backend holds. */
   operators: HeldAccount[];
-  /** Addresses that must never sign (the relayer and the treasury), even if they appear in `operators`. */
-  neverSign?: string[];
+  /** Addresses that must never sign (the relayer and the treasury), even if they appear in `operators`. Required, so it cannot be forgotten. */
+  neverSign: string[];
   timeoutMs?: number;
   log?: (line: string) => void;
 }): SignReport {
-  const never = new Set((deps.neverSign ?? []).map(lc));
+  const never = new Set(deps.neverSign.map(lc));
   const held = new Map(deps.operators.filter((a) => !never.has(lc(a.evm))).map((a) => [lc(a.evm), a] as const));
   const log = deps.log ?? ((line: string) => console.log(line));
   const timeoutMs = deps.timeoutMs ?? OPERATOR_READ_TIMEOUT_MS;
@@ -73,8 +75,15 @@ export function createReportSigner(deps: {
       throw reason === "chain-unavailable" ? new ReportSignUnavailable(MESSAGES[reason]) : new ReportSignRejected(MESSAGES[reason]);
     };
 
-    if (!findLiveVault(await deps.vaults(), vault)) return refuse("unknown-vault");
-    const order = await deps.order(vault, req.orderId);
+    let order: Order | null;
+    try {
+      if (!findLiveVault(await deps.vaults(), vault)) return refuse("unknown-vault");
+      order = await deps.order(vault, req.orderId);
+    } catch (e) {
+      if (e instanceof ReportSignRejected) throw e;
+      result("db-unavailable"); // the database error may hold a connection string, so it is not kept
+      throw new ReportSignInternal("report signing failed");
+    }
     if (!order || (order.status !== "open" && order.status !== "claimed")) return refuse("order-not-open");
 
     let operator: string;
@@ -92,14 +101,14 @@ export function createReportSigner(deps: {
     try {
       auth = signText({ chainId: deps.chainId, secretKey: account.pqc.secretKey, signer: account.evm, text });
     } catch {
-      result("sign-failed");
-      throw new Error("report signing failed");
+      result("sign-failed"); // the error may describe the key, so it is not kept
+      throw new ReportSignInternal("report signing failed");
     }
     // A signature that does not verify with the account's own public key (local, no network) is never returned.
     const own = await checkAuth({ chainId: deps.chainId, text, signer: account.evm, auth, readKey: async () => account.pqc.publicKey });
     if (own !== "valid") {
       result("own-check-failed");
-      throw new Error("report signature failed its own check");
+      throw new ReportSignInternal("report signature failed its own check");
     }
     result("signed");
     return auth;
@@ -112,4 +121,20 @@ export function viemOperatorReader(client: Pick<PublicClient, "readContract">): 
     const operator = await client.readContract({ address: vault as `0x${string}`, abi: LOAN_VAULT_ABI, functionName: "operator" });
     return String(operator);
   };
+}
+
+/**
+ * The signer as the server uses it. The relayer and treasury accounts are required and can never sign, even if one of them
+ * appears in `operators`. Such an account is left out and one warning gives only how many were left out.
+ */
+export function reportSignerFor(deps: Omit<Parameters<typeof createReportSigner>[0], "neverSign"> & {
+  relayer: { evm: string };
+  treasury: { evm: string };
+  warn?: (line: string) => void;
+}): SignReport {
+  const neverSign = [deps.relayer.evm, deps.treasury.evm];
+  const never = new Set(neverSign.map(lc));
+  const excluded = deps.operators.filter((a) => never.has(lc(a.evm))).length;
+  if (excluded > 0) (deps.warn ?? ((line: string) => console.warn(line)))(`[report-sign] ${excluded} operator account(s) excluded from signing: same as the relayer or treasury`);
+  return createReportSigner({ ...deps, neverSign });
 }
