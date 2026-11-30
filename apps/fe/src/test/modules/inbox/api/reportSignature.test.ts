@@ -10,6 +10,10 @@ vi.mock("@/lib/chain", () => ({
   publicClient: { getTransaction: (a: unknown) => getTransaction(a) },
   restUrl: () => "https://app.example/api/chain/rest",
 }));
+// The backend names another operator, as after an agent key rotation. Its key is registered too, so a check that
+// trusted the backend would accept that operator's signature.
+const getBusinesses = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/market/api/market.api", () => ({ getBusinesses }));
 
 import { env } from "@/lib/env";
 import { checkReportSignature, TX_READ_LIMIT_MS } from "@/modules/inbox/api/reportSignature";
@@ -55,6 +59,7 @@ const account = (key: Uint8Array) => ({ found: true, account: { public_key: Buff
 
 beforeEach(() => {
   keys = { [hexToQor(OPERATOR)]: operatorKey.publicKey, [hexToQor(OTHER)]: otherKey.publicKey };
+  getBusinesses.mockReset().mockResolvedValue([{ vault: VAULT, operator: OTHER }]);
   getTransaction.mockReset().mockResolvedValue({ from: OPERATOR, to: VAULT });
   fetchFn.mockReset().mockImplementation(async (url: string) => {
     const key = keys[url.split("/").pop()!];
@@ -77,6 +82,12 @@ test("a report signed by the sender of the delivery is valid; the transaction an
   expect(await check(signed(REPORT))).toBe("valid");
   expect(getTransaction).toHaveBeenCalledWith({ hash: TX });
   expect(fetchFn.mock.calls.map((c) => c[0])).toEqual([`https://app.example/api/chain/rest/qorechain/pqc/v1/account/${hexToQor(OPERATOR)}`]);
+});
+
+test("the signer is the sender of the delivery even when the backend names another operator", async () => {
+  expect(await check(signed(REPORT))).toBe("valid");
+  expect(await check(signed(REPORT, { key: otherKey, signer: OTHER }))).toBe("invalid");
+  expect(getBusinesses).not.toHaveBeenCalled();
 });
 
 test("addresses are compared without regard to case", async () => {
