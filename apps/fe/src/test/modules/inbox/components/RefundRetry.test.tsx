@@ -27,7 +27,7 @@ async function failedOnce(report: "readable" | "hidden") {
   render(
     <QueryClientProvider client={client}>
       <a href="#elsewhere">Elsewhere</a>
-      <ReviewActions report={report} order={order} business={{ name: "Counterparty Check" }} now={NOW} />
+      <ReviewActions actor="0xme" report={report} order={order} business={{ name: "Counterparty Check" }} now={NOW} />
     </QueryClientProvider>,
   );
   await screen.findByRole("button", { name: NAME });

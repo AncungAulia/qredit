@@ -30,21 +30,21 @@ const business = { name: "Counterparty Check" };
 
 test("the review bar names the time left and what a rejection returns", () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   expect(screen.getByText("Review this report · 23 h 14 min left")).toBeInTheDocument();
   expect(screen.getByText(/Rejecting refunds 0\.20 fUSD\. The 0\.05 fUSD paid to suppliers stays with the business\. Silence counts as accepted\./)).toBeInTheDocument();
 });
 
 test("after the loan ended the kept supplier cost goes to lenders", () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="readable" order={order} business={{ ...business, ended: "defaulted" }} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={{ ...business, ended: "defaulted" }} now={NOW} />);
   expect(screen.getAllByText(/paid to suppliers goes to lenders\./).length).toBeGreaterThan(0);
   expect(screen.queryByText(/stays with the business/)).not.toBeInTheDocument();
 });
 
 test("Reject asks first and lays out the three amounts", async () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(screen.getByRole("button", { name: "Reject" }));
   expect(await screen.findByText("Reject this report?")).toBeInTheDocument();
   expect(screen.getByText(/The business keeps the 0\.05 fUSD it already paid its suppliers for this order\. This cannot be undone\./)).toBeInTheDocument();
@@ -59,7 +59,7 @@ test("Reject asks first and lays out the three amounts", async () => {
 test("Reject and refund sends the rejection", async () => {
   refund.mockReturnValue(200_000n);
   reject.mockResolvedValue("0xabc");
-  render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(screen.getByRole("button", { name: "Reject" }));
   await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
   expect(reject).toHaveBeenCalledWith("0x1", "7");
@@ -67,14 +67,14 @@ test("Reject and refund sends the rejection", async () => {
 
 test("Reject waits until the refund is read", () => {
   refund.mockReturnValue(undefined);
-  render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
   expect(screen.queryByText(/Rejecting refunds 0/)).not.toBeInTheDocument();
 });
 
 test("Accept report asks first and says the sale is final", async () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(screen.getByRole("button", { name: "Accept report" }));
   expect(await screen.findByText(/This cannot be undone/)).toBeInTheDocument();
   expect(accept).not.toHaveBeenCalled();
@@ -82,17 +82,17 @@ test("Accept report asks first and says the sale is final", async () => {
 
 test("the refund in the Reject dialog stays as it was when the dialog opened", async () => {
   refund.mockReturnValue(200_000n);
-  const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  const { rerender } = render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(screen.getByRole("button", { name: "Reject" }));
   expect(await screen.findByText(/You get 0\.20 fUSD back/)).toBeInTheDocument();
   refund.mockReturnValue(150_000n);
-  rerender(<ReviewActions report="readable" order={order} business={business} now={NOW + 1000} />);
+  rerender(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW + 1000} />);
   expect(screen.getByText(/You get 0\.20 fUSD back/)).toBeInTheDocument();
 });
 
 test("Accept and Reject are disabled once the review has ended", () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="readable" order={order} business={business} now={+order.reviewEnds + 1} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={+order.reviewEnds + 1} />);
   expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Accept report" })).toBeDisabled();
 });
@@ -100,7 +100,7 @@ test("Accept and Reject are disabled once the review has ended", () => {
 test("the bar goes away as soon as the report is accepted, before the backend lists the settlement", async () => {
   refund.mockReturnValue(200_000n);
   accept.mockResolvedValue(`0x${"ab".repeat(32)}`);
-  render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(screen.getByRole("button", { name: "Accept report" }));
   const dialog = await screen.findByRole("alertdialog");
   await userEvent.click(within(dialog).getByRole("button", { name: "Accept report" }));
@@ -111,7 +111,7 @@ test("the bar goes away as soon as the report is accepted, before the backend li
 
 test("Accept and Reject wait until the report has been opened", () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="sealed" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="sealed" order={order} business={business} now={NOW} />);
   expect(screen.getByText("Open the report below to accept or reject it. Silence counts as accepted.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Accept report" })).toBeDisabled();
@@ -122,7 +122,7 @@ const rejectButton = () => screen.getByRole("button", { name: "Reject" });
 
 test("while there is no signature result, Accept is blocked and Reject is available", () => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report="opened" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="opened" order={order} business={business} now={NOW} />);
   expect(acceptButton()).toBeDisabled();
   expect(rejectButton()).toBeEnabled();
 });
@@ -130,7 +130,7 @@ test("while there is no signature result, Accept is blocked and Reject is availa
 test("a hidden report: the bar says to reject, names the refund and the time left, and warns about doing nothing", async () => {
   refund.mockReturnValue(200_000n);
   reject.mockResolvedValue("0xabc");
-  render(<ReviewActions report="hidden" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="hidden" order={order} business={business} now={NOW} />);
   expect(screen.getByRole("region", { name: "Reject this report" })).toBeInTheDocument();
   expect(screen.getByText("Reject this report · 23 h 14 min left")).toBeInTheDocument();
   expect(screen.getByText("Rejecting refunds 0.20 fUSD. If you do nothing before the review ends, the report counts as accepted.")).toBeInTheDocument();
@@ -143,7 +143,7 @@ test("a hidden report: the bar says to reject, names the refund and the time lef
 
 test("a hidden report whose refund is not known states no amount, and Reject waits for it", () => {
   refund.mockReturnValue(undefined);
-  render(<ReviewActions report="hidden" order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report="hidden" order={order} business={business} now={NOW} />);
   const start = "Rejecting refunds the price less what the business already paid its suppliers. ";
   expect(screen.getByText(`${start}If you do nothing before the review ends, the report counts as accepted.`)).toBeInTheDocument();
   expect(screen.getByText(`${start}Silence counts as accepted.`)).toBeInTheDocument();
@@ -154,7 +154,7 @@ test("a hidden report whose refund is not known states no amount, and Reject wai
 test.each(["readable", "hidden"] as const)("a refund that could not be read can be read again (%s report)", async (report) => {
   refund.mockReturnValue(undefined);
   refundError.mockReturnValue(true);
-  render(<ReviewActions report={report} order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report={report} order={order} business={business} now={NOW} />);
   expect(screen.getByRole("alert")).toHaveTextContent("The refund could not be read");
   await userEvent.click(screen.getByRole("button", { name: "Try again to read the refund" }));
   expect(refetchRefund).toHaveBeenCalledTimes(1);
@@ -162,7 +162,7 @@ test.each(["readable", "hidden"] as const)("a refund that could not be read can 
 
 test.each(["sealed", "opened", "hidden"] as const)("neither the mouse nor the keyboard opens Accept for a %s report", async (report) => {
   refund.mockReturnValue(200_000n);
-  render(<ReviewActions report={report} order={order} business={business} now={NOW} />);
+  render(<ReviewActions actor="0xme" report={report} order={order} business={business} now={NOW} />);
   await userEvent.click(acceptButton());
   acceptButton().focus();
   await userEvent.keyboard("{Enter} ");
@@ -172,12 +172,12 @@ test.each(["sealed", "opened", "hidden"] as const)("neither the mouse nor the ke
 
 test.each(["opened", "hidden"] as const)("an open Accept dialog closes when the report becomes %s, and does not come back on its own", async (report) => {
   refund.mockReturnValue(200_000n);
-  const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  const { rerender } = render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(acceptButton());
   await screen.findByRole("alertdialog");
-  rerender(<ReviewActions report={report} order={order} business={business} now={NOW} />);
+  rerender(<ReviewActions actor="0xme" report={report} order={order} business={business} now={NOW} />);
   await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-  rerender(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  rerender(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   expect(accept).not.toHaveBeenCalled();
 });
@@ -185,11 +185,11 @@ test.each(["opened", "hidden"] as const)("an open Accept dialog closes when the 
 test("a refused Accept is not offered again once the report is hidden", async () => {
   refund.mockReturnValue(200_000n);
   accept.mockRejectedValue(new Error("no"));
-  const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  const { rerender } = render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(acceptButton());
   await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
   expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
-  rerender(<ReviewActions report="hidden" order={order} business={business} now={NOW} />);
+  rerender(<ReviewActions actor="0xme" report="hidden" order={order} business={business} now={NOW} />);
   // Its transaction had started, so the dialog keeps the failure until the buyer closes it, without a way to repeat it.
   expect(screen.getByRole("alertdialog")).toHaveTextContent("This transaction was not completed");
   expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
@@ -202,10 +202,10 @@ test("an Accept that fails after it became blocked still shows its failure", asy
   refund.mockReturnValue(200_000n);
   let fail!: (e: Error) => void;
   accept.mockReturnValue(new Promise((_, no) => (fail = no)));
-  const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} />);
+  const { rerender } = render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} />);
   await userEvent.click(acceptButton());
   await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
-  rerender(<ReviewActions report="opened" order={order} business={business} now={NOW} />);
+  rerender(<ReviewActions actor="0xme" report="opened" order={order} business={business} now={NOW} />);
   fail(new Error("no"));
   expect(await screen.findByText("This transaction was not completed")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
@@ -218,7 +218,7 @@ test.each(["opened", "hidden"] as const)("when the Accept dialog closes by itsel
       <h2 id="target" tabIndex={-1}>
         Target
       </h2>
-      <ReviewActions report={r} order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
+      <ReviewActions actor="0xme" report={r} order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
     </>
   );
   const { rerender } = render(view("readable"));
@@ -235,7 +235,7 @@ test("when the buyer closes the Accept dialog, focus goes back to the Accept but
       <h2 id="target" tabIndex={-1}>
         Target
       </h2>
-      <ReviewActions report="readable" order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
+      <ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
     </>,
   );
   await userEvent.click(acceptButton());
@@ -248,10 +248,10 @@ test("an Accept that has already started keeps its dialog until it ends", async 
   let finish!: (hash: string) => void;
   accept.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   const onDecided = vi.fn();
-  const { rerender } = render(<ReviewActions report="readable" order={order} business={business} now={NOW} onDecided={onDecided} />);
+  const { rerender } = render(<ReviewActions actor="0xme" report="readable" order={order} business={business} now={NOW} onDecided={onDecided} />);
   await userEvent.click(acceptButton());
   await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
-  rerender(<ReviewActions report="opened" order={order} business={business} now={NOW} onDecided={onDecided} />);
+  rerender(<ReviewActions actor="0xme" report="opened" order={order} business={business} now={NOW} onDecided={onDecided} />);
   expect(screen.getByRole("alertdialog")).toHaveTextContent("Accepting the report");
   finish(`0x${"ab".repeat(32)}`);
   await vi.waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));

@@ -263,8 +263,11 @@ function WaitingOrder({ ctx }: { ctx: Loaded }) {
 
 type ReviewPanelProps = Loaded & {
   now: number;
-  canAct: boolean;
   report: ReviewedReport;
+  /** The wallet of the buyer, which may act on the order. */
+  actor: string | null;
+  /** A decision was confirmed here, and the backend may not list it yet. */
+  decided: boolean;
   /** A transaction of this order has started and the buyer has not closed its result yet. */
   acting: boolean;
   onActing: (acting: boolean) => void;
@@ -273,7 +276,7 @@ type ReviewPanelProps = Loaded & {
 };
 
 /** The review of a v2 delivery: the sticky bar until its end (or the result of a started transaction), then a note on how the sale ended. */
-function ReviewPanel({ order, business, now, canAct, report, acting, onActing, onDecided, focusTarget }: ReviewPanelProps) {
+function ReviewPanel({ order, business, now, report, actor, decided, acting, onActing, onDecided, focusTarget }: ReviewPanelProps) {
   const ended = order.status === "settled" || order.status === "rejected";
   const endTx = useReviewEndTxQuery(order.vault, order.orderId, order.status === "rejected" ? "rejected" : "settled", order.placedBlock, ended);
   const tx = endTx.data ? <TxLink hash={endTx.data} /> : null;
@@ -285,6 +288,7 @@ function ReviewPanel({ order, business, now, canAct, report, acting, onActing, o
       business={business}
       now={now}
       report={report}
+      actor={actor}
       over={order.status !== "in_review"}
       onActing={onActing}
       onDecided={onDecided}
@@ -314,9 +318,11 @@ function ReviewPanel({ order, business, now, canAct, report, acting, onActing, o
   }
   if (order.status !== "in_review" || order.reviewEnds === null) return null;
   if (!inReview(order, now)) {
+    // The note would contradict the decision, so nothing shows until the backend lists it.
+    if (decided) return null;
     return <Notice tone="info">The review ended without a rejection, so the sale settles and {business.name} is paid.</Notice>;
   }
-  if (!canAct) return null;
+  if (actor === null) return null;
   return bar(order.reviewEnds);
 }
 
@@ -356,6 +362,23 @@ function OpenedHeadAction({ opened, vault, orderId }: { opened: { report: unknow
   );
 }
 
+const withKey = (keys: ReadonlySet<string>, key: string, present: boolean): ReadonlySet<string> => {
+  if (keys.has(key) === present) return keys;
+  const next = new Set(keys);
+  if (present) next.add(key);
+  else next.delete(key);
+  return next;
+};
+
+/**
+ * The delivery to use. One that was read and checked against the chain stays valid when a later read fails. Only a hash
+ * on chain that is not the hash of this delivery takes it away.
+ */
+function checkedDelivery(data: Delivery | undefined, error: Error | null): Delivery | undefined {
+  const replaced = data && error instanceof ReportDoesNotMatch && error.expected.toLowerCase() !== data.envelopeHash.toLowerCase();
+  return replaced ? undefined : data;
+}
+
 /** The report page (/inbox/[vault]/[orderId]): the checks, then the sealed report that opens in this browser. */
 export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) {
   const ctx = useReportContextQuery(vault, orderId);
@@ -363,7 +386,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const order = loaded?.order;
   const delivered = order ? hasReport(order.status) : false;
   const delivery = useDeliveryQuery(vault, orderId, order?.placedBlock ?? 0, order?.deadline ?? new Date(0), Boolean(delivered), loaded?.business.version ?? 2);
-  const ready = delivery.data as Delivery | undefined;
+  const ready = checkedDelivery(delivery.data, delivery.error);
   const { phase, unsealed, wallet, openReport, recheck } = useReportSession(vault, orderId, ready);
   const kind = useWallet((s) => s.session.kind);
   const now = useNow();
@@ -373,12 +396,12 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const signatureText = useRef<HTMLSpanElement>(null);
   const focusTarget = () => hiddenHeading.current ?? signatureText.current;
   const watchRetry = useFocusHandoff(focusTarget);
-  // The order the buyer has just decided on: the backend lists the decision a few seconds later.
-  const [decidedOrder, setDecidedOrder] = useState<string | null>(null);
-  // The order with a started transaction whose result the buyer has not closed yet.
-  const [actingOrder, setActingOrder] = useState<string | null>(null);
+  // The orders decided here: the backend lists a decision a few seconds later. Sets, so one order never changes another.
+  const [decidedOrders, setDecidedOrders] = useState<ReadonlySet<string>>(new Set());
+  // The orders with a started transaction whose result the buyer has not closed yet.
+  const [actingOrders, setActingOrders] = useState<ReadonlySet<string>>(new Set());
   const orderKey = `${vault}:${orderId}`;
-  const onActing = useCallback((next: boolean) => setActingOrder(next ? orderKey : null), [orderKey]);
+  const onActing = useCallback((next: boolean) => setActingOrders((keys) => withKey(keys, orderKey, next)), [orderKey]);
   // Unlocking the wallet from this page is a request to open the report, so it opens without a second press.
   const [lastKind, setLastKind] = useState(kind);
   const [openAfterUnlock, setOpenAfterUnlock] = useState(false);
@@ -411,17 +434,43 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const title = serviceName(business, order.serviceId);
   const from = `Order ${order.orderId} from ${business.name}`;
 
+  // Only the buyer who placed the order may accept or reject it; order.buyer is an EVM address, like the session's.
+  const isBuyer = wallet !== null && wallet.evm.toLowerCase() === order.buyer.toLowerCase();
+  const canAct = readiness.state === "ready" && isBuyer;
+  const reviewing = order.status === "in_review" && inReview(order, now);
+  const acting = actingOrders.has(orderKey);
+  const decided = decidedOrders.has(orderKey);
+  // Its key keeps the bar, and the dialog of a started transaction, when the rest of the page changes around it.
+  const review = (
+    <ReviewPanel
+      key="review"
+      order={order}
+      business={business}
+      now={now}
+      report={reviewedReport(phase, unsealed)}
+      actor={canAct ? wallet.evm.toLowerCase() : null}
+      decided={decided}
+      acting={acting}
+      onActing={onActing}
+      onDecided={() => setDecidedOrders((keys) => withKey(keys, orderKey, true))}
+      focusTarget={focusTarget}
+    />
+  );
+  // A page without a usable delivery keeps the bar only for the result of a started transaction.
+  const startedOnly = acting ? review : null;
+
   if (!delivered) {
     return (
       <div className={FRAME}>
         <Breadcrumb />
         <Head title={title} description={`${from}.`} icon={Mail} tone="accent" action={<OpenedHeadAction opened={null} vault={vault} orderId={orderId} />} />
+        {startedOnly}
         <WaitingOrder ctx={loaded} />
       </div>
     );
   }
 
-  const failure = delivery.isError ? delivery.error : null;
+  const failure = delivery.isError && !ready ? delivery.error : null;
   if (failure instanceof ReportDoesNotMatch) {
     return (
       <div className={FRAME}>
@@ -435,6 +484,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
             signature: <CheckCard icon={Signature} {...SIGNATURE_NOT_OPENED} />,
           }}
         />
+        {startedOnly}
         <StateCard icon={ShieldAlert} tone="danger" title="This report was not opened" role="alert">
           <p className={lead}>The envelope does not match the one delivered on chain, so its contents cannot be trusted. This page did not open it.</p>
           <BackToInbox />
@@ -448,6 +498,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
       <div className={FRAME}>
         <Breadcrumb />
         <Head title={title} description={`${from}.`} icon={Mail} tone="accent" action={<OpenedHeadAction opened={null} vault={vault} orderId={orderId} />} />
+        {startedOnly}
         <ErrorState
           layout="section"
           title={notFound ? "No delivery record was found on chain yet." : "The delivery could not be checked."}
@@ -479,14 +530,11 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
             signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
           }}
         />
+        {startedOnly}
         <Skeleton className="h-64 w-full rounded-3xl" />
       </div>
     );
   }
-
-  // Only the buyer who placed the order may accept or reject it; order.buyer is an EVM address, like the session's.
-  const isBuyer = wallet !== null && wallet.evm.toLowerCase() === order.buyer.toLowerCase();
-  const reviewing = order.status === "in_review" && inReview(order, now);
 
   const shown = phase.kind === "shown" ? phase : null;
   const hidden = phase.kind === "hidden";
@@ -507,7 +555,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
 
   let card: ReactNode;
   if (hidden) {
-    card = <HiddenReport order={order} canReject={isBuyer && reviewing && decidedOrder !== orderKey} headingRef={hiddenHeading} />;
+    card = <HiddenReport order={order} canReject={isBuyer && reviewing && !decided} headingRef={hiddenHeading} />;
   } else if (shown) {
     card = shown.parsed ? (
       <ReportView parsed={shown.parsed} />
@@ -555,7 +603,6 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
     );
   }
 
-  const canAct = readiness.state === "ready" && isBuyer;
   const barShown = canAct && reviewing;
   return (
     <div className={cn(FRAME, barShown && "pb-40 md:pb-28")}>
@@ -569,17 +616,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
           signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
         }}
       />
-      <ReviewPanel
-        order={order}
-        business={business}
-        now={now}
-        canAct={canAct}
-        report={reviewedReport(phase, unsealed)}
-        acting={actingOrder === orderKey}
-        onActing={onActing}
-        onDecided={() => setDecidedOrder(orderKey)}
-        focusTarget={focusTarget}
-      />
+      {review}
       {card}
     </div>
   );

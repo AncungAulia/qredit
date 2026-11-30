@@ -1,5 +1,6 @@
 // The Report page with its real review bar. The queries, the unsealing and the signature check are fakes, so each
 // test decides when a check ends and with which result.
+import type * as React from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -508,6 +509,191 @@ describe("a transaction that is running when the review ends", () => {
     rerender(page());
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(api.reject).not.toHaveBeenCalled();
+  });
+});
+
+describe("decisions on two orders in one page", () => {
+  const UNKNOWN = (text: string) => new TxFailed(TX as `0x${string}`, text);
+  const slowAccept = () => {
+    let ok!: (hash: string) => void;
+    let no!: (e: Error) => void;
+    api.accept.mockImplementationOnce(() => new Promise((resolve, reject) => ((ok = resolve), (no = reject))));
+    return { end: () => act(async () => ok(TX)), fail: (text: string) => act(async () => no(UNKNOWN(text))) };
+  };
+  const startAccept = async (calls: number) => {
+    await userEvent.click(acceptButton());
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
+    await waitFor(() => expect(api.accept).toHaveBeenCalledTimes(calls));
+  };
+  const goTo = async (rerender: (ui: React.ReactElement) => void, id: string) => {
+    rerender(page(id));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    api.check.mockResolvedValueOnce("valid");
+    await openReport();
+    await screen.findByText(id === "5" ? "summary-five" : "summary-six");
+  };
+  beforeEach(() => {
+    api.accept.mockReset();
+    setOrder("6");
+    deliver("6");
+  });
+
+  test.each(["works", "fails"])("the first order's accept %s while the second runs: the second keeps its dialog and shows its failure", async (how) => {
+    const { rerender } = await openWith("valid");
+    const five = slowAccept();
+    await startAccept(1);
+    await goTo(rerender, "6");
+    const six = slowAccept();
+    await startAccept(2);
+    if (how === "works") await five.end();
+    else await five.fail("Order five is not confirmed.");
+    setOrder("6", { status: "settled" });
+    rerender(page("6"));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await six.fail("Order six is not confirmed.");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Order six is not confirmed.");
+    expect(screen.queryByText("Order five is not confirmed.")).not.toBeInTheDocument();
+  });
+
+  test("the second order ends first: closing its result does not touch the first", async () => {
+    const { rerender } = await openWith("valid");
+    const five = slowAccept();
+    await startAccept(1);
+    await goTo(rerender, "6");
+    const six = slowAccept();
+    await startAccept(2);
+    await six.fail("Order six is not confirmed.");
+    await userEvent.click(button("Close"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await five.end();
+    setOrder("6", { reviewEnds: new Date(Date.now() - 1000) });
+    rerender(page("6"));
+    expect(screen.getByText(/The review ended without a rejection/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /this report/ })).not.toBeInTheDocument();
+  });
+
+  test("an order that is opened again keeps its new dialog when its old run ends", async () => {
+    const { rerender } = await openWith("valid");
+    const old = slowAccept();
+    await startAccept(1);
+    await goTo(rerender, "6");
+    await goTo(rerender, "5");
+    const next = slowAccept();
+    await startAccept(2);
+    await old.end();
+    setOrder("5", { status: "settled" });
+    rerender(page("5"));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await next.fail("The new run is not confirmed.");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("The new run is not confirmed.");
+  });
+
+  test("a confirmed decision on one order does not bring back a wrong note on the other", async () => {
+    const { rerender } = await openWith("valid");
+    const five = slowAccept();
+    await startAccept(1);
+    await goTo(rerender, "6");
+    api.reject.mockResolvedValueOnce(TX);
+    await userEvent.click(rejectButton());
+    await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
+    await screen.findByText(/Your decision is confirmed on chain/);
+    await five.end();
+    setOrder("6", { reviewEnds: new Date(Date.now() - 1000) });
+    rerender(page("6"));
+    expect(screen.queryByText(/The review ended without a rejection/)).not.toBeInTheDocument();
+  });
+});
+
+describe("after a decision was confirmed here, until the backend lists it", () => {
+  test.each([
+    ["during", "reject"], ["during", "accept"], ["after", "reject"], ["after", "accept"],
+  ] as const)("the review time passes %s the %s: no note says that the review ended without a rejection", async (when, action) => {
+    let ok!: (hash: string) => void;
+    api[action].mockReturnValueOnce(new Promise((resolve) => (ok = resolve)));
+    const { rerender } = await openWith("valid");
+    await userEvent.click(button(action === "accept" ? "Accept report" : "Reject"));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: action === "accept" ? "Accept report" : "Reject and refund" }));
+    await waitFor(() => expect(api[action]).toHaveBeenCalledTimes(1));
+    const pass = () => {
+      setOrder("5", { reviewEnds: new Date(Date.now() - 1000) });
+      rerender(page());
+    };
+    if (when === "during") pass();
+    await act(async () => ok(TX));
+    if (when === "after") pass();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.queryByText(/The review ended without a rejection/)).not.toBeInTheDocument();
+    // The backend then lists the decision, and its own note shows.
+    setOrder("5", action === "accept" ? { status: "settled" } : { status: "rejected", refund: 200_000n });
+    rerender(page());
+    expect(screen.getByText(action === "accept" ? /Accepted\. The sale settled/ : /You rejected this report/)).toBeInTheDocument();
+  });
+
+  test("without a decision the note still shows", async () => {
+    const { rerender } = await openWith("valid");
+    setOrder("5", { reviewEnds: new Date(Date.now() - 1000) });
+    rerender(page());
+    expect(screen.getByText(/The review ended without a rejection/)).toBeInTheDocument();
+  });
+});
+
+describe("a refused action and another wallet", () => {
+  const OTHER = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc";
+  const steps = { accept: ["Accept report", "Accept report"], reject: ["Reject", "Reject and refund"] } as const;
+  const refuse = async (action: "accept" | "reject") => {
+    api[action].mockReset().mockRejectedValue(new TxFailed(null, "Nothing was sent."));
+    const view = await openWith("valid");
+    await userEvent.click(button(steps[action][0]));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: steps[action][1] }));
+    await screen.findByText("Nothing was sent.");
+    expect(button("Try again")).toBeInTheDocument();
+    return view;
+  };
+
+  test.each(
+    (["accept", "reject"] as const).flatMap((action) => [
+      [action, "another wallet", { kind: "test", evm: OTHER, address: "qor1y", sealKeys: {} }] as const,
+      [action, "a locked wallet", { kind: "locked", address: "qor1x" }] as const,
+      [action, "no wallet", { kind: "none" }] as const,
+    ]),
+  )("a refused %s, then %s: the result stays and no retry is offered", async (action, _name, session) => {
+    const { rerender } = await refuse(action);
+    wallet.session = session;
+    rerender(page());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Nothing was sent.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await userEvent.click(button("Close"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(api[action]).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("region", { name: /this report/ })).not.toBeInTheDocument();
+  });
+
+  test("the same wallet that is no longer the buyer of the order gets no retry", async () => {
+    const { rerender } = await refuse("reject");
+    setOrder("5", { buyer: OTHER as `0x${string}` });
+    rerender(page());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Nothing was sent.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  test("the same wallet can still retry a refused reject", async () => {
+    await refuse("reject");
+    await userEvent.click(button("Try again"));
+    await waitFor(() => expect(api.reject).toHaveBeenCalledTimes(2));
+  });
+
+  test("another wallet does not affect an action that has already started", async () => {
+    let fail!: (e: Error) => void;
+    api.reject.mockReset().mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    const { rerender } = await openWith("valid");
+    await userEvent.click(rejectButton());
+    await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
+    await waitFor(() => expect(api.reject).toHaveBeenCalledTimes(1));
+    wallet.session = { kind: "test", evm: OTHER, address: "qor1y", sealKeys: {} };
+    rerender(page());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Rejecting the report");
+    await act(async () => fail(new TxFailed(TX as `0x${string}`, "Sent, not confirmed.")));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Sent, not confirmed.");
   });
 });
 
