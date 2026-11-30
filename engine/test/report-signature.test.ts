@@ -183,6 +183,23 @@ describe("the order's deadline", () => {
     expect(t.calls.deliver).toHaveLength(1);
     expect(lines(t)).toEqual(["order 7: report unsigned (too little time)"]);
   });
+  test("a step that uses its whole budget still leaves the margin, by the clock that checks the deadline", async () => {
+    // The clock advances by the whole budget while the API hangs; the budget itself is shortened to keep the test fast.
+    const budgetS = 1;
+    let now = NOW;
+    let deliveredAt = 0;
+    const t = setup({
+      now: () => now, timing: { signMs: 60_000, budgetMs: budgetS * 1000 },
+      llm: { async write() { now = DEADLINE - DELIVERY_MARGIN_S - budgetS - 1; return { prose: { summary: "ok", findings: [] }, model: "m/x" }; } },
+      signReport: () => { now += budgetS; return never(); },
+    });
+    const deliver = t.deps.operator.deliver;
+    t.deps.operator.deliver = async (...a) => { deliveredAt = now; return deliver(...a); };
+    expect((await handleOrder(t.order, t.biz, t.deps)).status).toBe("delivered");
+    expect(t.calls.signed).toHaveLength(1);
+    expect(lines(t)).toEqual(["order 7: report unsigned (out of time)"]);
+    expect(DEADLINE - deliveredAt).toBeGreaterThanOrEqual(DELIVERY_MARGIN_S);
+  });
   test("with one second more, it is signed", async () => {
     await expectSigned(setup(lateBy(DEADLINE - needed - 1)));
   });

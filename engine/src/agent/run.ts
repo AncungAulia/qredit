@@ -80,6 +80,17 @@ const SERVING = new Set<number>([VAULT_STATE.Active, VAULT_STATE.Trapped, VAULT_
 
 const defaultLog = (line: string) => console.log(`[agent ${new Date().toISOString()}] ${line}`);
 
+/** One operator per vault. `sender` uses the same lookup as `deliver`, so it is always the account that delivers. */
+export function routeOperators(operators: ReadonlyMap<string, PipelineDeps["operator"]>): PipelineDeps["operator"] {
+  const of = (vault: string) => operators.get(vault.toLowerCase())!;
+  return {
+    sender: (vault) => of(vault).sender(vault),
+    deliver: (vault, ...rest) => of(vault).deliver(vault, ...rest),
+    decline: (vault, ...rest) => of(vault).decline(vault, ...rest),
+    settle: (vault, ...rest) => of(vault).settle(vault, ...rest),
+  };
+}
+
 /** What the pipeline needs to check signatures; logs whether requests must be signed. */
 export function signatureDeps(cfg: Pick<AgentConfig, "REQUIRE_SIGNED_REQUESTS">, log: (line: string) => void): Pick<PipelineDeps, "readKey" | "requireSignedRequests"> {
   log(`signed requests: ${cfg.REQUIRE_SIGNED_REQUESTS ? "required" : "optional"}`);
@@ -131,11 +142,7 @@ export async function buildRuntime(cfg: AgentConfig, ks: Keystore, log: (line: s
   const deps: PipelineDeps = {
     ...base,
     signer: { payRequest: (vault, ...rest) => signers.get(vault.toLowerCase())!.payRequest(vault, ...rest) },
-    operator: {
-      deliver: (vault, ...rest) => operators.get(vault.toLowerCase())!.deliver(vault, ...rest),
-      decline: (vault, ...rest) => operators.get(vault.toLowerCase())!.decline(vault, ...rest),
-      settle: (vault, ...rest) => operators.get(vault.toLowerCase())!.settle(vault, ...rest),
-    },
+    operator: routeOperators(operators),
   };
   return { runtimes, deps, api };
 }

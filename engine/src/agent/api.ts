@@ -1,4 +1,4 @@
-import type { RelayRequest, RelayResult } from "@qredit/qore";
+import { requestSchema, type MessageAuth, type RelayRequest, type RelayResult } from "@qredit/qore";
 import type { Order } from "./types.ts";
 
 export class ApiError extends Error {
@@ -8,19 +8,33 @@ export class ApiError extends Error {
   }
 }
 
+/** The API answered 2xx, but not with a `MessageAuth`. The message is fixed, so it never repeats the reply. */
+export class UnreadableReply extends Error {
+  constructor() {
+    super("the API's reply could not be read");
+  }
+}
+
+/** Longer than the API's own 3 s chain read, so its 503 arrives before this client gives up. */
+export const SIGN_TIMEOUT_MS = 5000;
+/** The shared `auth` shape; a request holds it as an optional field. */
+const authSchema = requestSchema.shape.auth.unwrap();
+
+export type SignReportRequest = { vault: string; orderId: string; reportHash: `0x${string}` };
+
 export type Decision = {
   vault: string; orderId: string;
   decision: "accepted" | "declined" | "delivered" | "failed";
   reason: string; suppliers: unknown[]; cost: bigint;
 };
 
-export function createApi(o: { url: string; token: string; fetch?: typeof fetch; timeoutMs?: number }) {
+export function createApi(o: { url: string; token: string; fetch?: typeof fetch; timeoutMs?: number; signTimeoutMs?: number }) {
   const doFetch = o.fetch ?? fetch;
   const base = o.url.replace(/\/+$/, "");
 
-  async function request(method: "GET" | "POST", path: string, body?: unknown, allow404 = false): Promise<unknown | null> {
+  async function request(method: "GET" | "POST", path: string, body?: unknown, allow404 = false, timeoutMs = o.timeoutMs ?? 30_000): Promise<unknown | null> {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(new Error(`request timed out: ${method} ${path}`)), o.timeoutMs ?? 30_000);
+    const timer = setTimeout(() => ctl.abort(new Error(`request timed out: ${method} ${path}`)), timeoutMs);
     let res: Response;
     let text: string;
     try {
@@ -69,6 +83,12 @@ export function createApi(o: { url: string; token: string; fetch?: typeof fetch;
     },
     async relay(r: RelayRequest): Promise<RelayResult> {
       return (await request("POST", "/v1/relay", r)) as RelayResult;
+    },
+    /** The operator's signature for a report, with its own shorter timeout. It is not verified here: the caller checks it against the chain. */
+    async signReport(r: SignReportRequest): Promise<MessageAuth> {
+      const reply = authSchema.safeParse(await request("POST", "/v1/report-signatures", r, false, o.signTimeoutMs ?? SIGN_TIMEOUT_MS));
+      if (!reply.success) throw new UnreadableReply();
+      return reply.data;
     },
     async inReview(vault: string): Promise<{ orderId: string; reviewEnds: number | null }[]> {
       const r = (await request("GET", `/v1/orders?vault=${vault}&status=in_review`)) as { orderId: string; reviewEnds: number | null }[];

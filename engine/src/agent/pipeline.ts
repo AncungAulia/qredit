@@ -8,7 +8,7 @@ import { factsOnlyProse, type Prose } from "./grounding.ts";
 import type { Llm } from "./llm.ts";
 import { planOrder, spendableToday } from "./policy.ts";
 import { openRequest, sealReport, type RequestBody } from "./seal.ts";
-import { checkRequestSignature, type KeyReader, type SignatureTiming } from "./signatures.ts";
+import { checkRequestSignature, signReport, type KeyReader, type SignatureTiming } from "./signatures.ts";
 import { SupplierRefused, type SuppliersClient } from "./suppliers-client.ts";
 import { DECLINE, type DeclineCode, type Order, type Plan, type Prices } from "./types.ts";
 
@@ -17,7 +17,7 @@ export type BusinessRuntime = {
   sealKeys: SealKeyPair; supplierAddress: Record<SupplierRole, string>;
 };
 export type PipelineDeps = {
-  api: Pick<Api, "envelope" | "putReport" | "decision" | "relay">;
+  api: Pick<Api, "envelope" | "putReport" | "decision" | "relay" | "signReport">;
   signer: { payRequest(vault: string, supplier: string, amount: bigint, orderId: bigint): Promise<RelayRequest> };
   operator: ReturnType<typeof createOperator>;
   vaults: ReturnType<typeof createVaultReader>;
@@ -301,6 +301,17 @@ async function sealAndStore(r: Run, buyer: SealRecipient, report: Record<string,
   return hash;
 }
 
+/** The report with its verified signature as the last field, or the same report unsigned. A signing failure never stops the delivery. */
+async function withSignature(r: Run, report: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { order, deps } = r;
+  const signed = await signReport({
+    chainId: deps.chainId, order, report, readKey: deps.readKey, timing: deps.signatureTiming, now: deps.now ?? defaultNow,
+    requestSignature: (q) => deps.api.signReport(q), sender: () => deps.operator.sender(order.vault),
+  });
+  deps.log(`order ${order.orderId}: report ${signed.auth ? "signed" : `unsigned (${signed.reason})`}`);
+  return signed.auth ? { ...report, auth: signed.auth } : report;
+}
+
 async function postDecision(r: Run, decision: "delivered" | "declined" | "failed", reason: string): Promise<void> {
   const cost = [...r.paid.values()].reduce((a, b) => a + b, 0n);
   try {
@@ -331,13 +342,14 @@ async function deliverReport(r: Run, buyer: SealRecipient, subject: string): Pro
   const verdict = biz.service.verdict(facts);
   const codeFindings = biz.service.findings(facts);
   const { prose, model } = await writeProse(r, facts, verdict, codeFindings);
-  const hash = await sealAndStore(r, buyer, {
+  const report = {
     v: 1, business: biz.slug, vault: order.vault, orderId: order.orderId, serviceId: order.serviceId, subject, verdict, facts,
     findings: codeFindings, summary: prose.summary, notes: prose.findings,
     ...(biz.service.notice ? { notice: biz.service.notice } : {}),
     generatedBy: model ?? "facts-only", suppliers: suppliersField(r),
     createdAt: new Date((deps.now ?? defaultNow)() * 1000).toISOString(),
-  });
+  };
+  const hash = await sealAndStore(r, buyer, await withSignature(r, report));
   const closed = await attempt("deliver", () => deps.operator.deliver(order.vault, BigInt(order.orderId), hash as `0x${string}`));
   if (closed.alreadyClosed) return { status: "already-closed" };
   await postDecision(r, "delivered", REASON.delivered);
