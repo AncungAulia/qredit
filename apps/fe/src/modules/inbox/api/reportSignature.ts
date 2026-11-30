@@ -1,5 +1,6 @@
 import { publicClient, restUrl } from "@/lib/chain";
 import { env } from "@/lib/env";
+import { loadWithLimit, withLimit } from "@/lib/limit";
 
 type Hex = `0x${string}`;
 
@@ -9,24 +10,7 @@ export type SignatureResult = "valid" | "missing" | "invalid" | "unchecked";
 /** The shared client retries a slow read several times, so the check stops waiting on its own. The key reader has its own limit. */
 export const TX_READ_LIMIT_MS = 10_000;
 
-/** Loading the signing code may also never end. */
-export const LOAD_LIMIT_MS = 15_000;
-
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-
-function withLimit<T>(read: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const limit = new Promise<never>((_, fail) => {
-    timer = setTimeout(() => fail(new Error("This took too long.")), ms);
-  });
-  return Promise.race([read, limit]).finally(() => clearTimeout(timer));
-}
-
-/**
- * Loads code, for at most `LOAD_LIMIT_MS`. A load that ends later is ignored: the race has already settled, and it
- * also handles a late failure. Every call loads again.
- */
-export const loadWithLimit = <T>(load: () => Promise<T>): Promise<T> => withLimit(load(), LOAD_LIMIT_MS);
 
 /** An `auth` of its own on a JSON object; null and undefined count as absent, as in checkAuth. */
 const isSigned = (report: unknown): report is Record<string, unknown> =>

@@ -16,7 +16,8 @@ const getBusinesses = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/market/api/market.api", () => ({ getBusinesses }));
 
 import { env } from "@/lib/env";
-import { checkReportSignature, loadWithLimit, LOAD_LIMIT_MS, TX_READ_LIMIT_MS } from "@/modules/inbox/api/reportSignature";
+import { loadWithLimit, LOAD_LIMIT_MS } from "@/lib/limit";
+import { checkReportSignature, TX_READ_LIMIT_MS } from "@/modules/inbox/api/reportSignature";
 import { parseReport } from "@/modules/inbox/schemas/report.schema";
 
 const VAULT = "0x37bbb37dd96a973a22ca64bc809a8bc4d54b03d4" as const;
