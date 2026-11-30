@@ -2,13 +2,6 @@ import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import Home from "../../app/page";
 
-// jsdom has no ResizeObserver; the carousel only measures with it.
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-} as unknown as typeof ResizeObserver;
-
 test("the page has one h1 and both calls to action open the app", () => {
   render(<Home />);
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

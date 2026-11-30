@@ -19,3 +19,18 @@ if (typeof window !== "undefined" && !window.matchMedia) {
       dispatchEvent: () => false,
     }) as MediaQueryList;
 }
+
+// jsdom has no IntersectionObserver or ResizeObserver; the nav, the carousel and the scroll thumb only observe with
+// them, so inert stand-ins are enough.
+class InertObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+if (typeof window !== "undefined") {
+  window.IntersectionObserver ??= InertObserver as unknown as typeof IntersectionObserver;
+  window.ResizeObserver ??= InertObserver as unknown as typeof ResizeObserver;
+}

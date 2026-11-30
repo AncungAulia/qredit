@@ -13,76 +13,113 @@ const LINKS = [
   { label: "Rules", href: "#rules" },
   { label: "Proof", href: PROOF_URL },
 ];
+const SECTIONS = LINKS.filter((l) => l.href.startsWith("#")).map((l) => l.href.slice(1));
 
-/** The bar turns solid this far before the hero's bottom passes under it. */
-const SOLID_BEFORE_END = 120;
+/** Height of the floating bar plus its 12 px gap from the top: the hero counts as gone once it is above this line. */
+const BAR_LINE = 72;
 
-/**
- * The top bar, fixed to the viewport. Over the sky it is clear with white text; once the hero has scrolled away it
- * becomes a frosted bar with dark text, so it reads on the white sections (colour and height ease over 200 ms).
- * On a phone only the wordmark and Open app remain (no menu).
- */
-export function Nav() {
-  const [solid, setSolid] = useState(false);
+/** Whether the hero has scrolled away, and which section is in the middle of the screen. */
+function useNavState() {
+  const [past, setPast] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
   useEffect(() => {
-    let frame = 0;
-    const check = () => {
-      frame = 0;
-      const hero = document.getElementById("top");
-      const end = hero ? hero.offsetTop + hero.offsetHeight : window.innerHeight;
-      setSolid(window.scrollY > end - SOLID_BEFORE_END);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(check);
-    };
-    check();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    const hero = document.getElementById("top");
+    const heroWatch = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting), {
+      rootMargin: `-${BAR_LINE}px 0px 0px 0px`,
+    });
+    if (hero) heroWatch.observe(hero);
+    // A section is active while it crosses a thin band in the middle of the viewport.
+    const sectionWatch = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) setActive(e.target.id);
+          else setActive((current) => (current === e.target.id ? null : current));
+        }
+      },
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    for (const id of SECTIONS) {
+      const el = document.getElementById(id);
+      if (el) sectionWatch.observe(el);
+    }
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      heroWatch.disconnect();
+      sectionWatch.disconnect();
     };
   }, []);
+  return { past, active };
+}
 
+/**
+ * The navigation (design: Landing nav over the hero, and NavStates for the scrolled bar). Over the sky it is clear
+ * with white text and scrolls away with the hero. Once the hero has gone, a frosted glass bar floats 12 px from the top
+ * (1200 px wide on desktop, the page width less 16 px on tablet and 10 px on a phone), crossfading in over 200 ms;
+ * the link of the section in view is text-primary. On a phone only the wordmark and Open app remain (no menu).
+ */
+export function Nav() {
+  const { past, active } = useNavState();
   return (
-    <header
-      data-solid={solid || undefined}
-      className={cn(
-        "fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-200 ease-out",
-        solid && "bg-white/75 shadow-[0_1px_0_rgba(23,23,26,0.06)] backdrop-blur-xl",
-      )}
-    >
+    <header>
+      {/* Over the hero: clear, white text, part of the page. */}
       <nav
         aria-label="Main"
+        aria-hidden={past || undefined}
+        inert={past}
         className={cn(
-          "mx-auto flex max-w-[1440px] items-center justify-between px-4 transition-[height] duration-200 ease-out md:px-8 xl:px-14",
-          solid ? "h-[68px]" : "h-[84px] md:h-[100px]",
+          "absolute inset-x-0 top-0 z-40 mx-auto flex h-[84px] max-w-[1440px] items-center justify-between px-4 transition-opacity duration-200 ease-out md:h-[100px] md:px-8 xl:px-14",
+          past && "opacity-0",
         )}
       >
-        <a
-          href="#top"
-          className={cn("rounded-sm transition-colors duration-200", solid ? "text-text-primary" : "text-white")}
-          aria-label="Qredit, back to the top"
-        >
+        <a href="#top" className="rounded-sm text-white" aria-label="Qredit, back to the top">
           <Wordmark art={LOGO_ART} className="h-[22px] w-auto" />
         </a>
         <ul className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-9 md:flex">
           {LINKS.map((l) => (
             <li key={l.label}>
-              <a
-                href={l.href}
-                className={cn(
-                  "text-sm font-medium transition-colors duration-200",
-                  solid ? "text-text-secondary hover:text-text-primary" : "text-white/90 hover:text-white",
-                )}
-              >
+              <a href={l.href} className="text-sm font-medium text-white/90 transition-colors hover:text-white">
                 {l.label}
               </a>
             </li>
           ))}
         </ul>
         <LinkButton href={appUrl()} className="h-10 px-4 text-sm md:h-11 md:px-5 md:text-[15px]">
+          Open app
+        </LinkButton>
+      </nav>
+
+      {/* Past the hero: the floating glass bar. */}
+      <nav
+        aria-label="Main"
+        aria-hidden={!past || undefined}
+        inert={!past}
+        className={cn(
+          "fixed inset-x-2.5 top-3 z-40 mx-auto flex h-[60px] max-w-[1200px] items-center justify-between rounded-full bg-[#fdfdfccc] pr-2.5 pl-[22px] shadow-[0_12px_32px_rgba(11,42,74,0.12)] ring-1 ring-white/90 backdrop-blur-[24px] transition-[opacity,transform] duration-200 ease-out md:inset-x-4",
+          past ? "opacity-100" : "pointer-events-none -translate-y-2 opacity-0",
+        )}
+      >
+        <a href="#top" className="rounded-sm text-text-primary" aria-label="Qredit, back to the top">
+          <Wordmark art={LOGO_ART} className="h-5 w-auto" />
+        </a>
+        <ul className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 md:flex">
+          {LINKS.map((l) => {
+            const current = l.href === `#${active}`;
+            return (
+              <li key={l.label}>
+                <a
+                  href={l.href}
+                  aria-current={current ? "true" : undefined}
+                  className={cn(
+                    "text-sm font-medium transition-colors duration-200 hover:text-text-primary",
+                    current ? "text-text-primary" : "text-text-secondary",
+                  )}
+                >
+                  {l.label}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+        <LinkButton href={appUrl()} className="h-10 px-4 text-sm">
           Open app
         </LinkButton>
       </nav>

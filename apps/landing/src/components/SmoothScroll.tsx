@@ -5,8 +5,8 @@ import Lenis from "lenis";
 import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
 import { whenIntro } from "@/lib/intro";
 
-/** Space kept above a section when a link scrolls to it: the fixed nav (68 px once solid) plus 24 px. */
-const ANCHOR_OFFSET = -92;
+/** Space kept above a section when a link scrolls to it: the floating nav bar (12 px gap + 60 px) plus 24 px. */
+const ANCHOR_OFFSET = -96;
 
 /**
  * Smooth scrolling with Lenis, driven by the GSAP ticker so ScrollTrigger reads the same position. In-page links
