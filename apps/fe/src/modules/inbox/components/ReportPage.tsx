@@ -94,6 +94,7 @@ function Checks({ checks }: { checks: CheckSet }) {
 }
 
 const SIGNATURE_WAITING = { tone: "idle", title: "Signature not checked yet", detail: "Checked after the report is opened" } as const;
+const SIGNATURE_CHECK_FAILED = { tone: "idle", title: "Signature not checked", detail: "Open the report again to check it" } as const;
 const SIGNATURE_NOT_OPENED = { tone: "idle", title: "Signature not checked", detail: "The report was not opened" } as const;
 const SIGNATURE_INVALID = { tone: "failed", title: "The signature does not match", detail: "The report cannot be trusted" } as const;
 const SIGNATURE_RESULTS = {
@@ -102,12 +103,15 @@ const SIGNATURE_RESULTS = {
   unchecked: { tone: "warning", title: "Signature not checked", detail: "The chain did not respond" },
 } as const;
 
-type SignatureCardProps = { phase: ReportPhase; onRetry: () => void; textRef: Ref<HTMLSpanElement>; retryRef: RefCallback<HTMLElement> };
+type SignatureCardProps = { phase: ReportPhase; unsealed: boolean; onRetry: () => void; textRef: Ref<HTMLSpanElement>; retryRef: RefCallback<HTMLElement> };
+
+/** The report was unsealed, so what failed is its check. */
+const checkFailed = (phase: ReportPhase, unsealed: boolean) => phase.kind === "failed" && unsealed;
 
 /** The signature check of an order whose envelope matches. Only an unchecked report offers Try again. */
-function SignatureCard({ phase, onRetry, textRef, retryRef }: SignatureCardProps) {
+function SignatureCard({ phase, unsealed, onRetry, textRef, retryRef }: SignatureCardProps) {
   if (phase.kind === "hidden") return <CheckCard icon={Signature} live textRef={textRef} {...SIGNATURE_INVALID} />;
-  if (phase.kind !== "shown") return <CheckCard icon={Signature} live textRef={textRef} {...SIGNATURE_WAITING} />;
+  if (phase.kind !== "shown") return <CheckCard icon={Signature} live textRef={textRef} {...(checkFailed(phase, unsealed) ? SIGNATURE_CHECK_FAILED : SIGNATURE_WAITING)} />;
   const { signature, rechecking } = phase;
   const look = SIGNATURE_RESULTS[signature];
   return (
@@ -527,7 +531,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
             delivered: <CheckCard icon={Box} tone="working" title="Checking the delivery" detail="Reading the chain" />,
             envelope: <CheckCard icon={Hash} tone="idle" title="Envelope not checked yet" detail="Waiting for the chain" />,
             opened: <CheckCard icon={KeyRound} tone="idle" title="Not opened yet" detail="Opens in this browser only" />,
-            signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
+            signature: <SignatureCard phase={phase} unsealed={unsealed} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
           }}
         />
         {startedOnly}
@@ -541,8 +545,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
   const unreadable = phase.kind === "unreadable";
   // While the signature is checked the page stays in its opening state, so no report shows before its result.
   const opening = phase.kind === "opening" || phase.kind === "checking";
-  // The report was unsealed, so what failed is its check.
-  const uncheckable = phase.kind === "failed" && unsealed;
+  const uncheckable = checkFailed(phase, unsealed);
   const keyCheck = shown || hidden || uncheckable ? (
     <CheckCard icon={KeyRound} tone="ok" title="Opened with your key" detail="In this browser only" />
   ) : unreadable ? (
@@ -613,7 +616,7 @@ export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) 
           delivered: <CheckCard icon={Box} tone="ok" title="Delivered on chain" detail={`Block ${formatCount(d.blockNumber)}`} />,
           envelope: <CheckCard icon={Hash} tone="ok" title="Envelope matches the delivery" detail={`Hash ${shortHash(d.envelopeHash)}`} />,
           opened: keyCheck,
-          signature: <SignatureCard phase={phase} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
+          signature: <SignatureCard phase={phase} unsealed={unsealed} onRetry={recheck} textRef={signatureText} retryRef={watchRetry} />,
         }}
       />
       {review}
