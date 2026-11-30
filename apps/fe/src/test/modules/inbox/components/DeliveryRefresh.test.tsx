@@ -28,6 +28,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { DeliveryNotFound, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { inboxKeys } from "@/modules/inbox/api/inbox.keys";
+import { useInboxActions } from "@/modules/inbox/api/useInbox";
 import { ReportPage } from "@/modules/inbox/components/ReportPage";
 import { useDesktopViewport } from "@/test/helpers/wallet";
 import { TxFailed } from "@/modules/wallet/signer";
@@ -118,6 +119,52 @@ describe("a refresh that fails keeps the delivery that was already checked", () 
     expect(screen.getByText("Signed by the business")).toBeInTheDocument();
     expect(button("Reject")).toBeEnabled();
     expect(button("Accept report")).toBeEnabled();
+  });
+});
+
+describe("a decision on another order makes the delivery be read again", () => {
+  function OtherOrder() {
+    const actions = useInboxActions();
+    return (
+      <button type="button" onClick={() => void actions.accept(VAULT, "6")}>
+        Accept order six
+      </button>
+    );
+  }
+
+  test.each([
+    ["invalid", "This report is hidden"],
+    ["valid", "summary-5"],
+  ] as const)("that read fails for the open report (%s): it stays, and it can still be rejected", async (result, text) => {
+    api.accept.mockResolvedValue(TX);
+    api.reject.mockResolvedValue(TX);
+    api.check.mockResolvedValueOnce(result);
+    render(
+      <QueryClientProvider client={client}>
+        <OtherOrder />
+        <ReportPage vault={VAULT} orderId="5" />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Open report" }));
+    await screen.findByText(text);
+    await waitFor(() => expect(button("Reject")).toBeEnabled());
+
+    // Order six is listed as settled at once, so the page reads everything again twice.
+    api.context.mockImplementation(async (_v: string, id: string) => (id === "6" ? { ...contextOf(id), order: { ...contextOf(id).order, status: "settled" } } : contextOf(id)));
+    api.delivery.mockRejectedValue(new Error("rpc down"));
+    const before = api.delivery.mock.calls.length;
+    await userEvent.click(button("Accept order six"));
+    await waitFor(() => expect(deliveryState()).toMatchObject({ status: "error", fetchStatus: "idle", data: { envelopeHash: hashOf(5) } }));
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+    expect(api.delivery.mock.calls.length).toBeGreaterThan(before);
+    expect(api.accept).toHaveBeenCalledWith(wallet.session, VAULT, "6");
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing was opened/)).not.toBeInTheDocument();
+    await waitFor(() => expect(button("Reject")).toBeEnabled());
+    await userEvent.click(button("Reject"));
+    await userEvent.click(await screen.findByRole("button", { name: "Reject and refund" }));
+    await waitFor(() => expect(api.reject).toHaveBeenCalledWith(wallet.session, VAULT, "5"));
   });
 });
 

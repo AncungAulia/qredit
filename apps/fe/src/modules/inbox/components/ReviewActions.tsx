@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Hourglass } from "lucide-react";
-import { ChainAction } from "@/components/shared/ChainAction";
+import { ChainAction, mayHaveSpent } from "@/components/shared/ChainAction";
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import { useFocusHandoff } from "@/hooks/useFocusHandoff";
@@ -17,6 +17,9 @@ import { useInboxActions, useRejectRefundQuery } from "@/modules/inbox/api/useIn
  * Accept needs a readable one.
  */
 export type ReviewedReport = "sealed" | "opened" | "readable" | "hidden";
+
+/** A started transaction, until its dialog closes: what it decides, the wallet that started it, and whether it failed and may have moved funds. */
+type Started = { decision: "accept" | "reject"; by: string; mayHaveSpent: boolean };
 
 type Props = {
   order: Pick<Order, "vault" | "orderId" | "price"> & { reviewEnds: Date };
@@ -90,20 +93,21 @@ export function ReviewActions({ order, business, now, report, actor, onDecided, 
   // After the loan ended the kept supplier cost goes to lenders, not back to the business.
   const keeper = business.ended ? "goes to lenders" : "stays with the business";
   const title = report === "hidden" ? "Reject this report" : "Review this report";
-  // The wallet that started the transaction, from its start until its dialog closes, so a failure that may have moved
-  // funds is always seen.
-  const [startedBy, setStartedBy] = useState<string | null>(null);
-  const started = startedBy !== null;
-  // A retry belongs to the wallet that started, and only while that wallet is still the buyer's.
-  const canAct = actor !== null && !ended && (!started || startedBy === actor);
-  // The one rule for accepting: it guards the button, the open dialog and the action that sends the transaction.
-  const canAccept = report === "readable" && canAct;
+  // Kept until its dialog closes, so a failure that may have moved funds is always seen.
+  const [started, setStarted] = useState<Started | null>(null);
+  // Until the buyer closes the result of a started transaction, only a retry of the same decision can be sent: by the
+  // wallet that started it, while it is still the buyer's, and never after a failure that may have moved funds.
+  const canSend = (decision: Started["decision"]) =>
+    actor !== null && !ended && (started === null || (started.decision === decision && started.by === actor && !started.mayHaveSpent));
+  // One rule for each decision: it guards the retry and the action that sends, and for Accept also the open dialog.
+  const canAccept = report === "readable" && canSend("accept");
+  const canReject = canSend("reject");
   // A run may end after its bar has left the page; it must not change the state of the bar that replaced it.
   const onPage = useRef(false);
-  const markStarted = (by: string | null) => {
+  const markStarted = (next: Started | null) => {
     if (!onPage.current) return;
-    setStartedBy(by);
-    onActing?.(by !== null);
+    setStarted(next);
+    onActing?.(next !== null);
   };
   // Once the bar leaves the page there is no result to show, so nothing keeps it there when it comes back.
   useEffect(() => {
@@ -115,15 +119,22 @@ export function ReviewActions({ order, business, now, report, actor, onDecided, 
   }, [onActing]);
   // An open dialog closes when accepting becomes blocked, unless its transaction has already started.
   if (open === "accept" && !canAccept && !started) setOpen(null);
+  const send = async (decision: Started["decision"], by: string) => {
+    markStarted({ decision, by, mayHaveSpent: false });
+    try {
+      return await actions[decision](order.vault, order.orderId);
+    } catch (e) {
+      if (mayHaveSpent(e)) markStarted({ decision, by, mayHaveSpent: true });
+      throw e;
+    }
+  };
   const runAccept = async () => {
-    if (!canAccept) throw new Error("This report cannot be accepted.");
-    markStarted(actor);
-    return actions.accept(order.vault, order.orderId);
+    if (!canAccept || actor === null) throw new Error("This report cannot be accepted.");
+    return send("accept", actor);
   };
   const runReject = async () => {
-    if (!canAct) throw new Error("This report cannot be rejected.");
-    markStarted(actor);
-    return actions.reject(order.vault, order.orderId);
+    if (!canReject || actor === null) throw new Error("This report cannot be rejected.");
+    return send("reject", actor);
   };
   const done = () => {
     setDecided(true);
@@ -136,8 +147,9 @@ export function ReviewActions({ order, business, now, report, actor, onDecided, 
     const usable = opener?.isConnected && !opener.disabled;
     return usable ? null : (focusTarget?.() ?? null);
   };
-  // A repeat of a failed first read is "pending" again, so the notice stays until the refund is known.
-  const refundFailed = refund.isError || (live === undefined && refund.errorUpdateCount > 0);
+  // Only while no refund is known: with an older one, Reject works. A repeat of a failed first read is "pending" again,
+  // so the notice stays until the refund is known.
+  const refundFailed = live === undefined && (refund.isError || refund.errorUpdateCount > 0);
   const barText = useRef<HTMLDivElement>(null);
   const watchRefundRetry = useFocusHandoff(() => barText.current);
   const change = (which: "accept" | "reject", next: boolean) => {
@@ -167,10 +179,10 @@ export function ReviewActions({ order, business, now, report, actor, onDecided, 
               setFrozen(live ?? null);
               setOpen("reject");
             }}
-            disabled={report === "sealed" || live === undefined || ended}>
+            disabled={report === "sealed" || live === undefined || !canReject || started !== null}>
             Reject
           </Button>
-          <Button ref={acceptButton} type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!canAccept}>
+          <Button ref={acceptButton} type="button" size="lg" className="h-11" onClick={() => setOpen("accept")} disabled={!canAccept || started !== null}>
             Accept report
           </Button>
         </div>
@@ -236,7 +248,7 @@ export function ReviewActions({ order, business, now, report, actor, onDecided, 
           }
           onDone={done}
           run={runReject}
-          retryable={canAct}
+          retryable={canReject}
           finalFocus={() => afterDialog(rejectButton.current)}
         />
       )}

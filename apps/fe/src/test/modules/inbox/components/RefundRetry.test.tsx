@@ -89,3 +89,30 @@ test("focus elsewhere stays there when the refund is read", async () => {
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   expect(screen.getByRole("link", { name: "Elsewhere" })).toHaveFocus();
 });
+
+test("a failed read while a refund is known shows no notice, because Reject works, also while it is read again", async () => {
+  readRejectRefund.mockResolvedValueOnce(200_000n);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ReviewActions actor="0xme" report="readable" order={order} business={{ name: "Counterparty Check" }} now={NOW} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled());
+  const readAgain = () =>
+    act(async () => {
+      await client.invalidateQueries();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  readRejectRefund.mockRejectedValueOnce(new Error("offline"));
+  await readAgain();
+  expect(client.getQueryCache().getAll()[0]!.state).toMatchObject({ status: "error", data: 200_000n });
+  expect(screen.queryByText(/The refund could not be read/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+
+  readRejectRefund.mockReturnValueOnce(new Promise(() => {}));
+  void client.invalidateQueries();
+  await waitFor(() => expect(readRejectRefund).toHaveBeenCalledTimes(3));
+  expect(screen.queryByText(/The refund could not be read/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+});

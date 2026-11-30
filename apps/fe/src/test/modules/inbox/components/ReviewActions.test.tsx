@@ -228,6 +228,31 @@ test.each(["opened", "hidden"] as const)("when the Accept dialog closes by itsel
   await vi.waitFor(() => expect(screen.getByText("Target")).toHaveFocus());
 });
 
+test("on a phone, the sheet gives the focus back to its button on cancel, and to the page's target when it closes by itself", async () => {
+  useDesktopViewport(false);
+  refund.mockReturnValue(200_000n);
+  const view = (report: "readable" | "opened") => (
+    <>
+      <h2 id="target" tabIndex={-1}>
+        Target
+      </h2>
+      <ReviewActions actor="0xme" report={report} order={order} business={business} now={NOW} focusTarget={() => document.getElementById("target")} />
+    </>
+  );
+  const { rerender } = render(view("readable"));
+  await userEvent.click(acceptButton());
+  await screen.findByRole("button", { name: "Keep reviewing" });
+  // The sheet, not the dialog of wider screens.
+  expect(document.querySelector('[data-slot="drawer-popup"]')).not.toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Keep reviewing" }));
+  await vi.waitFor(() => expect(acceptButton()).toHaveFocus());
+
+  await userEvent.click(acceptButton());
+  await screen.findByRole("button", { name: "Keep reviewing" });
+  rerender(view("opened"));
+  await vi.waitFor(() => expect(screen.getByText("Target")).toHaveFocus());
+});
+
 test("when the buyer closes the Accept dialog, focus goes back to the Accept button as before", async () => {
   refund.mockReturnValue(200_000n);
   render(

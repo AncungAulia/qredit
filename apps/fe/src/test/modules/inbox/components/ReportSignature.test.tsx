@@ -19,6 +19,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
 type Result = "valid" | "missing" | "invalid" | "unchecked";
 const api = vi.hoisted(() => ({ open: vi.fn(), check: vi.fn(), accept: vi.fn(), reject: vi.fn(), refetchRefund: vi.fn() }));
+/** Records each order whose review bar (or hidden panel) was rendered. */
+const refundFor = vi.hoisted(() => vi.fn<(id: string) => undefined>());
 const data = vi.hoisted(() => ({
   orders: {} as Record<string, unknown>,
   deliveries: {} as Record<string, unknown>,
@@ -32,7 +34,7 @@ vi.mock("@/modules/inbox/api/useInbox", () => ({
   useReportSignature: () => api.check,
   useReviewEndTxQuery: () => ({ data: undefined }),
   useInboxActions: () => ({ accept: api.accept, reject: api.reject }),
-  useRejectRefundQuery: () => ({ ...data.refund, isFetching: false, refetch: api.refetchRefund }),
+  useRejectRefundQuery: (_v: string, id: string) => refundFor(id) ?? ({ ...data.refund, isFetching: false, refetch: api.refetchRefund }),
 }));
 
 // The real parser, unless a test replaces it.
@@ -294,7 +296,11 @@ describe("while the first check runs", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The report could not be checked");
     expect(screen.getByText("Open it again to repeat the check.")).toBeInTheDocument();
     expect(screen.getByText("Opened with your key")).toBeInTheDocument();
-    for (const wrong of ["Your report is sealed", "Not opened yet", "The report could not be opened. Please try again."]) {
+    expect(card("Signature not checked")).toHaveTextContent("Open the report again to check it");
+    expect(dotOf("Signature not checked")).toBe("idle");
+    expect(screen.getByText("Signature not checked").closest('[role="status"]')).toHaveAttribute("tabindex", "-1");
+    expect(within(card("Signature not checked")).queryByRole("button")).not.toBeInTheDocument();
+    for (const wrong of ["Signature not checked yet", "Checked after the report is opened", "The chain did not respond", "Your report is sealed", "Not opened yet", "The report could not be opened. Please try again."]) {
       expect(screen.queryByText(wrong)).not.toBeInTheDocument();
     }
     expectNoContent();
@@ -318,6 +324,8 @@ describe("while the first check runs", () => {
     api.open.mockReturnValueOnce(new Promise((resolve) => (reopen = resolve)));
     await openReport();
     await waitFor(() => expect(api.open).toHaveBeenCalledTimes(2));
+    expect(card("Signature not checked yet")).toHaveTextContent("Checked after the report is opened");
+    expect(screen.queryByText("Open the report again to check it")).not.toBeInTheDocument();
     expect(rejectButton()).toBeEnabled();
     expect(acceptButton()).toBeDisabled();
     api.check.mockResolvedValueOnce("valid");
@@ -356,6 +364,8 @@ describe("while the first check runs", () => {
     render(page());
     await openReport();
     await screen.findByText(/cannot be opened with this wallet|could not be opened/);
+    expect(card("Signature not checked yet")).toHaveTextContent("Checked after the report is opened");
+    expect(screen.queryByText("Open the report again to check it")).not.toBeInTheDocument();
     expect(acceptButton()).toBeDisabled();
     expect(rejectButton()).toBeDisabled();
     expect(api.check).not.toHaveBeenCalled();
@@ -617,6 +627,96 @@ describe("decisions on two orders in one page", () => {
     setOrder("6", { reviewEnds: new Date(Date.now() - 1000) });
     rerender(page("6"));
     expect(screen.queryByText(/The review ended without a rejection/)).not.toBeInTheDocument();
+  });
+});
+
+describe("a result that is still open on one order never brings up the bar of another", () => {
+  const start = async (id: string) => {
+    let end!: (hash: string) => void;
+    let fail!: (e: Error) => void;
+    api.accept.mockReset().mockImplementationOnce(() => new Promise((ok, no) => ((end = ok), (fail = no))));
+    api.check.mockResolvedValueOnce("valid");
+    const view = render(page(id));
+    await openReport();
+    await screen.findByText(id === "5" ? "summary-five" : "summary-six");
+    await userEvent.click(acceptButton());
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Accept report" }));
+    await waitFor(() => expect(api.accept).toHaveBeenCalledTimes(1));
+    return { ...view, end: () => act(async () => end(TX)), fail: () => act(async () => fail(new TxFailed(TX as `0x${string}`, "Sent, not confirmed."))) };
+  };
+
+  test.each([
+    ["5", "6", "ends after the buyer has left it"],
+    ["6", "5", "ends after the buyer has left it"],
+    ["5", "6", "failed, and its result is open"],
+    ["6", "5", "failed, and its result is open"],
+  ])("order %s, then the settled order %s: the first run %s", async (first, other, how) => {
+    for (const id of ["5", "6"]) {
+      setOrder(id, id === other ? { status: "settled" } : {});
+      deliver(id);
+    }
+    const run = await start(first);
+    if (how.startsWith("failed")) await run.fail();
+    refundFor.mockClear();
+    run.rerender(page(other));
+    if (!how.startsWith("failed")) await run.end();
+    expect(screen.getByText(/Accepted\. The sale settled/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /this report/ })).not.toBeInTheDocument();
+    // Not for one render either: the bar of the settled order never existed.
+    expect(refundFor.mock.calls.flat()).not.toContain(other);
+  });
+});
+
+describe("what the page shows changes while a transaction runs", () => {
+  const steps = { accept: ["Accept report", "Accept report"], reject: ["Reject", "Reject and refund"] } as const;
+  const rerendered = (rerender: (ui: React.ReactElement) => void, change: () => void) => {
+    change();
+    rerender(page());
+  };
+  const changes: [string, () => void, () => void][] = [
+    ["a delivery error with the checked data", () => void (data.deliveryError = new Error("rpc down")), () => void (data.deliveryError = null)],
+    ["a delivery that is read from the start", () => void delete data.deliveries["5"], () => deliver("5")],
+    ["a delivery error without data", () => (delete data.deliveries["5"], void (data.deliveryError = new Error("rpc down"))), () => (deliver("5"), void (data.deliveryError = null))],
+    ["another hash on chain that does not match", () => void (data.deliveryError = new ReportDoesNotMatch(hashOf(99), hashOf(5))), () => void (data.deliveryError = null)],
+  ];
+  const orders: [string, Partial<Order>][] = [
+    ["stays in review", {}],
+    ["is settled meanwhile", { status: "settled" }],
+    ["passes its review time meanwhile", { reviewEnds: new Date(Date.now() - 1000) }],
+  ];
+
+  test.each(
+    (["accept", "reject"] as const).flatMap((action) => changes.flatMap(([name, on, off]) => orders.map(([state, over]) => [action, name, state, on, off, over] as const))),
+  )("%s, %s, and the order %s: the failure stays through the change and back, and nothing can be sent until it is closed", async (action, _name, _state, on, off, over) => {
+    let fail!: (e: Error) => void;
+    api.accept.mockReset();
+    api.reject.mockReset();
+    api[action].mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    const { rerender } = await openWith("valid");
+    await userEvent.click(button(steps[action][0]));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: steps[action][1] }));
+    await waitFor(() => expect(api[action]).toHaveBeenCalledTimes(1));
+
+    rerendered(rerender, () => (on(), setOrder("5", over)));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await act(async () => fail(new TxFailed(TX as `0x${string}`, "Sent, not confirmed.")));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Sent, not confirmed.");
+
+    rerendered(rerender, off);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Sent, not confirmed.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    // Behind the dialog too: pressing the buttons of the bar neither replaces the result nor sends.
+    for (const name of ["Accept report", "Reject"]) {
+      const hiddenButton = screen.getByRole("button", { name, hidden: true });
+      expect(hiddenButton).toBeDisabled();
+      act(() => hiddenButton.click());
+    }
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Sent, not confirmed.");
+    expect(api.accept.mock.calls.length + api.reject.mock.calls.length).toBe(1);
+
+    await userEvent.click(button("Close"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    if (Object.keys(over).length > 0) expect(screen.queryByRole("region", { name: /this report/ })).not.toBeInTheDocument();
   });
 });
 

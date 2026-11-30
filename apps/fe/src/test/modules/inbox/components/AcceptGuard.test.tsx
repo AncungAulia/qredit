@@ -3,12 +3,17 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 // The dialog is replaced by a recorder, so these tests call what its confirm and "Try again" buttons call, with no
 // disabled button in the way.
-const dialogs = vi.hoisted(() => ({ run: {} as Record<string, () => Promise<unknown>> }));
+const dialogs = vi.hoisted(() => ({
+  run: {} as Record<string, () => Promise<unknown>>,
+  change: {} as Record<string, (open: boolean) => void>,
+}));
 vi.mock("@/components/shared/ChainAction", () => ({
-  ChainAction: ({ confirmLabel, run }: { confirmLabel: string; run: () => Promise<unknown> }) => {
+  ChainAction: ({ confirmLabel, run, onOpenChange }: { confirmLabel: string; run: () => Promise<unknown>; onOpenChange: (open: boolean) => void }) => {
     dialogs.run[confirmLabel] = run;
+    dialogs.change[confirmLabel] = onOpenChange;
     return null;
   },
+  mayHaveSpent: (e: unknown) => e instanceof Error && e.message === "spent",
 }));
 const accept = vi.fn(async () => "0xaccept");
 const reject = vi.fn(async () => "0xreject");
@@ -63,6 +68,37 @@ test.each([
   }
   expect(send).toHaveBeenCalledTimes(1);
   rerender(bar("0xme"));
+  await act(async () => void (await dialogs.run[label]!()));
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+const LABELS = ["Accept report", "Reject and refund"];
+const refuses = (label: string) => expect((async () => dialogs.run[label]!())()).rejects.toThrow(/cannot be (accepted|rejected)/);
+
+test.each([
+  ["Accept report", accept],
+  ["Reject and refund", reject],
+] as const)("%s failed with a hash: neither decision can be sent until its result is closed", async (label, send) => {
+  show("readable");
+  send.mockRejectedValueOnce(new Error("spent"));
+  await act(async () => void (await dialogs.run[label]!().catch(() => undefined)));
+  for (const any of LABELS) await refuses(any);
+  expect(accept.mock.calls.length + reject.mock.calls.length).toBe(1);
+  act(() => dialogs.change[label]!(false));
+  await act(async () => void (await dialogs.run[label]!()));
+  expect(accept.mock.calls.length + reject.mock.calls.length).toBe(2);
+});
+
+test.each([
+  ["Accept report", "Reject and refund"],
+  ["Reject and refund", "Accept report"],
+])("while %s has started or sent nothing, its result is open and %s cannot be sent", async (label, other) => {
+  const send = label === "Accept report" ? accept : reject;
+  show("readable");
+  send.mockRejectedValueOnce(new Error("nothing was sent"));
+  await act(async () => void (await dialogs.run[label]!().catch(() => undefined)));
+  await refuses(other);
+  // Nothing was sent, so the same decision can be tried again.
   await act(async () => void (await dialogs.run[label]!()));
   expect(send).toHaveBeenCalledTimes(2);
 });
