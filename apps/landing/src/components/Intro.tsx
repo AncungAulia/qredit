@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ComponentProps } from "react";
 import { LOGO_ART } from "@/config/wordmark";
-import { gsap, MOTION_OK } from "@/lib/gsap";
+import { gsap, MOTION_OK, PANEL_EASE } from "@/lib/gsap";
 import { INTRO_DONE, INTRO_LIFT } from "@/lib/intro";
 
 const MARK = LOGO_ART.paths[0];
@@ -29,6 +29,9 @@ const SWEEP_VIEW_BOX = `${CX - SWEEP_HALF} ${CY - SWEEP_HALF} ${SWEEP_HALF * 2} 
  * inside the slit.
  */
 const START = 45;
+
+/** How long the curtain takes to lift (the portfolio's panel takes 0.6 s; this one is a little calmer). */
+const CURTAIN = 0.9;
 
 /** Evensix's loader curve: a slow start and a soft landing (the exit plays the entrance backward). */
 const TURN_IN = "cubic-bezier(0.56, 0, 0.46, 1)";
@@ -170,9 +173,11 @@ export function Intro() {
       // Then the curtain: the cover lifts with a curved lower edge while the hero builds.
       .addLabel("lift", "out+=0.72")
       .call(lift, undefined, "lift")
-      .to(el, { yPercent: -101, duration: 0.75, ease: "power4.inOut" }, "lift")
-      .fromTo(q("[data-lip]"), { scaleY: 0 }, { scaleY: 1, duration: 0.34, ease: "power2.in" }, "lift")
-      .to(q("[data-lip]"), { scaleY: 0, duration: 0.41, ease: "power2.out" }, "lift+=0.34")
+      // As the portfolio's preloader: the panel slides up on its 0.76, 0, 0.24, 1 curve while the curved lower edge
+      // stretches until 45 % of the way and draws back in, like a drop being pulled up.
+      .to(el, { yPercent: -101, duration: CURTAIN, ease: PANEL_EASE }, "lift")
+      .fromTo(q("[data-lip]"), { scaleY: 0 }, { scaleY: 1, duration: CURTAIN * 0.45, ease: "power1.inOut" }, "lift")
+      .to(q("[data-lip]"), { scaleY: 0, duration: CURTAIN * 0.55, ease: "power1.inOut" }, `lift+=${CURTAIN * 0.45}`)
       .call(done);
 
     // The motion starts once the page has loaded and gone quiet (at most about 2 s in), so the page's own start-up
@@ -232,7 +237,11 @@ export function Intro() {
         </div>
       </div>
       {/* The curved lower edge that stretches as the cover lifts, like a drop being pulled up. */}
-      <div data-lip className="absolute inset-x-0 top-full h-[14vh] origin-top rounded-b-[50%] bg-bg" />
+      <div
+        data-lip
+        className="absolute inset-x-0 top-full h-[14vh] origin-top bg-bg"
+        style={{ borderRadius: "0 0 50% 50% / 0 0 100% 100%" }}
+      />
     </div>
   );
 }
