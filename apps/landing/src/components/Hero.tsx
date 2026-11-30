@@ -42,7 +42,7 @@ const SKY =
 /**
  * Full-bleed sky hero: the one h1, the two calls to action, glass coins and the tile carousel. It builds as the
  * intro's cover lifts (or at once when there is no intro): the sky settles from a slight zoom, the headline words rise
- * behind their masks, the nav, text and buttons follow, the coins come in from depth and the carousel rises last.
+ * behind their masks, the text and buttons follow, the coins come in from depth and the carousel rises last.
  */
 export function Hero() {
   const root = useRef<HTMLElement>(null);
@@ -84,13 +84,6 @@ export function Hero() {
           { yPercent: 110 },
           { yPercent: 0, duration: 0.9, stagger: 0.05, ease: "power4.out" },
           0.16,
-        )
-        .fromTo(
-          document.querySelectorAll("[data-hero-nav]"),
-          { y: -14, autoAlpha: 0 },
-          // The whole bar comes down together (no left-to-right wave).
-          { y: 0, autoAlpha: 1, duration: 0.6, ease: "power3.out" },
-          0.32,
         )
         .fromTo(
           q("[data-rv-item]"),
