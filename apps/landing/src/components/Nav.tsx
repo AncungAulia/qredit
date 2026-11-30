@@ -59,10 +59,13 @@ function useNavState() {
 /**
  * One navigation bar, fixed to the viewport, that changes shape (as on the FindIT site). At the top of the page it is
  * clear and full width with white text over the sky. As soon as the page scrolls it lets go of the edges: it draws in
- * from both sides, drops 12 px from the top, shrinks to 60 px and rounds into the floating glass pill of the
- * NavStates design (1200 px wide on desktop, the page less 16 or 10 px on tablet and phone), all in one 300 ms ease;
- * its text turns dark and the link of the section in view is text-primary. On a phone only the wordmark and Open app
- * remain (no menu).
+ * from both sides and settles 12 px from the top as the floating pill of the NavStates design (1200 px wide on
+ * desktop, the page less 16 or 10 px on tablet and phone).
+ *
+ * Only the shape moves (top, width and padding, 400 ms on a soft ease); the logo, links and button keep their size, so
+ * nothing swells. The glass (white, blur, edge and shadow) is a layer of its own that is always there and only fades
+ * in, so it never flashes on in one frame. The text colour eases from white to dark, and the link of the section in
+ * view is text-primary. On a phone only the wordmark and Open app remain (no menu).
  */
 export function Nav() {
   const { detached, active } = useNavState();
@@ -72,26 +75,30 @@ export function Nav() {
         aria-label="Main"
         data-detached={detached || undefined}
         className={cn(
-          "fixed left-1/2 z-40 flex -translate-x-1/2 items-center justify-between",
-          "transition-[top,width,height,padding,border-radius,background-color,box-shadow] duration-300 ease-[var(--ease-out)]",
+          "fixed left-1/2 z-40 flex h-16 -translate-x-1/2 items-center justify-between",
+          "transition-[top,width,padding] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
           detached
-            ? "top-3 h-[60px] w-[min(calc(100%-20px),1200px)] rounded-[30px] bg-[#fdfdfccc] pr-2.5 pl-[22px] shadow-[0_12px_32px_rgba(11,42,74,0.12),inset_0_0_0_1px_rgba(255,255,255,0.9)] backdrop-blur-[24px] md:w-[min(calc(100%-32px),1200px)]"
-            : "top-0 h-[84px] w-[min(100%,1440px)] rounded-none bg-transparent px-4 shadow-none md:h-[100px] md:px-8 xl:px-14",
+            ? "top-3 w-[min(calc(100%-20px),1200px)] pr-2.5 pl-[22px] md:w-[min(calc(100%-32px),1200px)]"
+            : "top-[18px] w-[min(100%,1440px)] px-4 md:px-8 xl:px-14",
         )}
       >
+        {/* The glass: always in place behind the bar, it only fades, so it never switches on in a single frame. */}
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-0 -z-10 rounded-full bg-[#fdfdfccc] shadow-[0_12px_32px_rgba(11,42,74,0.12)] ring-1 ring-white/90 backdrop-blur-[24px]",
+            "transition-opacity duration-300 ease-out",
+            detached ? "opacity-100" : "opacity-0",
+          )}
+        />
         <a
           href="#top"
           className={cn("rounded-sm transition-colors duration-300", detached ? "text-text-primary" : "text-white")}
           aria-label="Qredit, back to the top"
         >
-          <Wordmark art={LOGO_ART} className={cn("w-auto transition-[height] duration-300", detached ? "h-5" : "h-[22px]")} />
+          <Wordmark art={LOGO_ART} className="h-[22px] w-auto" />
         </a>
-        <ul
-          className={cn(
-            "absolute left-1/2 hidden -translate-x-1/2 items-center transition-[gap] duration-300 md:flex",
-            detached ? "gap-8" : "gap-9",
-          )}
-        >
+        <ul className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-9 md:flex">
           {LINKS.map((l) => {
             const current = detached && l.href === `#${active}`;
             return (
@@ -111,10 +118,7 @@ export function Nav() {
             );
           })}
         </ul>
-        <LinkButton
-          href={appUrl()}
-          className={cn("px-4 text-sm transition-[height,background-color,transform] duration-300", detached ? "h-10" : "h-10 md:h-11 md:px-5 md:text-[15px]")}
-        >
+        <LinkButton href={appUrl()} className="h-10 px-4 text-sm md:h-11 md:px-5 md:text-[15px]">
           Open app
         </LinkButton>
       </nav>
