@@ -1,4 +1,14 @@
-# Hosting on Railway
+# Hosting
+
+| Address | What | Host |
+|---|---|---|
+| `qredit.fun`, `www.qredit.fun` | landing page (`apps/landing`) | Vercel, project `qredit-landing` |
+| `app.qredit.fun` | web app (`apps/fe`) | Vercel, project `qredit-app` |
+| `api.qredit.fun` | backend (`apps/be`) | Railway, service `api` |
+
+Both Vercel projects are connected to the GitHub repository with `main` as the production branch. Each uses its app folder as the Root Directory. The web app settings are in [apps/fe/README.md](../apps/fe/README.md). The backend accepts browser requests from `app.qredit.fun`, not from the `*.vercel.app` addresses, so preview deployments of the web app show no backend data.
+
+## Railway
 
 Project `qredit`, environment `production`, three services built from the repo root with the Dockerfiles at the root.
 
@@ -32,6 +42,20 @@ Services reach each other over Railway's private IPv6 network: `http://api.railw
 - Rotate a key: change it locally (`apps/be/.env`, `engine/.env` or the keystore), run `vars`, redeploy the affected service.
 - New or replaced vaults (`engine/deployments.json` changed): redeploy **all three** services. `suppliers` reads the vault list once at start and answers "unknown vault" (404) for a vault it does not know, which the agent treats as a definitive refusal and declines the order; `agent` and `api` also load the vaults at start. A new vault for a business that already has one: `bun --env-file=.env src/cli/owner.ts business create <slug>|all --replace` (in `engine`, with `API_URL` set) moves the current entry to `engine/deployments.v2-retired.json`, creates the vault, re-links the agent key and registers it with the api, which retires the old row; run `--replace` one slug at a time (never `all --replace` a second time); after an interrupted `--replace`, check `engine/deployments.json`: if the slug's entry is already the new vault, rerun without the flag, otherwise rerun `<slug> --replace`; deploy the agent and suppliers from the checkout where the CLI ran, then commit `deployments.json` and `deployments.v2-retired.json`; then redeploy **all three** services (the api first, so migration 004 is applied before the register call).
 - The owner CLI registers businesses with `API_URL`; set `API_URL=https://api.qredit.fun` when running it against the hosted API (the `.env` default is the local server).
+
+## Gas
+
+These accounts pay fees in test QOR. When one runs out, its part of the service stops, while the websites and `/health` still respond.
+
+| Account | Pays for | Cost | When it runs out |
+|---|---|---|---|
+| each `<slug>-operator` (four) | window renewals, and its own transactions (deliver, decline, settle) | 0.15 QOR per renewal; the keeper renews about every 5.6 hours, so about 0.65 QOR a day, plus gas for its own transactions | the window closes and the agent cannot deliver, decline or settle |
+| `relayer` | supplier payments | 0.2 QOR each | supplier payments fail |
+| `treasury` | faucet grants | 2 QOR plus a 0.06 QOR fee, and 50 fUSD, per grant | the faucet fails |
+
+- Check: the `api` log shows `[windows] … insufficient funds` when an operator cannot pay for a renewal. Also check each balance at `GET https://api-testnet.qore.host/cosmos/bank/v1beta1/balances/<qor1 address>`. The addresses are in the README.
+- Top up: claim from the fest faucet to the treasury address, then send QOR to the other accounts with the owner CLI. In `engine`, run `bun --env-file=.env src/cli/owner.ts fund treasury <qor per account> 0 <name...>` (for example, `relayer counterparty-check-operator`). The api uses the same treasury account, so do not run this while the api is sending a faucet grant.
+- The window keeper checks every five minutes and reopens closed windows once the operator can pay.
 
 ## Cut-over rule
 

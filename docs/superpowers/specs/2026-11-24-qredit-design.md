@@ -34,7 +34,7 @@ Take the limits out of the agent and out of the owner's hands, and put them on c
 
 ### Why it is original
 
-None of the fest's existing projects is a credit market for agents (Agama lends to people; the many "leash" agents pay bills or run DCA). No prize-winning ETHGlobal project uses post-quantum encryption. The closest prior art is Lien (NEAR, lien-five.vercel.app), which enforces its policy in a TEE; Qredit enforces it on chain, with post-quantum keys, and adds sealed delivery.
+None of the fest's existing projects is a credit market for agents (Agama lends to people; the many "leash" agents pay bills or run DCA). No prize-winning ETHGlobal project uses post-quantum encryption. Qredit enforces its policy on chain, with post-quantum keys, and adds sealed delivery.
 
 ## 2. Requirement mapping
 

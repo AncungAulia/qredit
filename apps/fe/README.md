@@ -110,7 +110,7 @@ Environment variables (Settings, Environment Variables): set every name from the
 
 Domain: in Settings, Domains, add `app.qredit.fun`. Vercel then shows a `CNAME` value for the project (for example `d1d4fc829fe7bc7c.vercel-dns-017.com`; use the exact value shown, never one from another project). In the Hostinger DNS zone of `qredit.fun`, add a record of type `CNAME`, name `app`, with that value, and remove any other `A`, `AAAA` or `CNAME` record named `app`. The backend already allows the origin `https://app.qredit.fun`.
 
-After the first deploy, open `https://app.qredit.fun` and check that the Market page shows real data (not the error state) and that `/proof` runs its checks. The install command and the build with the workspace package are not proven on Vercel until that first deploy.
+After the first deploy, open `https://app.qredit.fun` and check that the Market page shows real data (not the error state) and that `/proof` runs its checks. The first production deployment built on Vercel and showed live data on the Market page.
 
 Sources: the Vercel documentation pages "Using Monorepos", "Configuring a Build" (Root Directory, Install Command), "Package Managers" (Bun detection from `bun.lock`) and "Adding and Configuring a Custom Domain" (subdomain `CNAME`).
 
