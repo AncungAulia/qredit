@@ -15,5 +15,11 @@ export function withLimit<T>(read: Promise<T>, ms: number): Promise<T> {
   return Promise.race([read, limit]).finally(() => clearTimeout(timer));
 }
 
-/** Loads code, for at most `LOAD_LIMIT_MS`. Every call loads again, so a later attempt is not tied to a stalled one. */
+/**
+ * Loads code, for at most `LOAD_LIMIT_MS`; every call calls `load` again. A request for a chunk that is still pending is
+ * not repeated: the bundler's runtime keeps one load per chunk until it ends or fails, so a second attempt during a stall
+ * waits for the same request and ends by its own limit as well. It loads afresh once that request has failed (the runtime
+ * itself retries a failed request once); a request that stays pending may need a reload of the page. The caller must
+ * treat a timeout as "nothing happened": a late result is ignored, and it never starts anything by itself.
+ */
 export const loadWithLimit = <T>(load: () => Promise<T>): Promise<T> => withLimit(load(), LOAD_LIMIT_MS);
