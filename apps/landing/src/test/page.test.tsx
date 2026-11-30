@@ -38,7 +38,7 @@ test("the proof panel links to the attacks recorded on the live vault", () => {
   expect(within(rules).getByText("8 attacks recorded")).toBeInTheDocument();
   expect(within(rules).getByRole("link", { name: /See the transactions/ })).toHaveAttribute(
     "href",
-    "https://app.qredit.fun/proof/counterparty-check",
+    "https://app.qredit.fun/proof",
   );
 });
 

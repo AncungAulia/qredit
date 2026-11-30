@@ -7,8 +7,8 @@ export const appUrl = (path = "/") => `${APP_URL}${path}`;
 export const GITHUB_URL = "https://github.com/AncungAulia/qredit";
 export const QORECHAIN_DOCS_URL = "https://docs.qorechain.io";
 
-/** The live vault whose refused attacks the proof panel cites. */
-export const PROOF_URL = appUrl("/proof/counterparty-check");
+/** The Proof page of the app: every business's rules checked against its vault, and the attacks refused on chain. */
+export const PROOF_URL = appUrl("/proof");
 
 export type LandingBusiness = {
   slug: string;
