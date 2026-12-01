@@ -39,11 +39,11 @@ export function tileUnder(p: Point, boxes: readonly Box[]): number {
   return found;
 }
 
-/** The rotation about each axis, in degrees, that raises the side of the tile under the cursor. */
-export function tiltTowards(p: Point, b: Box): Point {
+/** The rotation about each axis, in degrees, that pushes the side of the tile under the cursor away from the viewer. */
+export function tiltAway(p: Point, b: Box): Point {
   return {
-    x: clamp((p.y - b.y) / b.halfH, 1) * MAX_TILT,
-    y: -clamp((p.x - b.x) / b.halfW, 1) * MAX_TILT,
+    x: clamp((b.y - p.y) / b.halfH, 1) * MAX_TILT,
+    y: clamp((p.x - b.x) / b.halfW, 1) * MAX_TILT,
   };
 }
 

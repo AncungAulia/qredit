@@ -110,7 +110,7 @@ test("a valid order is placed with the typed address and ends in the placed stat
   await user.click(await screen.findByRole("button", { name: "Seal and buy for 0.25 fUSD" }));
   expect(place).toHaveBeenCalledWith(expect.objectContaining({ slug: "counterparty-check" }), 0, HEX, expect.any(Function));
   expect(await screen.findByText("Order placed")).toBeInTheDocument();
-  expect(screen.getByText("Your payment of 0.25 fUSD is held in escrow until Counterparty Check delivers the report. Reports usually arrive within a minute.")).toBeInTheDocument();
+  expect(screen.getByText("Your payment of 0.25 fUSD is held in escrow until you accept the report or the review period ends without a rejection. Reports usually arrive within a minute.")).toBeInTheDocument();
   expect(screen.getByText("Report in preparation")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "View the order" })).toHaveAttribute(
     "href",
