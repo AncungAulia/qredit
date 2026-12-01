@@ -176,7 +176,7 @@ function BusinessBody({ business }: { business: Business }) {
           <Section
             id="services"
             title="Services"
-            description="What this business sells. Payment waits in escrow until the report is delivered."
+            description="What this business sells. Payment stays in escrow until the buyer accepts the report or the review period ends without a rejection."
           >
             <ServicesCard services={business.services} />
           </Section>

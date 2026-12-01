@@ -92,6 +92,14 @@ test.each(["vault", "rules", "orders", "decisions"])("a failed %s refresh keeps 
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 });
 
+test("the services say that the payment stays in escrow through the review", () => {
+  failing = [];
+  renderPage();
+  expect(
+    screen.getByText("What this business sells. Payment stays in escrow until the buyer accepts the report or the review period ends without a rejection."),
+  ).toBeInTheDocument();
+});
+
 test("an active business offers a link to buy a report", () => {
   failing = [];
   renderPage();
