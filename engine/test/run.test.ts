@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { BusinessRuntime, Outcome, PipelineDeps } from "../src/agent/pipeline.ts";
-import { runLoop } from "../src/agent/run.ts";
+import { createOperator } from "../src/agent/chain.ts";
+import { routeOperators, runLoop, signatureDeps } from "../src/agent/run.ts";
 import type { Order } from "../src/agent/types.ts";
 
 const V1 = "0x" + "11".repeat(20);
@@ -83,5 +84,54 @@ describe("runLoop", () => {
       sleep: async () => { seen.push("sleep"); },
     });
     expect(seen.slice(0, 4)).toEqual(["idle", "sleep", "idle", "sleep"]);
+  });
+});
+
+describe("signature settings", () => {
+  test("the pipeline gets the configured value and the startup log says which one", () => {
+    for (const [on, word] of [[true, "required"], [false, "optional"]] as const) {
+      const logs: string[] = [];
+      expect(signatureDeps({ REQUIRE_SIGNED_REQUESTS: on }, (l) => logs.push(l)).requireSignedRequests).toBe(on);
+      expect(logs).toEqual([`signed requests: ${word}`]);
+    }
+  });
+});
+
+test("the key reader gets the 4 s fetch limit", () => {
+  const made: unknown[] = [];
+  const readKey = async () => null;
+  const deps = signatureDeps({ REQUIRE_SIGNED_REQUESTS: false }, () => {}, (o) => { made.push(o); return readKey; });
+  expect(made).toEqual([{ rest: "https://api-testnet.qore.host", timeoutMs: 4000 }]);
+  expect(deps.readKey).toBe(readKey);
+});
+
+describe("operator routing", () => {
+  test("sender is the account that really sends deliver for that vault, with two operators and any letter case", async () => {
+    const sent: { vault: string; simulatedAs: string; signedBy: string }[] = [];
+    const operator = (address: `0x${string}`) =>
+      createOperator({
+        privateKey: "0x01", evm: "x",
+        clients: {
+          pub: {
+            simulateContract: (async (a: { address: string; account: string }) => ({ request: { vault: a.address, simulatedAs: a.account } })) as never,
+            waitForTransactionReceipt: async () => ({ status: "success" }),
+          },
+          wallet: {
+            account: { address },
+            writeContract: (async (q: { vault: string; simulatedAs: string; account: { address: string } }) => {
+              sent.push({ vault: q.vault, simulatedAs: q.simulatedAs, signedBy: q.account.address });
+              return "0xabc";
+            }) as never,
+          },
+        },
+      });
+    const [a, b] = ["0x" + "aa".repeat(20), "0x" + "bb".repeat(20)] as [`0x${string}`, `0x${string}`];
+    const [va, vb] = ["0x" + "ab".repeat(20), "0x" + "cd".repeat(20)];
+    const routed = routeOperators(new Map([[va, operator(a)], [vb, operator(b)]]));
+    for (const [vault, address] of [[va, a], [vb, b], [`0x${"AB".repeat(20)}`, a]] as const) {
+      await routed.deliver(vault, 1n, `0x${"11".repeat(32)}`);
+      expect(sent.pop()).toEqual({ vault, simulatedAs: address, signedBy: address });
+      expect(routed.sender(vault)).toBe(address);
+    }
   });
 });

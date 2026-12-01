@@ -13,3 +13,4 @@ export * from "./suppliers.ts";
 export * from "./buyer.ts";
 export * from "./lend.ts";
 export * from "./seal.ts";
+export * from "./signed.ts";

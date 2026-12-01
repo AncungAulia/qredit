@@ -69,6 +69,8 @@ export function createOperator(o: { privateKey: Hex; evm: string; clients?: Oper
     }
   }
   return {
+    /** The account that sends this vault's `deliver` (public address only). Buyers check a report's signature against it. */
+    sender: (_vault: string): Hex => clients.wallet.account.address,
     deliver: (vault: string, orderId: bigint, envelopeHash: Hex) => close(vault, "deliver", [orderId, envelopeHash]),
     decline: (vault: string, orderId: bigint, code: DeclineCode) => close(vault, "decline", [orderId, code]),
     /** Anyone may settle once the review has ended; the operator does it for its own orders. */

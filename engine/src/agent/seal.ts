@@ -31,7 +31,7 @@ export function openRequest(o: { text: string; requestRef: string; vault: string
     throw new RequestUnreadable("the request is not JSON");
   }
   const parsed = requestSchema.safeParse(json);
-  if (!parsed.success) throw new RequestUnreadable("the request does not match { v: 1, serviceId, input }");
+  if (!parsed.success) throw new RequestUnreadable("the request does not match { v: 1, serviceId, input, auth? }");
   return parsed.data;
 }
 

@@ -21,6 +21,7 @@ import { DeliveryNotFound, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.
 import { inboxKeys } from "@/modules/inbox/api/inbox.keys";
 import { useDeliveryQuery, useInboxActions } from "@/modules/inbox/api/useInbox";
 import { marketKeys } from "@/modules/market";
+import { TxFailed } from "@/modules/wallet/signer";
 import { walletKeys } from "@/modules/wallet/api/useWalletStatus";
 
 const VAULT = "0x37bbb37dd96a973a22ca64bc809a8bc4d54b03d4" as const;
@@ -105,4 +106,46 @@ test("a hash mismatch is final and is not asked for again", async () => {
   const { result } = renderHook(() => useDeliveryQuery(VAULT, "5", 100, DEADLINE, true, 2), { wrapper });
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(readDelivery).toHaveBeenCalledTimes(1);
+});
+
+test("a page that comes back joins the accept that is still running, instead of sending a second one", async () => {
+  let end!: (hash: string) => void;
+  send.mockReturnValueOnce(new Promise((resolve) => (end = resolve)));
+  readReportContext.mockResolvedValue(withStatus("settled"));
+  const first = renderHook(() => useInboxActions(), { wrapper });
+  const a = first.result.current.accept(VAULT, "5");
+  first.unmount();
+  const second = renderHook(() => useInboxActions(), { wrapper });
+  const b = second.result.current.accept(VAULT, "5");
+  await act(async () => end("0xfirst"));
+  expect(await a).toBe("0xfirst");
+  expect(await b).toBe("0xfirst");
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test.each(["accept", "reject"] as const)("after a page left during an accept whose outcome is unknown, the next %s shows that failure and sends nothing", async (next) => {
+  const unknown = new TxFailed(`0x${"ab".repeat(32)}`, "Sent, not confirmed.");
+  let fail!: (e: Error) => void;
+  send.mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+  readReportContext.mockResolvedValue(withStatus("settled"));
+  const first = renderHook(() => useInboxActions(), { wrapper });
+  const a = first.result.current.accept(VAULT, "5").catch((e: unknown) => e);
+  first.unmount();
+  fail(unknown);
+  expect(await a).toBe(unknown);
+  const second = renderHook(() => useInboxActions(), { wrapper });
+  await expect(second.result.current[next](VAULT, "5")).rejects.toBe(unknown);
+  expect(send).toHaveBeenCalledTimes(1);
+  // Seen once, without a retry: the buyer decides from here, as with any failure that has a hash.
+  await act(async () => void (await second.result.current[next](VAULT, "5")));
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+test("reclaim and other orders are not held back by a running accept", async () => {
+  send.mockReturnValueOnce(new Promise(() => {}));
+  readReportContext.mockResolvedValue(withStatus("settled"));
+  const { result } = renderHook(() => useInboxActions(), { wrapper });
+  void result.current.accept(VAULT, "5");
+  await act(async () => expect(await result.current.accept(VAULT, "6")).toBe("0xabc"));
+  await act(async () => expect(await result.current.reclaim(VAULT, "5")).toBe("0xabc"));
 });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ApiError, createApi } from "../src/agent/api.ts";
+import { requestSchema } from "@qredit/qore";
+import { ApiError, createApi, UnreadableReply } from "../src/agent/api.ts";
 
 type Call = { url: string; init: RequestInit };
 const fakeFetch = (respond: (c: Call) => Response | Promise<Response>) => {
@@ -66,4 +67,47 @@ test("inReview lists the vault's orders in review", async () => {
   });
   expect(await api.inReview("0xAA")).toEqual([{ orderId: "1", reviewEnds: 99 }]);
   expect(seen[0]).toBe("http://api/v1/orders?vault=0xAA&status=in_review");
+});
+
+describe("signReport", () => {
+  const auth = { scheme: "ml-dsa-87", signer: V, signature: "c2ln" };
+  const ask = { vault: V, orderId: "7", reportHash: `0x${"ab".repeat(32)}` as const };
+  test("posts exactly the three fields with the engine token and returns the auth", async () => {
+    const a = fakeFetch(() => json(auth));
+    expect(await createApi({ url: "http://be/", token: "tok", fetch: a.f }).signReport(ask)).toEqual(auth as never);
+    expect(a.calls[0]!.url).toBe("http://be/v1/report-signatures");
+    expect((a.calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer tok");
+    expect(JSON.parse(a.calls[0]!.init.body as string)).toEqual(ask);
+  });
+  test("a reply is accepted exactly when the shared request schema accepts it as auth", async () => {
+    const replies: [unknown, boolean][] = [
+      [auth, true], [null, false], [{}, false], ["text", false], [[], false], [{ ...auth, extra: 1 }, false], [{ ...auth, scheme: "ed25519" }, false],
+      [{ ...auth, signature: "A".repeat(6172) }, true], [{ ...auth, signature: "A".repeat(6173) }, false], [{ ...auth, signer: "0x".padEnd(43, "1") }, false],
+    ];
+    for (const [body, ok] of replies) {
+      const call = createApi({ url: "http://be", token: "t", fetch: fakeFetch(() => json(body)).f }).signReport(ask);
+      expect(requestSchema.safeParse({ v: 1, serviceId: 0, input: "x", auth: body }).success).toBe(ok);
+      if (ok) expect(await call).toEqual(body as never);
+      else await expect(call).rejects.toBeInstanceOf(UnreadableReply);
+    }
+  });
+  test("errors keep their status, also a 404", async () => {
+    for (const status of [400, 404, 422, 500, 503]) {
+      const err = await createApi({ url: "http://be", token: "t", fetch: fakeFetch(() => json({ error: "x" }, status)).f }).signReport(ask).catch((e) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err.status).toBe(status);
+    }
+  });
+  test("its timeout is its own: shorter than the default, which other calls keep", async () => {
+    const hang = ((_u: string, init: RequestInit) =>
+      new Promise((resolve, reject) => {
+        setTimeout(() => resolve(json({ address: "qor1r" })), 120);
+        init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+      })) as unknown as typeof fetch;
+    const api = createApi({ url: "http://be", token: "t", fetch: hang, signTimeoutMs: 20 });
+    const started = performance.now();
+    await expect(api.signReport(ask)).rejects.toThrow("timed out");
+    expect(performance.now() - started).toBeLessThan(100);
+    expect(await api.relayer()).toBe("qor1r");
+  });
 });

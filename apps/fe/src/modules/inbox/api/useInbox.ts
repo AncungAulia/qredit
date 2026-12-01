@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Business, Order } from "@/lib/schemas";
 import { inboxKeys } from "@/modules/inbox/api/inbox.keys";
@@ -18,6 +18,9 @@ import {
   ReportDoesNotMatch,
   type Delivery,
 } from "@/modules/inbox/api/inbox.api";
+import { checkReportSignature } from "@/modules/inbox/api/reportSignature";
+import { isReplaced } from "@/modules/inbox/lib/checkedDelivery";
+import { createDecisionGuard } from "@/modules/inbox/lib/decisionGuard";
 import { marketKeys } from "@/modules/market";
 import { walletKeys } from "@/modules/wallet/api/useWalletStatus";
 import { useWallet } from "@/modules/wallet/WalletProvider";
@@ -65,12 +68,21 @@ export const useReportContextQuery = (vault: Hex, orderId: string, follow = fals
 
 /**
  * The delivery of an order: the Delivered log, the stored envelope and the hash check. A delivery never changes,
- * and a mismatch is final, so neither is read again on its own.
+ * and a mismatch is final, so neither is read again on its own. Once another hash was found on chain, that error stays
+ * when a later read fails, so only a read that succeeds shows a delivery again.
  */
 export const useDeliveryQuery = (vault: Hex, orderId: string, fromBlock: number, deadline: Date, enabled: boolean, version: 1 | 2) =>
   useQuery({
     queryKey: inboxKeys.delivery(vault, orderId),
-    queryFn: () => readDelivery(vault, orderId, fromBlock, deadline, version),
+    queryFn: async ({ client, queryKey }) => {
+      try {
+        return await readDelivery(vault, orderId, fromBlock, deadline, version);
+      } catch (e) {
+        // While cached data is read again, the query keeps its last error.
+        const last = client.getQueryState<Delivery>(queryKey);
+        throw isReplaced(last?.data, last?.error) ? last?.error : e;
+      }
+    },
     enabled,
     staleTime: Infinity,
     // A mismatch is final and a missing record is an answer, not a failure; only a failed read is tried again.
@@ -99,6 +111,9 @@ export function useOpenReport() {
   );
 }
 
+/** Checks the signature of an opened report. It is not a cached query: an unchecked result must never be kept as final. */
+export const useReportSignature = () => checkReportSignature;
+
 const refreshAll = (client: QueryClient) => {
   for (const queryKey of [inboxKeys.all, marketKeys.all, walletKeys.all]) void client.invalidateQueries({ queryKey });
 };
@@ -118,10 +133,28 @@ async function catchUp(client: QueryClient, vault: Hex, orderId: string): Promis
   }
 }
 
-/** Accept, reject and reclaim for the current wallet. After a confirmed transaction the page follows the order until its new status is listed. */
+// One guard per query client, which lives as long as the tab: it outlasts every page, and tests and server requests do not share it.
+const guards = new WeakMap<QueryClient, ReturnType<typeof createDecisionGuard>>();
+const orderKey = (vault: Hex, orderId: string) => `${vault.toLowerCase()}:${orderId}`;
+function guardOf(client: QueryClient) {
+  const guard = guards.get(client) ?? createDecisionGuard();
+  guards.set(client, guard);
+  return guard;
+}
+
+/**
+ * Accept, reject and reclaim for the current wallet. After a confirmed transaction the page follows the order until its
+ * new status is listed. Accept and reject go through the decision guard, also when the page is opened again.
+ */
 export function useInboxActions() {
   const session = useWallet((s) => s.session);
   const client = useQueryClient();
+  const onPage = useRef(false);
+  useEffect(() => {
+    onPage.current = true;
+    return () => void (onPage.current = false);
+  }, []);
+  const isShown = useCallback(() => onPage.current, []);
   return useMemo(() => {
     const followed = (action: typeof accept) => async (vault: Hex, orderId: string) => {
       const hash = await action(session, vault, orderId);
@@ -129,6 +162,11 @@ export function useInboxActions() {
       void catchUp(client, vault, orderId);
       return hash;
     };
-    return { accept: followed(accept), reject: followed(reject), reclaim: followed(reclaim) };
-  }, [session, client]);
+    const send = { accept: followed(accept), reject: followed(reject) };
+    return {
+      accept: (vault: Hex, orderId: string) => guardOf(client)(orderKey(vault, orderId), "accept", isShown, () => send.accept(vault, orderId)),
+      reject: (vault: Hex, orderId: string) => guardOf(client)(orderKey(vault, orderId), "reject", isShown, () => send.reject(vault, orderId)),
+      reclaim: followed(reclaim),
+    };
+  }, [session, client, isShown]);
 }

@@ -124,6 +124,12 @@ export async function listOrders(db: Queryable, vault: string, status?: OrderSta
   return rows.map(toOrder);
 }
 
+/** One order of a vault, or null. Vault and id are both part of the key, so an id from another vault is never found. */
+export async function getOrder(db: Queryable, vault: string, orderId: string): Promise<Order | null> {
+  const [r] = await db.query<OrderRow>("select * from qredit.orders where vault = $1 and order_id = $2", [lc(vault), orderId]);
+  return r ? toOrder(r) : null;
+}
+
 export type BusinessStats = { delivered: number; rejected: number; uniqueBuyers: number };
 
 /** Per vault: orders delivered (any delivered state), orders rejected, and distinct buyers. One query; `vault` narrows it. */

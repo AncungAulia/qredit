@@ -181,6 +181,8 @@ type Props = {
   /** The confirm button is the danger button, and the closing button may be named. */
   destructive?: boolean;
   cancelLabel?: string;
+  /** Where the focus goes when the dialog closes; null keeps the default, the button that opened it. */
+  finalFocus?: () => HTMLElement | null;
 };
 
 /** A confirmation dialog that carries one chain action from the confirmation to its ending. */
@@ -200,6 +202,7 @@ export function ChainAction({
   retryable = true,
   destructive,
   cancelLabel,
+  finalFocus,
 }: Props) {
   const action = useChainAction(run);
   const { phase, reset } = action;
@@ -233,6 +236,7 @@ export function ChainAction({
       onConfirm={() => void confirm()}
       destructive={destructive}
       cancelLabel={cancelLabel}
+      finalFocus={finalFocus}
       dismissible={!busy}
       status={phase === "refused" ? <ChainActionStatus phase="refused" reason={action.reason} hash={action.hash} maySpend={action.maySpend} nextStep={nextStep} /> : undefined}
       actions={

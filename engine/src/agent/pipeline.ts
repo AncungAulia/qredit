@@ -8,6 +8,8 @@ import { factsOnlyProse, type Prose } from "./grounding.ts";
 import type { Llm } from "./llm.ts";
 import { planOrder, spendableToday } from "./policy.ts";
 import { openRequest, sealReport, type RequestBody } from "./seal.ts";
+import { withTimeout } from "./bounded.ts";
+import { checkRequestSignature, SIGNATURE_TIMING, signReport, type KeyReader, type SignatureTiming } from "./signatures.ts";
 import { SupplierRefused, type SuppliersClient } from "./suppliers-client.ts";
 import { DECLINE, type DeclineCode, type Order, type Plan, type Prices } from "./types.ts";
 
@@ -16,7 +18,7 @@ export type BusinessRuntime = {
   sealKeys: SealKeyPair; supplierAddress: Record<SupplierRole, string>;
 };
 export type PipelineDeps = {
-  api: Pick<Api, "envelope" | "putReport" | "decision" | "relay">;
+  api: Pick<Api, "envelope" | "putReport" | "decision" | "relay" | "signReport">;
   signer: { payRequest(vault: string, supplier: string, amount: bigint, orderId: bigint): Promise<RelayRequest> };
   operator: ReturnType<typeof createOperator>;
   vaults: ReturnType<typeof createVaultReader>;
@@ -27,6 +29,11 @@ export type PipelineDeps = {
   /** Sum of SupplierPaid amounts on chain for this order and supplier address (catches payments the supplier has not reported yet). */
   paidOnChain(vault: string, orderId: string, supplier: string): Promise<bigint>;
   chainId: string;
+  /** The proven on-chain ML-DSA-87 key of an account, or null; throws when the chain cannot be read. */
+  readKey: KeyReader;
+  /** True: a request without a signature is declined. A signature that is present is always checked. */
+  requireSignedRequests: boolean;
+  signatureTiming?: Partial<SignatureTiming>;
   log(line: string): void;
   /** Unix seconds; defaults to the wall clock. */
   now?: () => number;
@@ -127,6 +134,21 @@ function openOrder(order: Order, biz: BusinessRuntime, deps: PipelineDeps, text:
   }
 }
 
+/**
+ * Checks who signed the request before anything else uses it: no supplier, model or payment comes earlier, also when an
+ * earlier run already paid. A key that cannot be read is retried later, never declined or skipped. A decline first looks
+ * up what earlier runs paid, so the public decision shows it.
+ */
+async function requireSignature(r: Run, request: RequestBody): Promise<void> {
+  const { order, deps } = r;
+  const result = await attempt("request-signature", () =>
+    checkRequestSignature({ chainId: deps.chainId, order, request, readKey: deps.readKey, timing: deps.signatureTiming }));
+  deps.log(`order ${order.orderId}: request signature ${result}`);
+  if (result === "valid" || (result === "missing" && !deps.requireSignedRequests)) return;
+  await probeCostBriefly(r);
+  throw new Decline(DECLINE.unreadable);
+}
+
 function parseRequest(order: Order, biz: BusinessRuntime, request: RequestBody): { query: Record<string, string>; subject: string } {
   if (request.serviceId !== order.serviceId) throw new Decline(DECLINE.outOfScope);
   const parsed = biz.service.parseInput(request.input);
@@ -154,15 +176,43 @@ async function probePaid(r: Run): Promise<void> {
   }
 }
 
-/** Cost already on chain, for decisions posted before the request is opened. Best effort. */
-async function probeChainCost(r: Run): Promise<void> {
+/**
+ * Cost already on chain, for decisions posted before `probePaid` has run. Best effort. By default it goes straight into
+ * `r.paid` and errors are logged; once `signal` is aborted, no further read starts.
+ */
+async function probeChainCost(
+  r: Run, paid: Run["paid"] = r.paid, onError = (e: unknown) => r.deps.log(`chain probe failed: ${detail(e)}`), signal?: AbortSignal,
+): Promise<void> {
   for (const role of allRoles(r)) {
+    if (signal?.aborted) return;
     try {
-      if ((await onChain(r, role)) >= priceOf(r, role)) r.paid.set(role, priceOf(r, role));
+      if ((await onChain(r, role)) >= priceOf(r, role)) paid.set(role, priceOf(r, role));
     } catch (e) {
-      r.deps.log(`chain probe failed: ${detail(e)}`);
+      onError(e);
     }
   }
+}
+
+/**
+ * `probeChainCost` with a total time limit, so a slow chain cannot hold up a decline. What it finds is kept apart and
+ * copied to `r.paid` once, when the probe ends or the limit is reached; anything later is ignored. Error texts are
+ * fixed, because the cause can hold a URL.
+ */
+async function probeCostBriefly(r: Run): Promise<void> {
+  const { order, deps } = r;
+  const found: Run["paid"] = new Map();
+  const limit = new AbortController();
+  const onError = () => {
+    if (!limit.signal.aborted) deps.log(`order ${order.orderId}: cost probe failed`);
+  };
+  try {
+    await withTimeout(() => probeChainCost(r, found, onError, limit.signal), deps.signatureTiming?.costProbeMs ?? SIGNATURE_TIMING.costProbeMs);
+  } catch {
+    deps.log(`order ${order.orderId}: cost probe out of time`);
+  } finally {
+    limit.abort();
+  }
+  for (const [role, amount] of found) r.paid.set(role, amount);
 }
 
 async function supplierCaps(r: Run): Promise<Partial<Record<SupplierRole, bigint>>> {
@@ -280,6 +330,17 @@ async function sealAndStore(r: Run, buyer: SealRecipient, report: Record<string,
   return hash;
 }
 
+/** The report with its verified signature as the last field, or the same report unsigned. A signing failure never stops the delivery. */
+async function withSignature(r: Run, report: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { order, deps } = r;
+  const signed = await signReport({
+    chainId: deps.chainId, order, report, readKey: deps.readKey, timing: deps.signatureTiming, now: deps.now ?? defaultNow,
+    requestSignature: (q) => deps.api.signReport(q), sender: () => deps.operator.sender(order.vault),
+  });
+  deps.log(`order ${order.orderId}: report ${signed.auth ? "signed" : `unsigned (${signed.reason})`}`);
+  return signed.auth ? { ...report, auth: signed.auth } : report;
+}
+
 async function postDecision(r: Run, decision: "delivered" | "declined" | "failed", reason: string): Promise<void> {
   const cost = [...r.paid.values()].reduce((a, b) => a + b, 0n);
   try {
@@ -303,6 +364,15 @@ async function failOrder(r: Run, e: unknown, reason: string = REASON.retry): Pro
   return { status: "failed", reason };
 }
 
+/** Too close to the deadline to pay suppliers and still deliver. */
+const isExpired = ({ order, deps }: Run): boolean => (deps.now ?? defaultNow)() >= order.deadline - EXPIRY_MARGIN_S;
+
+/** Ends an expired order without a decline or a payment; the decision shows what earlier runs paid. */
+async function expireOrder(r: Run): Promise<Outcome> {
+  await probeChainCost(r);
+  return failOrder(r, "order expired", REASON.expired);
+}
+
 async function deliverReport(r: Run, buyer: SealRecipient, subject: string): Promise<Outcome> {
   const { order, biz, deps } = r;
   requireData(r);
@@ -310,13 +380,14 @@ async function deliverReport(r: Run, buyer: SealRecipient, subject: string): Pro
   const verdict = biz.service.verdict(facts);
   const codeFindings = biz.service.findings(facts);
   const { prose, model } = await writeProse(r, facts, verdict, codeFindings);
-  const hash = await sealAndStore(r, buyer, {
+  const report = {
     v: 1, business: biz.slug, vault: order.vault, orderId: order.orderId, serviceId: order.serviceId, subject, verdict, facts,
     findings: codeFindings, summary: prose.summary, notes: prose.findings,
     ...(biz.service.notice ? { notice: biz.service.notice } : {}),
     generatedBy: model ?? "facts-only", suppliers: suppliersField(r),
     createdAt: new Date((deps.now ?? defaultNow)() * 1000).toISOString(),
-  });
+  };
+  const hash = await sealAndStore(r, buyer, await withSignature(r, report));
   const closed = await attempt("deliver", () => deps.operator.deliver(order.vault, BigInt(order.orderId), hash as `0x${string}`));
   if (closed.alreadyClosed) return { status: "already-closed" };
   await postDecision(r, "delivered", REASON.delivered);
@@ -326,6 +397,7 @@ async function deliverReport(r: Run, buyer: SealRecipient, subject: string): Pro
 async function serve(r: Run): Promise<Outcome> {
   const { order, biz, deps } = r;
   const request = openOrder(order, biz, deps, await deps.api.envelope(order.requestRef));
+  await requireSignature(r, request);
   const { query, subject } = parseRequest(order, biz, request);
   r.query = query;
   const buyer = await deps.resolveBuyer(order.buyer);
@@ -334,6 +406,8 @@ async function serve(r: Run): Promise<Outcome> {
   if (r.paid.size > 0) {
     await resume(r);
   } else {
+    // The steps above take time (the signature check up to 13 s), and nothing is paid yet, so the order can still expire for free.
+    if (isExpired(r)) return expireOrder(r);
     const plan = await planFor(r);
     for (const role of plan.required) await buy(r, role);
     if (biz.service.suppliers.choice.length > 0) await chooseCompute(r, plan, request.input);
@@ -373,10 +447,7 @@ export async function handleOrder(claimed: Order, biz: BusinessRuntime, deps: Pi
     return failOrder({ order: claimed, biz, deps, paid: new Map(), data: {}, query: {} }, new Retry(detail(e), "chain-order"));
   }
   const r: Run = { order, biz, deps, paid: new Map(), data: {}, query: {} };
-  if ((deps.now ?? defaultNow)() >= order.deadline - EXPIRY_MARGIN_S) {
-    await probeChainCost(r);
-    return failOrder(r, "order expired", REASON.expired);
-  }
+  if (isExpired(r)) return expireOrder(r);
   try {
     return await serve(r);
   } catch (e) {

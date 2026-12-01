@@ -67,7 +67,9 @@ function Findings({ parsed }: { parsed: ParsedReport }) {
   const { report } = parsed;
   const model = report.generatedBy === "facts-only" ? null : report.generatedBy;
   // Without model text the agent's notes repeat its findings, so only notes that add something are shown.
-  const notes = report.notes.filter((n) => !report.findings.includes(n));
+  // A Set compares texts as `includes` does; searching the list for each note takes seconds in a very long report.
+  const findings = new Set(report.findings);
+  const notes = report.notes.filter((n) => !findings.has(n));
   const list = (items: string[]): ReactNode => (
     <ul className="flex flex-col gap-3">
       {items.map((t, i) => (

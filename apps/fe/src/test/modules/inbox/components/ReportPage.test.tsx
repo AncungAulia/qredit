@@ -33,6 +33,9 @@ vi.mock("@/modules/inbox/api/useInbox", () => ({
     return delivery;
   },
   useOpenReport: () => openFn,
+  // These reports are not signed; ReportSignature.test.tsx covers every result of the check.
+  useReportSignature: () => async () => "missing",
+  useRejectRefundQuery: () => ({ data: undefined }),
   useReviewEndTxQuery: (...args: unknown[]) => {
     reviewEndArgs(...args);
     return reviewEnd;

@@ -1,4 +1,4 @@
-import { hexToQor, publicClientFor, TESTNET, VAULT_ABI, VAULT_STATE } from "@qredit/qore";
+import { createKeyReader, hexToQor, publicClientFor, TESTNET, VAULT_ABI, VAULT_STATE } from "@qredit/qore";
 import { loadEngineConfig, requireAgentConfig, type AgentConfig } from "../config.ts";
 import type { Keystore } from "../keystore.ts";
 import { healthPort, startHealthServer } from "../health.ts";
@@ -15,6 +15,7 @@ import { handleOrder, type BusinessRuntime, type Outcome, type PipelineDeps } fr
 import { createRecipientResolver } from "./recipient.ts";
 import { everyMs, settleDue } from "./settle.ts";
 import { loadSealKeys } from "./seal.ts";
+import { SIGNATURE_TIMING } from "./signatures.ts";
 import { createSuppliersClient } from "./suppliers-client.ts";
 import type { Order, Prices } from "./types.ts";
 import type { Hex } from "viem";
@@ -79,6 +80,28 @@ const SERVING = new Set<number>([VAULT_STATE.Active, VAULT_STATE.Trapped, VAULT_
 
 const defaultLog = (line: string) => console.log(`[agent ${new Date().toISOString()}] ${line}`);
 
+/** One operator per vault. `sender` uses the same lookup as `deliver`, so it is always the account that delivers. */
+export function routeOperators(operators: ReadonlyMap<string, PipelineDeps["operator"]>): PipelineDeps["operator"] {
+  const of = (vault: string) => operators.get(vault.toLowerCase())!;
+  return {
+    sender: (vault) => of(vault).sender(vault),
+    deliver: (vault, ...rest) => of(vault).deliver(vault, ...rest),
+    decline: (vault, ...rest) => of(vault).decline(vault, ...rest),
+    settle: (vault, ...rest) => of(vault).settle(vault, ...rest),
+  };
+}
+
+/** What the pipeline needs to check signatures; logs whether requests must be signed. */
+export function signatureDeps(
+  cfg: Pick<AgentConfig, "REQUIRE_SIGNED_REQUESTS">, log: (line: string) => void, keyReader: typeof createKeyReader = createKeyReader,
+): Pick<PipelineDeps, "readKey" | "requireSignedRequests"> {
+  log(`signed requests: ${cfg.REQUIRE_SIGNED_REQUESTS ? "required" : "optional"}`);
+  return {
+    readKey: keyReader({ rest: TESTNET.rest, timeoutMs: SIGNATURE_TIMING.keyReadMs }),
+    requireSignedRequests: cfg.REQUIRE_SIGNED_REQUESTS,
+  };
+}
+
 /** Builds everything the loop needs (keys, vaults, clients) without starting it; keys come from `ks` only. */
 export async function buildRuntime(cfg: AgentConfig, ks: Keystore, log: (line: string) => void = defaultLog): Promise<{ runtimes: BusinessRuntime[]; deps: PipelineDeps; api: ReturnType<typeof createApi> }> {
   const client = publicClientFor(TESTNET.evm);
@@ -113,7 +136,7 @@ export async function buildRuntime(cfg: AgentConfig, ks: Keystore, log: (line: s
   const payments = chainPayments(client, { rest: TESTNET.rest, relayer });
   const base = {
     api, vaults: createVaultReader(client), suppliers: createSuppliersClient({ url: cfg.SUPPLIERS_URL }), llm: createOpenRouterLlm(cfg),
-    prices, chainId: TESTNET.chainId, log,
+    prices, chainId: TESTNET.chainId, log, ...signatureDeps(cfg, log),
     resolveBuyer: createRecipientResolver({ rest: TESTNET.rest, chainId: TESTNET.chainId, card: (qor) => api.card(qor) }),
     paidOnChain: (vault: string, orderId: string, supplier: string) => payments.paid(vault, orderId, supplier, startBlockOf.get(vault.toLowerCase()) ?? 0),
   };
@@ -121,11 +144,7 @@ export async function buildRuntime(cfg: AgentConfig, ks: Keystore, log: (line: s
   const deps: PipelineDeps = {
     ...base,
     signer: { payRequest: (vault, ...rest) => signers.get(vault.toLowerCase())!.payRequest(vault, ...rest) },
-    operator: {
-      deliver: (vault, ...rest) => operators.get(vault.toLowerCase())!.deliver(vault, ...rest),
-      decline: (vault, ...rest) => operators.get(vault.toLowerCase())!.decline(vault, ...rest),
-      settle: (vault, ...rest) => operators.get(vault.toLowerCase())!.settle(vault, ...rest),
-    },
+    operator: routeOperators(operators),
   };
   return { runtimes, deps, api };
 }

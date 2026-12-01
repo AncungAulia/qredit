@@ -13,6 +13,12 @@ describe("request codec", () => {
     const text = sealRequest({ body: { v: 1, serviceId: 0, input: "qor1abc" }, vault, recipient: recipientOf(agent), chainId });
     expect(openRequest({ text, requestRef: envelopeHash(text), vault, keys: agent, chainId })).toEqual({ v: 1, serviceId: 0, input: "qor1abc" });
   });
+  test("a signed request opens with its auth unchanged", () => {
+    const auth = { scheme: "ml-dsa-87" as const, signer: "0xAB", signature: "c2ln" };
+    const body = { v: 1 as const, serviceId: 0, input: "qor1abc", auth };
+    const text = sealRequest({ body, vault, recipient: recipientOf(agent), chainId });
+    expect(openRequest({ text, requestRef: envelopeHash(text), vault, keys: agent, chainId })).toEqual(body);
+  });
   test("refuses a ref mismatch, another vault, wrong keys and bad bodies", () => {
     const text = sealRequest({ body: { v: 1, serviceId: 0, input: "x" }, vault, recipient: recipientOf(agent), chainId });
     const ref = envelopeHash(text);

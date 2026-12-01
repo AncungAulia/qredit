@@ -9,6 +9,13 @@ const modelList = z
   .transform((s) => s.split(",").map((m) => m.trim()).filter(Boolean))
   .refine((l) => l.length > 0, "AGENT_MODELS must name at least one model");
 
+// Not z.coerce.boolean(): it turns the text "false" into true. A value that is not listed stops the process.
+const onOff = (name: string) =>
+  z
+    .enum(["", "0", "false", "1", "true"], { error: `${name} must be true, 1, false, 0 or empty` })
+    .default("")
+    .transform((v) => v === "1" || v === "true");
+
 const schema = z.object({
   OWNER_ADDRESS: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
   API_URL: z.string().url().default("http://localhost:8787"),
@@ -19,6 +26,8 @@ const schema = z.object({
   AGENT_EFFORT_DEEP: effort.default("low"),
   SUPPLIERS_URL: z.string().url().default("http://localhost:8788"),
   AGENT_POLL_MS: z.coerce.number().int().min(500).default(3000),
+  /** Decline requests without a signature (release step 5). A signature that is present is always checked. */
+  REQUIRE_SIGNED_REQUESTS: onOff("REQUIRE_SIGNED_REQUESTS"),
   KEYS_DIR: z.string().default(defaultKeysDir),
 });
 export type EngineConfig = z.infer<typeof schema>;
