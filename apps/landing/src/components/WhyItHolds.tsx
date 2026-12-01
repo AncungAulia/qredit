@@ -1,6 +1,9 @@
 import { Reveal } from "@/components/Reveal";
 
-/** Four facts the contract guarantees. The figures are protocol rules of vault v2, not marketing numbers. */
+/**
+ * Three rules of vault v2 and the post-quantum protection. The figures are protocol rules, not marketing numbers. The
+ * contract checks policy changes; the agent and the app check request and report signatures.
+ */
 export function WhyItHolds() {
   return (
     <section aria-label="Why the loan holds" className="mx-auto max-w-[1200px] px-4 pb-24 md:px-8 md:pb-[140px] xl:px-0">
@@ -52,7 +55,7 @@ export function WhyItHolds() {
             <div className="flex max-w-[400px] flex-col gap-2">
               <h3 className="text-[15px] font-medium text-white">Post-quantum by default</h3>
               <p className="text-[19px] leading-[1.25] font-semibold tracking-[-0.4px] text-[#fafaf9] [text-shadow:0_2px_16px_rgba(11,42,74,0.2)] md:text-[22px]">
-                ML-DSA-87 signs every policy change. Reports are sealed with ML-KEM-1024.
+                ML-DSA-87 protects policy changes, order requests and signed reports. ML-KEM-1024 seals every report.
               </p>
             </div>
           </article>
