@@ -5,6 +5,11 @@ describe("parseEnv", () => {
   test("drops comments, blanks and empty values; strips quotes; keeps = inside values", () => {
     expect(parseEnv('# c\nA=1\n\nB=\nC="x=y"\r\nD=\'q\'\n bad line\n')).toEqual({ A: "1", C: "x=y", D: "q" });
   });
+  test("reads a line that starts with export, as Bun does", () => {
+    expect(parseEnv("export A=1\n  export\tB = 'x' \nexported=2\nexport=3\n")).toEqual({ A: "1", B: "x", exported: "2", export: "3" });
+    const e = { OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t", OPENROUTER_API_KEY: "o", ...parseEnv("export REQUIRE_SIGNED_REQUESTS=true") };
+    expect(agentVars(e, "{}").REQUIRE_SIGNED_REQUESTS).toBe("true");
+  });
   test("keeps JSON values intact", () => {
     expect(parseEnv('OPERATOR_KEYS=[{"privateKey":"0x1"}]')).toEqual({ OPERATOR_KEYS: '[{"privateKey":"0x1"}]' });
   });

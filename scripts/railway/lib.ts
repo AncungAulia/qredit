@@ -17,7 +17,7 @@ export const SERVICES = {
 export type ServiceName = keyof typeof SERVICES;
 export const isServiceName = (s: string): s is ServiceName => Object.hasOwn(SERVICES, s);
 
-/** KEY=VALUE lines of a .env file; comments, blanks and empty values are dropped. Surrounding quotes are stripped. */
+/** KEY=VALUE lines of a .env file; comments, blanks and empty values are dropped. Surrounding quotes and a leading `export` are stripped. */
 export function parseEnv(text: string): Vars {
   const out: Vars = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -25,7 +25,7 @@ export function parseEnv(text: string): Vars {
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
     if (eq < 1) continue;
-    const key = line.slice(0, eq).trim();
+    const key = line.slice(0, eq).trim().replace(/^export\s+/, "");
     let value = line.slice(eq + 1).trim();
     if (value.length >= 2 && ((value[0] === '"' && value.at(-1) === '"') || (value[0] === "'" && value.at(-1) === "'"))) value = value.slice(1, -1);
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && value !== "") out[key] = value;
