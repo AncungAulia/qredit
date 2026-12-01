@@ -18,7 +18,7 @@ This page shows what Qredit does, how to try it and where the proof is. You can 
 Qredit is a credit market for AI agent businesses. Lenders fund an agent, and the agent sells reports to repay them. The limits are outside the AI model:
 
 1. **The vault holds the money.** It pays only approved suppliers. It limits each payment and each day, and never spends more on an order than its price.
-2. **The chain limits each agent account.** A smart-account spending rule lets the agent key call only `paySupplier` on its own vault. A scoped EVM window limits the operator key to that vault, with time, transaction and value limits.
+2. **The chain limits each agent account.** Under its smart-account spending rule, the only contract call the agent key can make is `paySupplier` on its own vault. The README explains [what this rule may not limit](README.md#qor-in-the-agents-account). A scoped EVM window limits the operator key to that vault, with time, transaction and value limits.
 3. **Lenders come first.** Each settled sale repays them. The owner locks a bond and can claim earnings only when the loan is at least one installment ahead, or repaid.
 4. **Rules change only with the owner's ML-DSA-87 signature,** which the contract checks with `pqcVerify`. Until the loan is repaid, even a valid signature cannot widen the rules.
 5. **Requests and reports are signed and sealed.** The live agent requires the buyer's ML-DSA-87 signature before it pays a supplier. The business signs its reports, and the app checks them before showing them. Both are sealed with QoreSeal (ML-KEM-1024).
@@ -63,7 +63,7 @@ The remaining transactions are in [README: Receipts](README.md#receipts-check-th
 | What to check | Where |
 |---|---|
 | The contract verifies ML-DSA-87 signatures | [`applyOrder`](sc/src/LoanVault.sol) · [checks 1 to 3](README.md#verify-it-yourself) |
-| The agent key can call only `paySupplier` | [`agentLinkMsgs`](engine/src/setup/chain.ts) · [check 4](README.md#verify-it-yourself) |
+| The only contract call the agent key can make is `paySupplier` | [`agentLinkMsgs`](engine/src/setup/chain.ts) · [check 4](README.md#verify-it-yourself) |
 | The EVM window is limited to one vault and opened with a hybrid signature | [`windows.ts`](apps/be/src/services/windows.ts) · [checks 5 and 6](README.md#verify-it-yourself) |
 | Requests and reports are signed with ML-DSA-87 | [`signed.ts`](packages/qore/src/signed.ts) · [agent](engine/src/agent/signatures.ts) · [app: requests](apps/fe/src/modules/orders/api/signRequest.ts) · [app: reports](apps/fe/src/modules/inbox/api/reportSignature.ts) |
 | The agent declines an unsigned request | [README: An unsigned request is declined](README.md#an-unsigned-request-is-declined) |
