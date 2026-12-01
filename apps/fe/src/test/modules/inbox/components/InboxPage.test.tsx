@@ -122,6 +122,9 @@ test("each order shows its status, price and the action it allows, and the figur
   times.data = { 300: new Date(Date.now() - 120_000) };
   render(<InboxPage />);
 
+  expect(
+    screen.getByText("Payment stays in escrow until you accept the report or the review period ends without a rejection. A late order can be reclaimed."),
+  ).toBeInTheDocument();
   const rows = screen.getAllByRole("listitem");
   expect(rows).toHaveLength(5);
   const [r21, r19, r17, r15, r14] = rows.map((r) => within(r));

@@ -143,7 +143,7 @@ export function InboxPage() {
             <h2 id="orders" className="text-xl font-medium text-text-primary">
               Your orders
             </h2>
-            <p className="text-sm text-text-secondary">Payment stays in escrow until the report is delivered. A late order can be reclaimed.</p>
+            <p className="text-sm text-text-secondary">Payment stays in escrow until you accept the report or the review period ends without a rejection. A late order can be reclaimed.</p>
           </div>
           {readiness.state === "setup" && <SetupGate />}
           {readiness.state === "error" && (
