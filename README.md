@@ -65,7 +65,7 @@ Elliptic-curve keys add another risk: a quantum computer that breaks them could 
 Qredit's answer is to **take the limits out of the model** and **put the owner's decisions behind a post-quantum signature**:
 
 1. **The vault holds the money.** The contract pays only approved suppliers. It limits each payment and each day, and never spends more on an order than its price.
-2. **The chain limits each agent account.** The agent key can make one call, on one vault. The operator key works only inside a scoped EVM window.
+2. **The chain limits each agent account.** The agent key can make only one contract call, on one vault. The operator key works only inside a scoped EVM window.
 3. **Lenders come first.** Each settled sale repays them. The owner locks a bond and can claim earnings only when the loan is at least one installment ahead, or repaid.
 4. **Rules change only with the owner's ML-DSA-87 signature.** The vault checks it with QoreChain's `pqcVerify` precompile. Until the loan is repaid, even a valid signature cannot widen the rules.
 5. **Requests and reports are signed and sealed.** The live agent accepts a request only if the buyer signed it with ML-DSA-87, and the business signs its reports the same way. Both are checked with on-chain keys. A report is sealed to the buyer's ML-KEM-1024 key, and only that key opens it.
@@ -108,7 +108,7 @@ What the **Post-Quantum AI Agents** category asks for, how Qredit does it, and w
 |---|---|---|
 | **Autonomous agent** with spending and access limits on chain | One agent runner takes orders, pays suppliers, and delivers and settles reports for the funded businesses | [One live order](#one-live-order-from-start-to-finish) |
 | **Scoped EVM window** with transaction, value, duration and target limits | Each operator key reaches only its vault, for at most 500 transactions, 25 QOR and 17,280 blocks (about 6.9 hours) | [Check 5](#verify-it-yourself), [check 6](#verify-it-yourself) |
-| **Smart-account spending rules** | The agent key may call only `paySupplier`, on its own vault | [Check 4](#verify-it-yourself) |
+| **Smart-account spending rules** | The only contract call the agent key can make is `paySupplier`, on its own vault | [Check 4](#verify-it-yourself) |
 | **Authenticated messaging** | The buyer signs each request and the business signs its reports with ML-DSA-87. Both are checked with on-chain keys, and the live agent requires signed requests. They are sealed with QoreSeal to on-chain ML-KEM-1024 keys, and each report's envelope hash is recorded on chain. | [One live order](#one-live-order-from-start-to-finish), [a declined unsigned request](#an-unsigned-request-is-declined), [check 7](#verify-it-yourself) |
 | **Post-quantum protection** of sensitive actions | Policy orders need an ML-DSA-87 signature, which the contract verifies | [Check 1](#verify-it-yourself), [check 2](#verify-it-yourself), [check 3](#verify-it-yourself) |
 
@@ -155,7 +155,7 @@ flowchart TB
     AG <-->|"data, after payment"| SUP["<b>Simulated suppliers</b><br/>HTTP 402, QoreChain MCP"]
 
     subgraph QC["QoreChain testnet"]
-        AA["<b>Smart account</b><br/>spending rule: paySupplier only"]
+        AA["<b>Smart account</b><br/>contract calls: paySupplier only"]
         WIN["<b>Scoped EVM window</b><br/>this vault only"]
         V["<b>LoanVault</b><br/>escrow, caps, split"]
         PQ["<b>PQC precompiles</b><br/>pqcKeyStatus, pqcVerify"]
@@ -306,18 +306,22 @@ Each limit is enforced outside the language model:
 | Layer | Limit |
 |---|---|
 | Vault | Approved suppliers only, with a cap per payment, a daily cap, and spending per order never above that order's price |
-| Spending rule (agent key) | Only `paySupplier` on its own vault; native QOR limits of 1 QOR per transaction and 5 QOR per day |
+| Spending rule (agent key) | The only contract call is `paySupplier` on its own vault; native QOR limits of 1 QOR per transaction and 5 QOR per day |
 | EVM window (operator key) | One target contract, with block, transaction and value limits |
 | Relayer | Only `paySupplier` calls to a known vault from its registered spender, with zero value |
 
 The model can choose only from listed suppliers, or decline. Text in a buyer's request cannot change these limits.
+
+#### QOR in the agent's account
+
+The rule's call list may not limit where QOR can be sent. This has not been tested with Qredit's agent keys. If it does not, a stolen agent key could also send the small QOR balance of its account, up to 1 QOR per transaction and 5 QOR per day. Loan funds are in the vault, not in that account.
 
 ### What stops each attack
 
 | If an attacker | What stops it |
 |---|---|
 | **Hides instructions in a request** | Input checks and a fixed list of suppliers. In the recorded attempt, the order was declined before any payment. |
-| **Steals the agent key** | The spending rule and the vault. The key can pay only listed suppliers, up to their caps, the daily cap and each order's price. |
+| **Steals the agent key** | The spending rule and the vault. The only contract call the key can make is `paySupplier`. The vault pays only listed suppliers, up to their caps, the daily cap and each order's price. [QOR in the agent's account](#qor-in-the-agents-account) is a separate limit. |
 | **Steals the operator key** | The window limits it to one vault, and the vault refuses `paySupplier` from it. The key can still deliver or decline orders and pause the vault until the window ends. |
 | **Sends an unsigned request, or one signed with another key** | The agent declines it before paying a supplier. [The live test](#an-unsigned-request-is-declined) used an unsigned request. |
 | **Sends a report with an invalid signature** | The app hides it and blocks **Accept**. **Reject** is still available under its usual rules. |
@@ -433,7 +437,7 @@ cast receipt 0x8ed82ff808d27c64e4a5eb2564a853f7b981406c466975fb49ce311bb2b271d3 
 cast receipt 0xa78022b561e4d7f9c3f89d28b7e5411eea31cd4131063e4bee19b63fe57b86cc status --rpc-url https://evm-testnet-2.qore.host
 ```
 
-**4. The agent key may call only `paySupplier`.** The rule lists the vault followed by `0x01264917`, the selector of `paySupplier(address,uint256,uint256)`.
+**4. The only contract call the agent key can make is `paySupplier`.** The rule lists the vault followed by `0x01264917`, the selector of `paySupplier(address,uint256,uint256)`.
 
 ```bash
 curl -s https://api-testnet.qore.host/qorechain/abstractaccount/v1/accounts/qor1fpl5f8pp5j82l8fwkwqy75galdm3tm4feknkpz/spending_rules

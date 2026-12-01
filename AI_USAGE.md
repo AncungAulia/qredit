@@ -6,7 +6,7 @@ This page covers AI used during development and for the [demo video](https://you
 
 | | |
 |---|---|
-| **Commits that credit Claude** | 372 of 373, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
+| **Commits that credit Claude** | 373 of 374, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
 | **Automated tests** | 1,945 passing: 1,801 TypeScript and 144 Solidity, including fuzz and invariant tests |
 | **AI review** | Separate agents reviewed the main tasks and whole branches. [Eleven findings and their fixes](#what-the-ai-reviewers-caught) are listed below. |
 | **Attack attempts** | Eight attempts recorded on the v2 vaults; all eight were refused. In a separate live test, the agent declined an [unsigned request](README.md#an-unsigned-request-is-declined). |
