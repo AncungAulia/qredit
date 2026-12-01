@@ -89,13 +89,18 @@ export const useDeliveryQuery = (vault: Hex, orderId: string, fromBlock: number,
     retry: (count, error) => !(error instanceof ReportDoesNotMatch || error instanceof DeliveryNotFound) && count < 2,
   });
 
-/** The transaction that settled or rejected a v2 order. It never changes once found. */
+/**
+ * The transaction that settled or rejected a v2 order. It never changes once found. The node can show its log later than
+ * the backend lists the status, so null is not final: it is asked for again every few seconds for about a minute, and
+ * when the page is opened again.
+ */
 export const useReviewEndTxQuery = (vault: Hex, orderId: string, status: "settled" | "rejected", fromBlock: number, enabled: boolean) =>
   useQuery({
     queryKey: inboxKeys.reviewEnd(vault, orderId),
     queryFn: () => readReviewEndTx(vault, orderId, status, fromBlock),
     enabled,
-    staleTime: Infinity,
+    staleTime: (q) => (q.state.data ? Infinity : 0),
+    refetchInterval: (q) => (q.state.data === null && q.state.dataUpdateCount < CATCH_UP_TRIES ? PENDING_REFRESH_MS : false),
   });
 
 /** The refund a rejection would give now (price less the supplier cost), read while the review is open. */
