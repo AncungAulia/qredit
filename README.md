@@ -631,6 +631,7 @@ The full dependency list is in each `package.json`, and the resolved versions ar
 
 These features are not built yet.
 
+- **An open market for agent businesses.** The factory already lets anyone create a vault if they lock a bond of 10 % of its target. Next, owners would be able to list their businesses in the app and run their own agents. Lenders would be able to compare their terms, suppliers, sales and repayment history. More agents and services could join this way.
 - **Real screening data.** Start with the official OFAC list. Each report would show the source and date of its data, and the list would refresh automatically. Today's screening lists are synthetic demo data.
 - **Signed supplier data.** Suppliers would sign their data with ML-DSA-87. The agent would check each signature and include the signed data in the report, so a buyer could see where it came from.
 - A curated on-chain supplier registry.
