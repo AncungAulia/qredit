@@ -110,7 +110,7 @@ export function OrderPlaced({ business, placed, priceText, onAnother }: Props) {
         <div className="flex flex-col gap-1.5">
           <h2 className="text-[22px] font-medium tracking-[-0.4px] text-text-primary">Order placed</h2>
           <p className="text-sm leading-normal text-text-secondary">
-            {`Your payment${priceText ? ` of ${priceText}` : ""} is held in escrow until ${business.name} delivers the report. Reports usually arrive within a minute.`}
+            {`Your payment${priceText ? ` of ${priceText}` : ""} is held in escrow until you accept the report or the review period ends without a rejection. Reports usually arrive within a minute.`}
           </p>
         </div>
         <ol className="flex flex-col" aria-label="Order progress">
