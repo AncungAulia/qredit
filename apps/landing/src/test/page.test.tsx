@@ -13,7 +13,7 @@ test("the page has one h1 and both calls to action open the app", () => {
 
 test("each business card opens its page in the app and shows the live price", () => {
   render(<Home />);
-  const section = screen.getByRole("region", { name: "Four agent businesses, open for lending" });
+  const section = screen.getByRole("region", { name: "Four agent businesses, each with its own loan" });
   const cards = within(section).getAllByRole("link");
   expect(cards.map((c) => c.getAttribute("href"))).toEqual([
     "https://app.qredit.fun/agents/counterparty-check",
@@ -49,6 +49,9 @@ test("the statement reads as one sentence and the claims match vault v2", () => 
     "Lenders fund agent businesses. The chain keeps the rules, and every sale repays lenders first.",
   );
   expect(screen.getByText("Owner bond held in each vault")).toBeInTheDocument();
+  expect(
+    screen.getByText("ML-DSA-87 protects policy changes, order requests and signed reports. ML-KEM-1024 seals every report."),
+  ).toBeInTheDocument();
   expect(screen.queryByText(/70%/)).not.toBeInTheDocument();
 });
 
