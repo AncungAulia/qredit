@@ -5,11 +5,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const readDelivery = vi.hoisted(() => vi.fn());
 const readReportContext = vi.hoisted(() => vi.fn());
+const readReviewEndTx = vi.hoisted(() => vi.fn());
 const send = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/inbox/api/inbox.api", async (orig) => ({
   ...(await orig<typeof import("@/modules/inbox/api/inbox.api")>()),
   readDelivery: (...a: unknown[]) => readDelivery(...a),
   readReportContext: (...a: unknown[]) => readReportContext(...a),
+  readReviewEndTx: (...a: unknown[]) => readReviewEndTx(...a),
   accept: (...a: unknown[]) => send("accept", ...a),
   reject: (...a: unknown[]) => send("reject", ...a),
   reclaim: (...a: unknown[]) => send("reclaim", ...a),
@@ -19,7 +21,7 @@ vi.mock("@/modules/wallet/WalletProvider", () => ({ useWallet: () => session }))
 
 import { DeliveryNotFound, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { inboxKeys } from "@/modules/inbox/api/inbox.keys";
-import { useDeliveryQuery, useInboxActions } from "@/modules/inbox/api/useInbox";
+import { useDeliveryQuery, useInboxActions, useReviewEndTxQuery } from "@/modules/inbox/api/useInbox";
 import { marketKeys } from "@/modules/market";
 import { TxFailed } from "@/modules/wallet/signer";
 import { walletKeys } from "@/modules/wallet/api/useWalletStatus";
@@ -33,6 +35,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider 
 beforeEach(() => {
   readDelivery.mockReset();
   readReportContext.mockReset();
+  readReviewEndTx.mockReset();
   send.mockReset().mockResolvedValue("0xabc");
   client = new QueryClient();
 });
@@ -106,6 +109,45 @@ test("a hash mismatch is final and is not asked for again", async () => {
   const { result } = renderHook(() => useDeliveryQuery(VAULT, "5", 100, DEADLINE, true, 2), { wrapper });
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(readDelivery).toHaveBeenCalledTimes(1);
+});
+
+const END_TX = `0x${"cd".repeat(32)}`;
+const reviewEnd = () => renderHook(() => useReviewEndTxQuery(VAULT, "5", "settled", 100, true), { wrapper });
+
+test("the transaction that ended the review is asked for again until the chain shows it, then never again", async () => {
+  vi.useFakeTimers();
+  readReviewEndTx.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue(END_TX);
+  const { result } = reviewEnd();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(result.current.data).toBeNull();
+  // The third read runs at 6 s; its result reaches the page just after that.
+  await act(() => vi.advanceTimersByTimeAsync(6_100));
+  expect(result.current.data).toBe(END_TX);
+  expect(readReviewEndTx).toHaveBeenCalledTimes(3);
+  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  expect(readReviewEndTx).toHaveBeenCalledTimes(3);
+});
+
+test("a transaction that the chain never shows is not asked for without end", async () => {
+  vi.useFakeTimers();
+  readReviewEndTx.mockResolvedValue(null);
+  reviewEnd();
+  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  expect(readReviewEndTx).toHaveBeenCalledTimes(20);
+});
+
+test("a page that is opened again asks for a transaction that was not found, but not for one that was", async () => {
+  readReviewEndTx.mockResolvedValueOnce(null).mockResolvedValue(END_TX);
+  const first = reviewEnd();
+  await waitFor(() => expect(first.result.current.data).toBeNull());
+  first.unmount();
+  const second = reviewEnd();
+  await waitFor(() => expect(second.result.current.data).toBe(END_TX));
+  second.unmount();
+  const third = reviewEnd();
+  expect(third.result.current.data).toBe(END_TX);
+  expect(third.result.current.isFetching).toBe(false);
+  expect(readReviewEndTx).toHaveBeenCalledTimes(2);
 });
 
 test("a page that comes back joins the accept that is still running, instead of sending a second one", async () => {
