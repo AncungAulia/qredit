@@ -67,6 +67,12 @@ test("the price comes from the vault and the refund time is shown", () => {
   expect(screen.getByText("You can take a refund if it is not delivered within 1 hour.")).toBeInTheDocument();
 });
 
+test("the summary says that the payment stays in escrow through the review period", () => {
+  render(<OrderForm business={business("counterparty-check")} />);
+  expect(screen.getByText("Released after you accept the report or the review period ends without a rejection")).toBeInTheDocument();
+  expect(screen.queryByText("Released when the report is delivered")).not.toBeInTheDocument();
+});
+
 test("the counterparty check starts with the address of the buyer", async () => {
   render(<OrderForm business={business("counterparty-check")} />);
   await waitFor(() => expect(screen.getByLabelText("Address to check")).toHaveValue(OWN));

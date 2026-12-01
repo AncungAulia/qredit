@@ -256,7 +256,7 @@ export function OrderForm({ business }: { business: Business }) {
           </div>
           <ul className="flex flex-col gap-2.5">
             <FlowStep icon={Lock}>Held in escrow now</FlowStep>
-            <FlowStep icon={Wallet}>Released when the report is delivered</FlowStep>
+            <FlowStep icon={Wallet}>Released after you accept the report or the review period ends without a rejection</FlowStep>
             <FlowStep icon={Undo2}>{ttl ? `You can take a refund if it is not delivered within ${ttl}.` : "You can take a refund if it is not delivered in time."}</FlowStep>
           </ul>
           <p className="text-[13px] text-text-secondary">
