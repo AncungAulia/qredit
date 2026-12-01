@@ -48,8 +48,9 @@ test("create shows the phrase once, asks for the password twice, encrypts and st
   await user.click(screen.getByRole("button", { name: /Test wallet in this browser/ }));
   await user.click(screen.getByRole("button", { name: "Create a new test wallet" }));
 
-  // A 24-word phrase is shown and nothing is stored yet.
-  const words = screen.getByRole("list", { name: "Recovery phrase" }).textContent!.trim().split(/\s+/);
+  // A 24-word phrase is shown once the key code has loaded, and nothing is stored yet.
+  const list = await screen.findByRole("list", { name: "Recovery phrase" }, { timeout: 20_000 });
+  const words = list.textContent!.trim().split(/\s+/);
   expect(words).toHaveLength(24);
   expect(readStored(storage)).toBeNull();
 
