@@ -39,6 +39,20 @@ describe("service variables", () => {
     expect(a.ENGINE_KEYS_JSON).toBe("{}");
     expect(() => agentVars({ OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t" }, "{}")).toThrow("OPENROUTER_API_KEY");
   });
+  test("agent: always sends REQUIRE_SIGNED_REQUESTS as true or false, so it can be turned on and off", () => {
+    const e = { OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t", OPENROUTER_API_KEY: "o" };
+    const sent = (value?: string) => agentVars(value === undefined ? e : { ...e, REQUIRE_SIGNED_REQUESTS: value }, "{}").REQUIRE_SIGNED_REQUESTS;
+    expect([undefined, "", "0", "false"].map(sent)).toEqual(["false", "false", "false", "false"]);
+    expect(["1", "true"].map(sent)).toEqual(["true", "true"]);
+    // Turning it off must change the value Railway holds: a name that is not sent stays as it was.
+    expect(diffVars({ REQUIRE_SIGNED_REQUESTS: "true" }, { REQUIRE_SIGNED_REQUESTS: sent()! }).change).toEqual(["REQUIRE_SIGNED_REQUESTS"]);
+  });
+  test("agent: any other value of REQUIRE_SIGNED_REQUESTS is refused, not sent as false", () => {
+    const e = { OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t", OPENROUTER_API_KEY: "o" };
+    for (const value of ["True", "TRUE", "yes", "on", "ture", "constructor", "toString"]) {
+      expect(() => agentVars({ ...e, REQUIRE_SIGNED_REQUESTS: value }, "{}")).toThrow("engine/.env: REQUIRE_SIGNED_REQUESTS must be true, 1, false, 0 or empty");
+    }
+  });
 });
 
 describe("output helpers", () => {
