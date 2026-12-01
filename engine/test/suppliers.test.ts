@@ -230,8 +230,8 @@ describe("chainPayments", () => {
     expect(reads).toBe(atEnd);
   });
 
-  test("the total limit is well below the 120 s after which the server closes an idle connection", () => {
-    expect(PAYMENT_TIMING.totalMs).toBeLessThanOrEqual(60_000);
+  test("the real limits: 3 attempts of 15 s per read, and 60 s in total, well below the server's 120 s idle timeout", () => {
+    expect(PAYMENT_TIMING).toEqual({ attempts: 3, attemptMs: 15_000, waitMs: 1_000, totalMs: 60_000 });
   });
 });
 
