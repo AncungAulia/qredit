@@ -6,8 +6,8 @@ This page covers AI used during development. The AI agents inside the product ar
 
 | | |
 |---|---|
-| **Commits that credit Claude** | 367 of 368, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
-| **Automated tests** | 1,944 passing: 1,800 TypeScript and 144 Solidity, including fuzz and invariant tests |
+| **Commits that credit Claude** | 371 of 372, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
+| **Automated tests** | 1,945 passing: 1,801 TypeScript and 144 Solidity, including fuzz and invariant tests |
 | **AI review** | Separate agents reviewed the main tasks and whole branches. [Eleven findings and their fixes](#what-the-ai-reviewers-caught) are listed below. |
 | **Attack attempts** | Eight attempts recorded on the v2 vaults; all eight were refused. In a separate live test, the agent declined an [unsigned request](README.md#an-unsigned-request-is-declined). |
 | **Plans and specs** | Nine [plans](docs/superpowers/plans) and two [designs](docs/superpowers/specs), all in the repository |
@@ -183,7 +183,7 @@ Passing tests and AI reviews did not catch everything.
 | Landing page images said a loan was repaid, and showed funds raised for one that had none. | The AI compared them with the chain while preparing the project cover. | The images were corrected. They no longer show loan progress. |
 | The README named the wrong key as able to pause a vault. | The AI checked the README against the contract when rewriting it. | The README now names the operator key |
 | **Payment checks read a vault's whole history.** One check took 15.9 seconds and grew by about 10 seconds a day. At that rate, orders could have stopped working. | A live order was delayed for 15 minutes after one chain read failed. The AI measured the check before fixing it. | The check starts near the order and tries failed reads again. Three checks of recent orders took 1.9 to 2.8 seconds; two checks of the oldest, settled orders took 12 to 17 seconds ([`362e919`](https://github.com/AncungAulia/qredit/commit/362e919)). A later live order with two suppliers worked. |
-| The app said that a payment was released or held only until delivery. It is held until the buyer accepts the report, or the review ends without a rejection. | The AI noticed the wrong text in the developer's screenshot of a live order, then found a second one. | [`f2fc6c4`](https://github.com/AncungAulia/qredit/commit/f2fc6c4), [`c7493af`](https://github.com/AncungAulia/qredit/commit/c7493af) |
+| The app said that a payment was released or held only until delivery. It is held until the buyer accepts the report, or the review ends without a rejection. | The AI noticed the wrong text in the developer's screenshot of a live order and found a second one. Its first search missed two more, which it found while preparing the demo video. | [`f2fc6c4`](https://github.com/AncungAulia/qredit/commit/f2fc6c4), [`c7493af`](https://github.com/AncungAulia/qredit/commit/c7493af), [`1922a8a`](https://github.com/AncungAulia/qredit/commit/1922a8a) |
 | After **Accept**, the link to the transaction could stay missing until the page was reloaded. | The developer noticed it in the live app. | The app looks again every 3 seconds, up to 20 reads, and when the page is opened again ([`074b848`](https://github.com/AncungAulia/qredit/commit/074b848)) |
 | The hovered corner of a landing page card rose instead of moving in, and the logo inside a sentence was too high. | The developer saw both on screen. | [`3c890de`](https://github.com/AncungAulia/qredit/commit/3c890de), [`e521ff9`](https://github.com/AncungAulia/qredit/commit/e521ff9) |
 | A thin line appeared beside the browser tab icon. | The developer saw it. The AI could not reproduce it or find the exact cause. | Four versions were compared in a real browser tab, and the one without the line was used |
@@ -196,7 +196,7 @@ Some limits cannot be fully fixed. For example, the vault cannot tell whether a 
 
 | Check | What it covers |
 |---|---|
-| **Automated tests** | 1,944 passing tests across the contracts, shared code, backend, agents and both sites ([commands](README.md#run-the-tests)). Many fixes began with a failing test. |
+| **Automated tests** | 1,945 passing tests across the contracts, shared code, backend, agents and both sites ([commands](README.md#run-the-tests)). Many fixes began with a failing test. |
 | **Fuzz and invariant tests** | Random actions check that the vault's accounts stay correct ([`sc/test`](sc/test)). |
 | **AI review** | Separate agents reviewed the main tasks, and whole branches for larger work. |
 | **Testnet spikes** | Risky assumptions were tested before the product depended on them ([spike results](engine/spikes/RESULTS.md)). |

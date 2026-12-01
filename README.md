@@ -611,9 +611,9 @@ for d in packages/qore apps/be engine apps/fe apps/landing; do (cd "$d" && bun r
 | `packages/qore` | 88 | Chain, signing and sealing code |
 | `apps/be` | 214 | API, relayer, report signing, faucet, watcher and window keeper, with an in-memory Postgres |
 | `engine` | 362 (1 skipped) | Agent pipeline, signature and grounding checks, suppliers and owner CLI |
-| `apps/fe` | 1,121 | Pages, wallet, signed orders, report checks, owner console and proof checks |
+| `apps/fe` | 1,122 | Pages, wallet, signed orders, report checks, owner console and proof checks |
 | `apps/landing` | 15 | Page content, intro and carousel |
-| **Total** | **1,944** | |
+| **Total** | **1,945** | |
 
 ---
 
