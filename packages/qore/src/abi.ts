@@ -65,6 +65,7 @@ export const VAULT_ABI = parseAbi([
   "function swept() view returns (uint256)",
   "function loan() view returns (uint256 target, uint256 totalOwed, uint64 raiseDeadline, uint64 period, uint64 grace, uint256 installment, uint64 maturity, uint64 maturityGrace, uint16 defaultAfterMissed)",
   "function orders(uint256 orderId) view returns (address buyer, uint32 serviceId, uint64 deadline, uint8 status, uint256 price, bytes32 requestRef, uint64 reviewEnds)",
+  "function orderTtl() view returns (uint64)",
   "function supplierCost(uint256 orderId) view returns (uint256)",
   "function servicePrice(uint256 serviceId) view returns (uint256)",
   "function serviceCount() view returns (uint256)",

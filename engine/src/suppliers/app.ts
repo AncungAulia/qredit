@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { PublicClient } from "viem";
-import { relayedPayments, scanChunked, SUPPLIER_PAID_EVENT } from "@qredit/qore";
+import { LOG_CHUNK_BLOCKS, relayedPayments, scanChunked, SUPPLIER_PAID_EVENT, VAULT_ABI } from "@qredit/qore";
+import { withRetries, withTimeout } from "../agent/bounded.ts";
 import type { SupplierRole } from "../setup/businesses.ts";
 
 export interface PaymentSource {
@@ -51,25 +52,83 @@ export function createSupplierApp(deps: {
   return app;
 }
 
+export type PaymentTiming = {
+  /** Attempts of one chain read, the first one included. */
+  attempts: number;
+  /** Time limit of one attempt. */
+  attemptMs: number;
+  /** Wait between two attempts of a read. */
+  waitMs: number;
+  /** Time limit of the whole check. */
+  totalMs: number;
+};
+
+/** The whole check ends well before the 120 s after which the suppliers' server closes an idle connection. */
+export const PAYMENT_TIMING: PaymentTiming = { attempts: 3, attemptMs: 15_000, waitMs: 1_000, totalMs: 60_000 };
+
+type Read = <T>(work: () => Promise<T>) => Promise<T>;
+
+/** The time of the block an order was placed in: `buy` sets the deadline to that time plus `orderTtl`, which never changes. */
+async function placedAt(client: PublicClient, read: Read, vault: `0x${string}`, orderId: bigint): Promise<bigint> {
+  const contract = { address: vault, abi: VAULT_ABI } as const;
+  const deadline = await read(async () => {
+    const [, , value] = await client.readContract({ ...contract, functionName: "orders", args: [orderId] });
+    if (value === 0n) throw new Error("the node does not know this order");
+    return value;
+  });
+  return deadline - (await read(() => client.readContract({ ...contract, functionName: "orderTtl" })));
+}
+
 /**
- * Sum of what the vault paid this supplier for this order: SupplierPaid logs from the vault's start block (direct EVM calls)
- * plus payments the relayer forwarded as abstract-account executions, which emit no EVM logs and are read from the tx index.
+ * The blocks that can hold a payment of an order: `paySupplier` needs the order to be open, so none comes before the
+ * order. The search steps back from the head, each step twice as long, to a block that is strictly earlier than the
+ * order (blocks can share a second). The cost depends on the age of the order, not on the age of the vault.
  */
-export function chainPayments(client: PublicClient, relayed?: { rest: string; relayer: string; fetch?: typeof fetch }): PaymentSource {
+async function paymentBlocks(client: PublicClient, read: Read, placed: bigint, startBlock: number): Promise<[from: number, head: number]> {
+  const latest = await read(async () => {
+    const block = await client.getBlock();
+    if (block.timestamp < placed) throw new Error("the node is behind this order");
+    return block;
+  });
+  const head = Number(latest.number);
+  let from = head;
+  let time = latest.timestamp;
+  for (let step = LOG_CHUNK_BLOCKS; from > startBlock && time >= placed; step *= 2) {
+    from = Math.max(startBlock, from - step);
+    const blockNumber = BigInt(from);
+    time = (await read(() => client.getBlock({ blockNumber }))).timestamp;
+  }
+  return [from, head];
+}
+
+/**
+ * Sum of what the vault paid this supplier for this order: SupplierPaid logs (direct EVM calls) plus payments the relayer
+ * forwarded as abstract-account executions, which emit no EVM logs and are read from the tx index. Only blocks that can
+ * hold a payment of this order are read. Each read is tried again on its own; when one keeps failing, or the whole check
+ * takes too long, it throws: an unreadable chain never means unpaid.
+ */
+export function chainPayments(
+  client: PublicClient, relayed?: { rest: string; relayer: string; fetch?: typeof fetch }, timing: PaymentTiming = PAYMENT_TIMING,
+): PaymentSource {
+  async function sum(read: Read, vault: `0x${string}`, orderId: bigint, supplier: `0x${string}`, startBlock: number): Promise<bigint> {
+    const [from, head] = await paymentBlocks(client, read, await placedAt(client, read, vault, orderId), startBlock);
+    const logs = await scanChunked(from, head, (fromBlock, toBlock) =>
+      read(() => client.getLogs({ address: vault, event: SUPPLIER_PAID_EVENT[0], args: { supplier, orderId }, fromBlock, toBlock })),
+    );
+    const fromLogs = logs.reduce((total, l) => total + (l.args.amount ?? 0n), 0n);
+    if (!relayed) return fromLogs;
+    const viaRelay = await read(() => relayedPayments({ ...relayed, vault, orderId, supplier, minHeight: from }));
+    return viaRelay.reduce((total, p) => total + p.amount, fromLogs);
+  }
   return {
     async paid(vault, orderId, supplier, startBlock) {
-      const head = Number(await client.getBlockNumber());
-      const logs = await scanChunked(startBlock, head, (fromBlock, toBlock) =>
-        client.getLogs({
-          address: vault as `0x${string}`, event: SUPPLIER_PAID_EVENT[0],
-          args: { supplier: supplier as `0x${string}`, orderId: BigInt(orderId) },
-          fromBlock, toBlock,
-        }),
-      );
-      const fromLogs = logs.reduce((sum, l) => sum + (l.args.amount ?? 0n), 0n);
-      if (!relayed) return fromLogs;
-      const viaRelay = await relayedPayments({ ...relayed, vault, orderId: BigInt(orderId), supplier, minHeight: startBlock });
-      return viaRelay.reduce((sum, p) => sum + p.amount, fromLogs);
+      const stop = new AbortController();
+      const read: Read = (work) => withRetries(work, { ...timing, signal: stop.signal });
+      try {
+        return await withTimeout(() => sum(read, vault as `0x${string}`, BigInt(orderId), supplier as `0x${string}`, startBlock), timing.totalMs);
+      } finally {
+        stop.abort(); // After the total limit, no further read starts.
+      }
     },
   };
 }
