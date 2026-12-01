@@ -187,6 +187,44 @@ describe("a delivery that cannot be trusted still leaves the page", () => {
     expect(screen.queryByRole("button", { name: "Accept report" })).not.toBeInTheDocument();
   });
 
+  test.each(failures)("%s, then another hash: the old report is gone at once", async (_name, error) => {
+    await openWith("valid");
+    api.delivery.mockRejectedValue(error());
+    await refresh();
+    expect(screen.getByText("summary-5")).toBeInTheDocument();
+    api.delivery.mockRejectedValue(new ReportDoesNotMatch(hashOf(77), hashOf(5)));
+    await refresh();
+    expect(screen.queryByText("summary-5")).not.toBeInTheDocument();
+    expect(screen.getByText("This report was not opened")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Accept|Reject/ })).not.toBeInTheDocument();
+  });
+
+  test.each(failures)("another hash, then %s: the old report does not come back, also when the page is opened again", async (_name, error) => {
+    const { unmount } = await openWith("valid");
+    api.delivery.mockRejectedValue(new ReportDoesNotMatch(hashOf(77), hashOf(5)));
+    await refresh();
+    api.delivery.mockRejectedValue(error());
+    const gone = () => {
+      expect(screen.getByText("This report was not opened")).toBeInTheDocument();
+      expect(screen.queryByText("summary-5")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Open report|Accept|Reject/ })).not.toBeInTheDocument();
+    };
+    await refresh();
+    gone();
+    await refresh();
+    gone();
+    unmount();
+    render(page());
+    await refresh();
+    gone();
+
+    // Only a read that succeeds shows a delivery again.
+    api.delivery.mockResolvedValue(deliveryOf("5"));
+    await refresh();
+    expect(screen.getByRole("button", { name: "Open report" })).toBeEnabled();
+    expect(screen.queryByText("summary-5")).not.toBeInTheDocument();
+  });
+
   test.each([
     ["a failed read", () => new Error("rpc down"), "The delivery could not be checked."],
     ["no delivery record", () => new DeliveryNotFound(), "No delivery record was found on chain yet."],
@@ -199,6 +237,39 @@ describe("a delivery that cannot be trusted still leaves the page", () => {
     expect(document.body.textContent).not.toMatch(/summary-5|sealed-5/);
     expect(screen.queryByRole("button", { name: "Open report" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Accept|Reject/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("a decision that waits for another one", () => {
+  test("its page has gone and the report turned out to be invalid: the waiting Accept is never sent, and Reject still works", async () => {
+    let failReject!: (e: Error) => void;
+    api.reject.mockReturnValueOnce(new Promise((_, no) => (failReject = no)));
+    api.accept.mockResolvedValue(TX);
+    const confirm = async (open: string, action: string) => {
+      await userEvent.click(button(open));
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: action }));
+    };
+    const first = await openWith("valid");
+    await confirm("Reject", "Reject and refund");
+    await waitFor(() => expect(api.reject).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    const second = await openWith("valid");
+    await confirm("Accept report", "Accept report");
+    second.unmount();
+
+    await openWith("invalid");
+    expect(button("Accept report")).toBeDisabled();
+    await act(async () => {
+      failReject(new TxFailed(null, "Nothing was sent."));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(api.accept).not.toHaveBeenCalled();
+
+    api.reject.mockResolvedValueOnce(TX);
+    await confirm("Reject", "Reject and refund");
+    await waitFor(() => expect(api.reject).toHaveBeenCalledTimes(2));
+    expect(api.accept).not.toHaveBeenCalled();
   });
 });
 

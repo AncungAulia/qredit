@@ -66,6 +66,25 @@ test.each([
   expect(reject).toHaveBeenCalledTimes(1);
 });
 
+test.each([
+  ["was confirmed", (f: ReturnType<typeof slow>) => f.end()],
+  ["sent nothing", (f: ReturnType<typeof slow>) => f.fail(new TxFailed(null, "no"))],
+])("a decision whose page left while it waited is not sent after one that %s, and the order is not blocked", async (_name, settle) => {
+  const decide = createDecisionGuard();
+  const first = slow();
+  let shown = true;
+  const waiting = sends();
+  const a = decide("v:5", "reject", on, first.send).catch(() => "failed");
+  const b = decide("v:5", "accept", () => shown, waiting);
+  shown = false;
+  settle(first);
+  await a;
+  // No hash: nothing was sent, so it is not a failure that may have moved funds.
+  await expect(b).rejects.toMatchObject({ name: "TxFailed", hash: null });
+  expect(waiting).not.toHaveBeenCalled();
+  expect(await decide("v:5", "reject", on, sends())).toBe(TX);
+});
+
 test.each(["accept", "reject"] as const)("an unknown outcome that nobody saw is shown by the next %s before anything else is sent, also when its page has gone", async (next) => {
   const decide = createDecisionGuard();
   const first = slow();

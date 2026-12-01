@@ -1,4 +1,5 @@
 import { mayHaveSpent } from "@/components/shared/ChainAction";
+import { TxFailed } from "@/modules/wallet/signer";
 
 type Hex = `0x${string}`;
 export type Decision = "accept" | "reject";
@@ -16,8 +17,8 @@ type Entry = {
  * Keeps at most one accept or reject per order in this browser tab. The page of an order is created again when the
  * buyer leaves it and comes back, so its own state cannot know about a transaction that is still running.
  * - The same decision joins the one that runs.
- * - The other decision waits. It is sent only when the outcome of the first is known; when the first was confirmed, the
- *   dry run before the send refuses it.
+ * - The other decision waits. It is sent only when the outcome of the first is known and its page is still there; when
+ *   the first was confirmed, the dry run before the send refuses it.
  * - A failure that may have moved funds and that no page showed is given to the next decision, which sends nothing.
  *   Once it was shown, the buyer may decide again, as after any failure with a hash.
  */
@@ -49,6 +50,8 @@ export function createDecisionGuard() {
       } catch (e) {
         if (mayHaveSpent(e)) throw e;
       }
+      // What was allowed when the wait began may not be allowed now, and a page that has gone cannot check it again.
+      if (!isShown()) throw new TxFailed(null, "The page of this decision was closed, so it was not sent.");
     }
     // The entry is stored before `send` starts, so nothing can start in between.
     const entry = { decision, shown: [isShown] } as unknown as Entry;

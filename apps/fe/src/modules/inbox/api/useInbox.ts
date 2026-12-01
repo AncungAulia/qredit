@@ -19,6 +19,7 @@ import {
   type Delivery,
 } from "@/modules/inbox/api/inbox.api";
 import { checkReportSignature } from "@/modules/inbox/api/reportSignature";
+import { isReplaced } from "@/modules/inbox/lib/checkedDelivery";
 import { createDecisionGuard } from "@/modules/inbox/lib/decisionGuard";
 import { marketKeys } from "@/modules/market";
 import { walletKeys } from "@/modules/wallet/api/useWalletStatus";
@@ -67,12 +68,21 @@ export const useReportContextQuery = (vault: Hex, orderId: string, follow = fals
 
 /**
  * The delivery of an order: the Delivered log, the stored envelope and the hash check. A delivery never changes,
- * and a mismatch is final, so neither is read again on its own.
+ * and a mismatch is final, so neither is read again on its own. Once another hash was found on chain, that error stays
+ * when a later read fails, so only a read that succeeds shows a delivery again.
  */
 export const useDeliveryQuery = (vault: Hex, orderId: string, fromBlock: number, deadline: Date, enabled: boolean, version: 1 | 2) =>
   useQuery({
     queryKey: inboxKeys.delivery(vault, orderId),
-    queryFn: () => readDelivery(vault, orderId, fromBlock, deadline, version),
+    queryFn: async ({ client, queryKey }) => {
+      try {
+        return await readDelivery(vault, orderId, fromBlock, deadline, version);
+      } catch (e) {
+        // While cached data is read again, the query keeps its last error.
+        const last = client.getQueryState<Delivery>(queryKey);
+        throw isReplaced(last?.data, last?.error) ? last?.error : e;
+      }
+    },
     enabled,
     staleTime: Infinity,
     // A mismatch is final and a missing record is an answer, not a failure; only a failed read is tried again.

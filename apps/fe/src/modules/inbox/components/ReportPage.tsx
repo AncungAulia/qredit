@@ -16,12 +16,13 @@ import { hasReport } from "@/lib/orderStatus";
 import type { Business, Order } from "@/lib/schemas";
 import { serviceName } from "@/lib/serviceName";
 import { cn, focusRing } from "@/lib/utils";
-import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch, type Delivery } from "@/modules/inbox/api/inbox.api";
+import { DeliveryNotFound, OrderNotListedYet, ReportDoesNotMatch } from "@/modules/inbox/api/inbox.api";
 import { useDeliveryQuery, useRejectRefundQuery, useReportContextQuery, useReviewEndTxQuery } from "@/modules/inbox/api/useInbox";
 import { ReclaimButton } from "@/modules/inbox/components/ReclaimButton";
 import { ReviewActions, type ReviewedReport } from "@/modules/inbox/components/ReviewActions";
 import { ReportView } from "@/modules/inbox/components/ReportView";
 import { useReportSession, type ReportPhase } from "@/modules/inbox/hooks/useReportSession";
+import { checkedDelivery } from "@/modules/inbox/lib/checkedDelivery";
 import { downloadReport } from "@/modules/inbox/lib/download";
 import { inReview, isLate } from "@/modules/inbox/lib/inboxOrders";
 import { ConnectPrompt } from "@/modules/wallet/components/ConnectPrompt";
@@ -373,15 +374,6 @@ const withKey = (keys: ReadonlySet<string>, key: string, present: boolean): Read
   else next.delete(key);
   return next;
 };
-
-/**
- * The delivery to use. One that was read and checked against the chain stays valid when a later read fails. Only a hash
- * on chain that is not the hash of this delivery takes it away.
- */
-function checkedDelivery(data: Delivery | undefined, error: Error | null): Delivery | undefined {
-  const replaced = data && error instanceof ReportDoesNotMatch && error.expected.toLowerCase() !== data.envelopeHash.toLowerCase();
-  return replaced ? undefined : data;
-}
 
 /** The report page (/inbox/[vault]/[orderId]): the checks, then the sealed report that opens in this browser. */
 export function ReportPage({ vault, orderId }: { vault: Hex; orderId: string }) {
