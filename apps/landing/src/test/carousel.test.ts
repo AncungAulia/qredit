@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { approach, curveAt, MAX_TILT, project, tileUnder, tiltTowards } from "@/lib/carousel";
+import { approach, curveAt, MAX_TILT, project, tileUnder, tiltAway } from "@/lib/carousel";
 
 test("the middle tile faces the viewer, and tiles turn away towards both sides", () => {
   expect(curveAt(0, 800)).toEqual({ y: 0, z: -0, turn: -0 });
@@ -29,14 +29,14 @@ test("the cursor picks the tile it is on, the nearest one where two overlap, and
   expect(tileUnder({ x: 100, y: 200 }, boxes)).toBe(-1);
 });
 
-test("the side of the tile under the cursor rises towards the viewer, up to the largest tilt", () => {
+test("the side of the tile under the cursor is pushed away from the viewer, up to the largest tilt", () => {
   const box = { x: 100, y: 100, halfW: 50, halfH: 60 };
-  expect(tiltTowards({ x: 100, y: 100 }, box)).toEqual({ x: 0, y: -0 });
-  expect(tiltTowards({ x: 150, y: 100 }, box).y).toBe(-MAX_TILT);
-  expect(tiltTowards({ x: 50, y: 100 }, box).y).toBe(MAX_TILT);
-  expect(tiltTowards({ x: 100, y: 40 }, box).x).toBe(-MAX_TILT);
-  expect(tiltTowards({ x: 100, y: 160 }, box).x).toBe(MAX_TILT);
-  expect(tiltTowards({ x: 900, y: 900 }, box)).toEqual({ x: MAX_TILT, y: -MAX_TILT });
+  expect(tiltAway({ x: 100, y: 100 }, box)).toEqual({ x: 0, y: 0 });
+  expect(tiltAway({ x: 150, y: 100 }, box).y).toBe(MAX_TILT);
+  expect(tiltAway({ x: 50, y: 100 }, box).y).toBe(-MAX_TILT);
+  expect(tiltAway({ x: 100, y: 40 }, box).x).toBe(MAX_TILT);
+  expect(tiltAway({ x: 100, y: 160 }, box).x).toBe(-MAX_TILT);
+  expect(tiltAway({ x: 900, y: 900 }, box)).toEqual({ x: -MAX_TILT, y: MAX_TILT });
 });
 
 test("easing reaches the same place at any frame rate and settles on its target", () => {

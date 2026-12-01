@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { approach, curveAt, LIFT, project, tileUnder, tiltTowards, type Box, type Point } from "@/lib/carousel";
+import { approach, curveAt, LIFT, project, tileUnder, tiltAway, type Box, type Point } from "@/lib/carousel";
 import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
 
 /** Tiles exported from the design (CarouselSource): app moments that pass by under the hero. */
@@ -26,8 +26,8 @@ const CAN_HOVER = "(hover: hover) and (pointer: fine)";
 
 /**
  * A curved row of tiles that drifts on its own and speeds up with the scroll (scroll-velocity carousel). Each tile
- * turns away as it leaves the centre, so the row reads as the inside of a cylinder. The tile under the mouse tilts
- * towards it and comes forward. With reduced motion the row stands still in its curve and nothing tilts.
+ * turns away as it leaves the centre, so the row reads as the inside of a cylinder. The tile under the mouse comes
+ * forward and tilts as if pressed at the cursor. With reduced motion the row stands still in its curve and nothing tilts.
  */
 export function Carousel() {
   const stage = useRef<HTMLDivElement>(null);
@@ -114,7 +114,7 @@ export function Carousel() {
         const at = { x: mouse.x - stageBox.left, y: mouse.y - stageBox.top };
         const boxes = drawn();
         over = tileUnder(at, boxes);
-        if (over >= 0) tilt = tiltTowards(at, boxes[over]);
+        if (over >= 0) tilt = tiltAway(at, boxes[over]);
       }
       hover.forEach((h, i) => {
         const on = i === over;
