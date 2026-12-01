@@ -6,11 +6,11 @@ This page covers AI used during development. The AI agents inside the product ar
 
 | | |
 |---|---|
-| **Commits that credit Claude** | 312 of 313, not counting merges, when this page was written ([check it](#check-it-yourself)) |
-| **Automated tests** | 1,300 passing: 1,156 TypeScript and 144 Solidity, including fuzz and invariant tests |
-| **AI review** | Separate agents reviewed the main tasks and whole branches. [Eight findings and their fixes](#what-the-ai-reviewers-caught) are listed below. |
-| **Attack attempts** | Eight attempts recorded on the v2 vaults; all eight were refused |
-| **Plans and specs** | Eight [plans](docs/superpowers/plans) and two [designs](docs/superpowers/specs), all in the repository |
+| **Commits that credit Claude** | 367 of 368, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
+| **Automated tests** | 1,944 passing: 1,800 TypeScript and 144 Solidity, including fuzz and invariant tests |
+| **AI review** | Separate agents reviewed the main tasks and whole branches. [Eleven findings and their fixes](#what-the-ai-reviewers-caught) are listed below. |
+| **Attack attempts** | Eight attempts recorded on the v2 vaults; all eight were refused. In a separate live test, the agent declined an [unsigned request](README.md#an-unsigned-request-is-declined). |
+| **Plans and specs** | Nine [plans](docs/superpowers/plans) and two [designs](docs/superpowers/specs), all in the repository |
 
 **Contents:** [What the developer did](#what-the-developer-did) · [Tools](#tools) · [Workflow](#workflow) · [One task from start to finish](#one-task-from-start-to-finish) · [What the AI reviewers caught](#what-the-ai-reviewers-caught) · [What AI generated](#what-ai-generated) · [What AI got wrong](#what-ai-got-wrong) · [How the work was checked](#how-the-work-was-checked) · [Check it yourself](#check-it-yourself)
 
@@ -28,24 +28,27 @@ The developer set the direction, questioned the AI's assumptions and tested the 
 | The documentation said that QoreX did not support `signArbitrary`. | Questioned this, checked the extension and signed a test order | The contract accepted the ML-DSA-87 signature ([spike S3](engine/spikes/RESULTS.md)). Owners now sign their orders in QoreX. |
 | The agents needed a way to share work and handle uncertainty. | Proposed one coordinator and smaller coding models that stop and ask when unsure | This became the [workflow](#workflow) for planned work. |
 | The first plan had no backend or database. | Asked why, and chose a dedicated backend with Supabase | The [API](apps/be) handles the mailbox, relayer and event watcher. |
-| Users would have needed QoreX. | Asked whether the app should offer two ways in | Anyone can use a test wallet in the browser. Owners use QoreX to sign their orders. |
+| Users would have needed QoreX. | Raised the idea of two ways in | Anyone can use a test wallet in the browser. Owners use QoreX to sign their orders. |
 | The product could look like a small proof of concept. | Proposed four agents, each with its own job | Four businesses, each with its own vault, suppliers and rules |
-| Tests and AI reviews had passed. | Used the live app as a buyer, and checked the sites on real screens | Found the slow status update and visual problems that those checks had missed ([examples](#what-ai-got-wrong)) |
+| Tests and AI reviews had passed. | Used the live app as a buyer, and checked the sites on real screens | Found the slow status update, a missing transaction link and visual problems that those checks had missed ([examples](#what-ai-got-wrong)) |
+| Signed requests and reports changed several live services. | Controlled the release in steps. Placed three live orders along the way and checked each report. Confirmed that QoreX did not appear for the Due Diligence order. | The agent started to require signed requests only after [an order with one](https://dashboard.qorechain.io/explorer/tx/0x5a02f974477a289708b1f6e5e8db797129af771b08fb38efdc5d22ccd553b35a) had been delivered, accepted and settled. |
+| A live order was delayed after a supplier returned an error. | Did not stop once the payment was known to be safe. Asked for an explanation of the fix, approved it, and questioned whether it needed an indexer | While planning the fix, the AI measured the payment check and found a [bigger problem](#what-ai-got-wrong). The fix did not need an indexer. |
 
 ### Product
 
 - **Chose the product.** The developer supplied reference projects and asked for research on ETHGlobal winners. They chose agent credit from three ideas, added sealed reports and signed owner orders from another, and set the core features and what could wait.
-- **Questioned the rules.** For example, they asked whether it was normal for *anyone* to be able to end a defaulted loan before accepting that rule.
+- **Set the scope.** They checked what was simulated, then chose to keep real screening data out of this version. It is listed under [What's next](README.md#whats-next).
+- **Questioned the rules.** For example, they accepted the rule that *anyone* can end a defaulted loan only after questioning it.
 
 ### Architecture and engineering
 
 - **Set the standards.** They required SOLID, DRY and ACID, a clean repository layout and separate test folders. They also asked early for the contracts to be verified. The explorer does not support this, so it became a [reproducible build check](README.md#verify-it-yourself).
-- **Chose how the agents get their models.** They asked for a fast, low-cost model with strict prompts and questioned the first model host. They then had the agents use OpenRouter and set up its account and budget.
+- **Chose how the agents get their models.** They set the requirements: a fast, low-cost model with strict prompts. They questioned the first model host, had the agents use OpenRouter instead, and set up its account and budget.
 
 ### Testing what AI could not assume
 
 - **Found how to use QoreX on the testnet.** The extension's testnet switch is hidden. The developer found it, and it is now in the project's documentation.
-- **Used the product as each type of user.** They lent, bought and opened reports, reviewed them, and signed a live owner order in QoreX. This also exposed problems that automated tests missed ([examples below](#what-ai-got-wrong)).
+- **Used the product as each type of user.** They lent, bought and opened reports (including signed ones), reviewed them, and signed a live owner order in QoreX. This also exposed problems that automated tests missed ([examples below](#what-ai-got-wrong)).
 - **Checked the result on real devices.** They found visual problems on a laptop at 150 % display scaling and on a phone, including problems that headless browser tests did not show.
 
 ### Design
@@ -124,7 +127,7 @@ This example follows the task that lets a buyer order a report. An AI review fou
 | **4. Failing tests** | Tests for this problem and the other findings were written first. **Thirteen of them failed.** | Commit message of [`e8d56e0`](https://github.com/AncungAulia/qredit/commit/e8d56e0) |
 | **5. Fix** | If a payment may have been sent, the app shows its transaction and says where to check, with no retry. If it reverted or was never sent, the user can still try again. The fix is in the shared component, so lending, claims and refunds got it too. | [`ChainAction.tsx`](apps/fe/src/components/shared/ChainAction.tsx) · [tests](apps/fe/src/test/components/shared/ChainAction.test.tsx) |
 | **6. Second review** | The fix was approved. All 426 web tests at that point passed. | Commit message of [`e8d56e0`](https://github.com/AncungAulia/qredit/commit/e8d56e0) (test result) |
-| **7. Live check** | Later, the developer bought reports in the live app. The README shows one order, including the supplier payment. | [README: One live order](README.md#one-live-order-from-start-to-finish) |
+| **7. Live check** | Later, the developer bought reports in the live app. The README shows one order, including both supplier payments. | [README: One live order](README.md#one-live-order-from-start-to-finish) |
 
 The first tests had passed because they did not cover this case. The separate review caught it.
 
@@ -144,6 +147,9 @@ These findings came from AI reviews and were fixed before the work was treated a
 | **Backend security** | A client could change the IP address used for rate limits. Public routes also needed size and request limits. | The address comes from the trusted proxy, and body and rate limits were added ([`5bddfbc`](https://github.com/AncungAulia/qredit/commit/5bddfbc)). Once hosted, the limit was tested with spoofed headers ([hosting notes](docs/hosting.md#known-issues)). |
 | **Web security** | Encoded paths such as `%252e%252e` could get past the chain proxy's allowlist. | The proxy refuses unsafe segments, with a test for each bypass ([`1b4fc5f`](https://github.com/AncungAulia/qredit/commit/1b4fc5f)) |
 | **Operator windows** | Old and new vaults shared operator accounts, so a window also listed the old vault. | Windows cover only v2 vaults ([`4f77b2e`](https://github.com/AncungAulia/qredit/commit/4f77b2e)) |
+| **Report check (app)** | A report with a service name such as `constructor` made the report parser fail before the signature check, so **Reject** stayed disabled. | Only the report's own service names are read ([`15e99b3`](https://github.com/AncungAulia/qredit/commit/15e99b3)) |
+| **Report decision (app)** | An **Accept** that was waiting could be sent after its page had closed, even if the report was then found to be invalid. | It is not sent once its page has closed ([`f5a6f0e`](https://github.com/AncungAulia/qredit/commit/f5a6f0e)) |
+| **Agent settings** | The deploy script would send `export REQUIRE_SIGNED_REQUESTS=true` to the agent as `false`, without a warning. | The deploy script reads these lines, as Bun does ([`bf0bb9d`](https://github.com/AncungAulia/qredit/commit/bf0bb9d)) |
 
 The reviews also led to smaller fixes, such as showing Accept and Reject only to the buyer ([`b281f7b`](https://github.com/AncungAulia/qredit/commit/b281f7b)).
 
@@ -176,6 +182,10 @@ Passing tests and AI reviews did not catch everything.
 | Adding a site broke the backend image builds, twice. | The first time, in a whole-branch review. The second time, when a deployment failed. | [`4c6c3bd`](https://github.com/AncungAulia/qredit/commit/4c6c3bd), [`f980e93`](https://github.com/AncungAulia/qredit/commit/f980e93) |
 | Landing page images said a loan was repaid, and showed funds raised for one that had none. | The AI compared them with the chain while preparing the project cover. | The images were corrected. They no longer show loan progress. |
 | The README named the wrong key as able to pause a vault. | The AI checked the README against the contract when rewriting it. | The README now names the operator key |
+| **Payment checks read a vault's whole history.** One check took 15.9 seconds and grew by about 10 seconds a day. At that rate, orders could have stopped working. | A live order was delayed for 15 minutes after one chain read failed. The AI measured the check before fixing it. | The check starts near the order and tries failed reads again. Three checks of recent orders took 1.9 to 2.8 seconds; two checks of the oldest, settled orders took 12 to 17 seconds ([`362e919`](https://github.com/AncungAulia/qredit/commit/362e919)). A later live order with two suppliers worked. |
+| The app said that a payment was released or held only until delivery. It is held until the buyer accepts the report, or the review ends without a rejection. | The AI noticed the wrong text in the developer's screenshot of a live order, then found a second one. | [`f2fc6c4`](https://github.com/AncungAulia/qredit/commit/f2fc6c4), [`c7493af`](https://github.com/AncungAulia/qredit/commit/c7493af) |
+| After **Accept**, the link to the transaction could stay missing until the page was reloaded. | The developer noticed it in the live app. | The app looks again every 3 seconds, up to 20 reads, and when the page is opened again ([`074b848`](https://github.com/AncungAulia/qredit/commit/074b848)) |
+| The hovered corner of a landing page card rose instead of moving in, and the logo inside a sentence was too high. | The developer saw both on screen. | [`3c890de`](https://github.com/AncungAulia/qredit/commit/3c890de), [`e521ff9`](https://github.com/AncungAulia/qredit/commit/e521ff9) |
 | A thin line appeared beside the browser tab icon. | The developer saw it. The AI could not reproduce it or find the exact cause. | Four versions were compared in a real browser tab, and the one without the line was used |
 
 Some limits cannot be fully fixed. For example, the vault cannot tell whether a supplier is secretly controlled by the owner. These limits are in the [threat model](docs/threat-model.md).
@@ -186,10 +196,11 @@ Some limits cannot be fully fixed. For example, the vault cannot tell whether a 
 
 | Check | What it covers |
 |---|---|
-| **Automated tests** | 1,300 passing tests across the contracts, shared code, backend, agents and both sites ([commands](README.md#run-the-tests)). Many fixes began with a failing test. |
+| **Automated tests** | 1,944 passing tests across the contracts, shared code, backend, agents and both sites ([commands](README.md#run-the-tests)). Many fixes began with a failing test. |
 | **Fuzz and invariant tests** | Random actions check that the vault's accounts stay correct ([`sc/test`](sc/test)). |
 | **AI review** | Separate agents reviewed the main tasks, and whole branches for larger work. |
 | **Testnet spikes** | Risky assumptions were tested before the product depended on them ([spike results](engine/spikes/RESULTS.md)). |
+| **Live signatures** | Signed reports from all three businesses that take orders, signed requests at two of them (Due Diligence and [Counterparty Check](https://dashboard.qorechain.io/explorer/tx/0x5a02f974477a289708b1f6e5e8db797129af771b08fb38efdc5d22ccd553b35a)), and a declined unsigned request ([receipts](README.md#one-live-order-from-start-to-finish)). |
 | **Live runs** | Recorded tests cover deliveries, declined orders, a prompt injection, and recovery after the agent was stopped partway through an order ([engine/RESULTS.md](engine/RESULTS.md)). |
 | **Attack attempts** | Eight attempts on the v2 vaults. Seven reverted; the chain refused one before it reached a block ([receipts](README.md#attacks-that-were-refused)). An attack shows a transaction only if one was recorded. |
 | **Reproducible build** | A clean checkout reproduced the deployed factory's code hash ([check 8](README.md#verify-it-yourself)). |
