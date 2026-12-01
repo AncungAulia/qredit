@@ -17,7 +17,7 @@ export const SERVICES = {
 export type ServiceName = keyof typeof SERVICES;
 export const isServiceName = (s: string): s is ServiceName => Object.hasOwn(SERVICES, s);
 
-/** KEY=VALUE lines of a .env file; comments, blanks and empty values are dropped. Surrounding quotes are stripped. */
+/** KEY=VALUE lines of a .env file; comments, blanks and empty values are dropped. Surrounding quotes and a leading `export` are stripped. */
 export function parseEnv(text: string): Vars {
   const out: Vars = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -25,7 +25,7 @@ export function parseEnv(text: string): Vars {
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
     if (eq < 1) continue;
-    const key = line.slice(0, eq).trim();
+    const key = line.slice(0, eq).trim().replace(/^export\s+/, "");
     let value = line.slice(eq + 1).trim();
     if (value.length >= 2 && ((value[0] === '"' && value.at(-1) === '"') || (value[0] === "'" && value.at(-1) === "'"))) value = value.slice(1, -1);
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && value !== "") out[key] = value;
@@ -56,11 +56,21 @@ export function suppliersVars(engine: Vars): Vars {
   return { OWNER_ADDRESS: engine.OWNER_ADDRESS!, ENGINE_TOKEN: engine.ENGINE_TOKEN!, API_URL: PRIVATE_API_URL, PORT: SUPPLIERS_PORT, ENGINE_ROLE: "suppliers" };
 }
 
+/** The values engine/src/config.ts accepts; any other value is refused here too, so a typo never turns the check off. */
+function onOff(src: Vars, key: string, where: string): "true" | "false" {
+  const value = src[key] ?? "";
+  if (value === "1" || value === "true") return "true";
+  if (value === "" || value === "0" || value === "false") return "false";
+  throw new Error(`${where}: ${key} must be true, 1, false, 0 or empty`);
+}
+
 export function agentVars(engine: Vars, keysJson: string): Vars {
   need(engine, ["OWNER_ADDRESS", "ENGINE_TOKEN", "OPENROUTER_API_KEY"], "engine/.env");
   return {
     OWNER_ADDRESS: engine.OWNER_ADDRESS!, ENGINE_TOKEN: engine.ENGINE_TOKEN!, OPENROUTER_API_KEY: engine.OPENROUTER_API_KEY!,
     API_URL: PRIVATE_API_URL, SUPPLIERS_URL: PRIVATE_SUPPLIERS_URL, ENGINE_KEYS_JSON: keysJson, ENGINE_ROLE: "agent",
+    // Always sent: Railway keeps a name that is not sent, so leaving it out could never turn it off.
+    REQUIRE_SIGNED_REQUESTS: onOff(engine, "REQUIRE_SIGNED_REQUESTS", "engine/.env"),
   };
 }
 

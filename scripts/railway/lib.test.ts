@@ -5,6 +5,11 @@ describe("parseEnv", () => {
   test("drops comments, blanks and empty values; strips quotes; keeps = inside values", () => {
     expect(parseEnv('# c\nA=1\n\nB=\nC="x=y"\r\nD=\'q\'\n bad line\n')).toEqual({ A: "1", C: "x=y", D: "q" });
   });
+  test("reads a line that starts with export, as Bun does", () => {
+    expect(parseEnv("export A=1\n  export\tB = 'x' \nexported=2\nexport=3\n")).toEqual({ A: "1", B: "x", exported: "2", export: "3" });
+    const e = { OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t", OPENROUTER_API_KEY: "o", ...parseEnv("export REQUIRE_SIGNED_REQUESTS=true") };
+    expect(agentVars(e, "{}").REQUIRE_SIGNED_REQUESTS).toBe("true");
+  });
   test("keeps JSON values intact", () => {
     expect(parseEnv('OPERATOR_KEYS=[{"privateKey":"0x1"}]')).toEqual({ OPERATOR_KEYS: '[{"privateKey":"0x1"}]' });
   });
@@ -38,6 +43,20 @@ describe("service variables", () => {
     expect(a.SUPPLIERS_URL).toBe("http://suppliers.railway.internal:8788");
     expect(a.ENGINE_KEYS_JSON).toBe("{}");
     expect(() => agentVars({ OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t" }, "{}")).toThrow("OPENROUTER_API_KEY");
+  });
+  test("agent: always sends REQUIRE_SIGNED_REQUESTS as true or false, so it can be turned on and off", () => {
+    const e = { OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t", OPENROUTER_API_KEY: "o" };
+    const sent = (value?: string) => agentVars(value === undefined ? e : { ...e, REQUIRE_SIGNED_REQUESTS: value }, "{}").REQUIRE_SIGNED_REQUESTS;
+    expect([undefined, "", "0", "false"].map(sent)).toEqual(["false", "false", "false", "false"]);
+    expect(["1", "true"].map(sent)).toEqual(["true", "true"]);
+    // Turning it off must change the value Railway holds: a name that is not sent stays as it was.
+    expect(diffVars({ REQUIRE_SIGNED_REQUESTS: "true" }, { REQUIRE_SIGNED_REQUESTS: sent()! }).change).toEqual(["REQUIRE_SIGNED_REQUESTS"]);
+  });
+  test("agent: any other value of REQUIRE_SIGNED_REQUESTS is refused, not sent as false", () => {
+    const e = { OWNER_ADDRESS: "0xa", ENGINE_TOKEN: "t", OPENROUTER_API_KEY: "o" };
+    for (const value of ["True", "TRUE", "yes", "on", "ture", "constructor", "toString"]) {
+      expect(() => agentVars({ ...e, REQUIRE_SIGNED_REQUESTS: value }, "{}")).toThrow("engine/.env: REQUIRE_SIGNED_REQUESTS must be true, 1, false, 0 or empty");
+    }
   });
 });
 
