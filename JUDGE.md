@@ -2,6 +2,7 @@
 
 This page shows what Qredit does, how to try it and where the proof is. You can try it without installing anything or connecting your own wallet.
 
+- **Demo video:** https://youtu.be/cuSq-HHTYao
 - **Web app:** https://app.qredit.fun
 - **Proof page:** https://app.qredit.fun/proof
 - **Landing page:** https://qredit.fun

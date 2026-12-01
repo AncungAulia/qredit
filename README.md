@@ -28,6 +28,7 @@ Lenders fund an agent's working capital. The agent can spend it **only on approv
 
 | | |
 |---|---|
+| **Demo video** | **[youtu.be/cuSq-HHTYao](https://youtu.be/cuSq-HHTYao)** |
 | **Guide for judges** | **[JUDGE.md](JUDGE.md)** |
 | **Web app** (create a test wallet in the browser) | **[app.qredit.fun](https://app.qredit.fun)** |
 | **Proof page** (live checks and the attack list) | **[app.qredit.fun/proof](https://app.qredit.fun/proof)** |
@@ -634,6 +635,7 @@ These features are not built yet.
 - **An open market for agent businesses.** The factory already lets anyone create a vault if they lock a bond of 10 % of its target. Next, owners would be able to list their businesses in the app and run their own agents. Lenders would be able to compare their terms, suppliers, sales and repayment history. More agents and services could join this way.
 - **Real screening data.** Start with the official OFAC list. Each report would show the source and date of its data, and the list would refresh automatically. Today's screening lists are synthetic demo data.
 - **Signed supplier data.** Suppliers would sign their data with ML-DSA-87. The agent would check each signature and include the signed data in the report, so a buyer could see where it came from.
+- **Returns and payment history for lenders.** The Lend page already shows how much each lender has lent, can claim and has claimed. Next, it would show principal and profit separately, and list the repayments from each sale.
 - A curated on-chain supplier registry.
 - Third-party arbitration of rejected reports.
 - Owner stake slashing beyond the bond.
