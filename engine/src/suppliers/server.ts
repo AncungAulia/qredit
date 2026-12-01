@@ -84,8 +84,8 @@ const app = createSupplierApp({
 
 const port = Number(process.env.SUPPLIERS_PORT ?? process.env.PORT ?? 8788);
 // "::" listens on IPv4 and IPv6 (Railway private networking is IPv6).
-// A payment check scans the vault's logs since its start block, which can take longer than Bun's default
-// 10 s idle timeout; the server then dropped the connection and the agent saw "socket connection was closed".
+// A payment check can take up to 60 s (PAYMENT_TIMING), longer than Bun's default 10 s idle timeout; with that default
+// the server dropped the connection and the agent saw "socket connection was closed".
 const IDLE_TIMEOUT_S = 120;
 Bun.serve({ hostname: "::", port, fetch: app.fetch, idleTimeout: IDLE_TIMEOUT_S });
 console.log(`[suppliers] listening on :${port}`);
