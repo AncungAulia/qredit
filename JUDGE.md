@@ -87,7 +87,7 @@ curl -s https://api-testnet.qore.host/qorechain/abstractaccount/v1/accounts/qor1
 
 ## Run it locally
 
-[README: Run locally](README.md#run-locally) has the commands for the web app and the tests. The tests need no keys: 1,801 TypeScript and 144 Solidity tests pass, and one TypeScript test is skipped.
+[README: Run locally](README.md#run-locally) has the commands for the web app and the tests. The tests need no keys: 1,803 TypeScript and 144 Solidity tests pass, and one TypeScript test is skipped.
 
 ## If something does not work
 

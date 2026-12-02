@@ -6,8 +6,8 @@ This page covers AI used during development and for the [demo video](https://you
 
 | | |
 |---|---|
-| **Commits that credit Claude** | 373 of 374, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
-| **Automated tests** | 1,945 passing: 1,801 TypeScript and 144 Solidity, including fuzz and invariant tests |
+| **Commits that credit Claude** | 374 of 375, not counting merges, when this page was last updated ([check it](#check-it-yourself)) |
+| **Automated tests** | 1,947 passing: 1,803 TypeScript and 144 Solidity, including fuzz and invariant tests |
 | **AI review** | Separate agents reviewed the main tasks and whole branches. [Eleven findings and their fixes](#what-the-ai-reviewers-caught) are listed below. |
 | **Attack attempts** | Eight attempts recorded on the v2 vaults; all eight were refused. In a separate live test, the agent declined an [unsigned request](README.md#an-unsigned-request-is-declined). |
 | **Plans and specs** | Nine [plans](docs/superpowers/plans) and two [designs](docs/superpowers/specs), all in the repository |
@@ -202,7 +202,7 @@ Some limits cannot be fully fixed. For example, the vault cannot tell whether a 
 
 | Check | What it covers |
 |---|---|
-| **Automated tests** | 1,945 passing tests across the contracts, shared code, backend, agents and both sites ([commands](README.md#run-the-tests)). Many fixes began with a failing test. |
+| **Automated tests** | 1,947 passing tests across the contracts, shared code, backend, agents and both sites ([commands](README.md#run-the-tests)). Many fixes began with a failing test. |
 | **Fuzz and invariant tests** | Random actions check that the vault's accounts stay correct ([`sc/test`](sc/test)). |
 | **AI review** | Separate agents reviewed the main tasks, and whole branches for larger work. |
 | **Testnet spikes** | Risky assumptions were tested before the product depended on them ([spike results](engine/spikes/RESULTS.md)). |
