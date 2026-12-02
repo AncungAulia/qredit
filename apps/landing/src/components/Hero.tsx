@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { appUrl } from "@/config/site";
+import { HERO_SKY } from "@/config/sky";
 import { Carousel } from "@/components/Carousel";
 import { LinkButton } from "@/components/LinkButton";
 import { MaskedWords } from "@/components/motion";
@@ -35,9 +36,6 @@ const COINS = [
   { src: "coin-5", left: "76%", top: "47%", size: 104, depth: 1 },
   { src: "coin-6", left: "90%", top: "35%", size: 64, depth: 0.35, blur: true },
 ];
-
-const SKY =
-  "linear-gradient(180deg, rgba(253,253,252,0) 0%, rgba(253,253,252,0) 60%, #fdfdfc 94%, #fdfdfc 100%), url(/sky.webp)";
 
 /**
  * Full-bleed sky hero: the one h1, the two calls to action, glass coins and the tile carousel. It builds as the
@@ -121,7 +119,7 @@ export function Hero() {
         data-hero-sky
         aria-hidden
         className="absolute inset-0 -z-20 origin-top bg-cover bg-top"
-        style={{ backgroundImage: SKY }}
+        style={{ backgroundImage: HERO_SKY }}
       />
       {COINS.map((c) => (
         <div

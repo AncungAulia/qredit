@@ -18,6 +18,12 @@ test("the intro plays on every load, starts at the hero and ignores a section li
   expect(window.location.hash).toBe("");
 });
 
+test("any other address, such as the not-found page, has no intro", () => {
+  history.replaceState(null, "", "/missing-page");
+  runHeadScript();
+  expect(document.documentElement.dataset.intro).toBe("done");
+});
+
 test("the hero waits for the cover to lift, and the page for the intro to end", () => {
   document.documentElement.dataset.intro = "play";
   const hero = vi.fn();
